@@ -56,7 +56,8 @@ func TestValidate(t *testing.T) {
 }
 
 func TestRunRequestBudget(t *testing.T) {
-	srv := httptest.NewServer(mockllm.New(mockllm.Options{Chunks: 3}))
+	// A fixed first-token delay keeps samples measurable on coarse clocks (Windows).
+	srv := httptest.NewServer(mockllm.New(mockllm.Options{Chunks: 3, FirstTokenDelay: 2 * time.Millisecond}))
 	defer srv.Close()
 	res, err := Run(context.Background(), Config{
 		URL: srv.URL + "/v1/chat/completions", Body: []byte(`{"stream":true}`),
@@ -68,8 +69,9 @@ func TestRunRequestBudget(t *testing.T) {
 	if res.Requests != 40 || res.Errors != 0 || res.Status[200] != 40 {
 		t.Fatalf("unexpected result: %+v", res)
 	}
-	if res.TTFB.P50 > res.Latency.P50 || res.Latency.P50 == 0 {
-		t.Errorf("ttfb %v must be <= latency %v and latency > 0", res.TTFB.P50, res.Latency.P50)
+	if res.TTFB.P50 > res.Latency.P50 || res.Latency.Min < 2*time.Millisecond {
+		t.Errorf("ttfb %v must be <= latency %v, and latency must include the 2ms delay (min %v)",
+			res.TTFB.P50, res.Latency.P50, res.Latency.Min)
 	}
 	if !strings.Contains(res.String(), "requests 40") {
 		t.Errorf("report missing count: %s", res)

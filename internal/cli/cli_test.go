@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -67,7 +68,7 @@ func TestSetupWritesLoadableConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 { // no Unix modes on Windows
 		t.Errorf("config perms = %v, want 0600", info.Mode().Perm())
 	}
 	cfg, src, err := config.Load(config.Options{Path: h.configPath(), Explicit: true, Getenv: h.app.Getenv})
