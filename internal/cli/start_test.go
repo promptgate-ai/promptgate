@@ -151,16 +151,16 @@ func TestWatchReload(t *testing.T) {
 	logs := &syncBuffer{}
 	srv := server.New(snap, slog.New(slog.NewTextHandler(logs, nil)), nil)
 	ctx, cancel := context.WithCancel(context.Background())
-	ch := make(chan os.Signal, 1)
+	ch := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() { h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch); close(done) }()
 
 	h.app.flags.Provider = "groq"
-	ch <- os.Interrupt // any signal value; the channel is injected
+	ch <- struct{}{}
 	waitFor(t, func() bool { return srv.Current().Providers.Default.Name == "groq" })
 
 	h.app.flags.Provider = "nope"
-	ch <- os.Interrupt // any signal value; the channel is injected
+	ch <- struct{}{}
 	waitFor(t, func() bool { return strings.Contains(logs.String(), "reload failed") })
 	if srv.Current().Providers.Default.Name != "groq" {
 		t.Error("a broken reload must keep the running config")

@@ -1,0 +1,93 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/server"
+)
+
+// watchInterval is how often the config and keys files are checked.
+var watchInterval = 2 * time.Second // variable so tests can shorten it
+
+type stamp struct {
+	mod    time.Time
+	size   int64
+	exists bool
+}
+
+func stampOf(path string) stamp {
+	info, err := os.Stat(path)
+	if err != nil {
+		return stamp{}
+	}
+	return stamp{mod: info.ModTime(), size: info.Size(), exists: true}
+}
+
+// watchFiles polls files and signals trigger when any of them changes.
+// Polling two stat calls is cheaper than a file-notification dependency
+// and behaves the same on Linux, macOS and Windows.
+func watchFiles(ctx context.Context, paths []string, every time.Duration, trigger chan<- struct{}) {
+	last := make([]stamp, len(paths))
+	for i, p := range paths {
+		last[i] = stampOf(p)
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			changed := false
+			for i, p := range paths {
+				if s := stampOf(p); s != last[i] {
+					last[i], changed = s, true
+				}
+			}
+			if changed {
+				select {
+				case trigger <- struct{}{}:
+				default: // a reload is already pending
+				}
+			}
+		}
+	}
+}
+
+// forwardSignals turns OS signals into reload triggers.
+func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- struct{}) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-sigs:
+			select {
+			case trigger <- struct{}{}:
+			default:
+			}
+		}
+	}
+}
+
+// watchReload rebuilds the snapshot on every trigger; a broken config
+// keeps the previous one running.
+func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{}) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-trigger:
+			if next, err := a.rebuild(); err != nil {
+				log.Error("reload failed — keeping the running config", "err", err)
+			} else {
+				srv.Reload(next)
+			}
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
 )
 
@@ -45,13 +46,14 @@ func newValidateCommand(app *App) *cobra.Command {
 }
 
 func newSetupCommand(app *App) *cobra.Command {
-	var force bool
+	var force, noKey bool
 	cmd := &cobra.Command{
 		Use:   "setup",
 		Short: "Write a default config file and show how to connect clients",
 		Long: "setup writes a commented promptgate.yaml to the OS config directory\n" +
 			"(or --config). The default provider is --provider, otherwise the first\n" +
-			"provider whose API key is found in the environment, otherwise openai.",
+			"provider whose API key is found in the environment, otherwise openai.\n" +
+			"When a provider key is found, a first pg_ key named \"default\" is created.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			path := app.configPath
@@ -77,10 +79,17 @@ func newSetupCommand(app *App) *cobra.Command {
 			if err := os.WriteFile(path, body, 0o600); err != nil {
 				return err
 			}
-			return app.printNextSteps(path, provider)
+			if err := app.printNextSteps(path, provider); err != nil {
+				return err
+			}
+			if noKey || !app.hasServerKey(provider) {
+				return nil
+			}
+			return app.createDefaultKey(config.Default().KeysPath(path))
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite an existing config file")
+	cmd.Flags().BoolVar(&noKey, "no-key", false, "don't create a first pg_ key")
 	return cmd
 }
 
@@ -130,4 +139,28 @@ Next steps:
   export ANTHROPIC_BASE_URL=http://%s        # Anthropic SDKs, Claude Code
 `, path, provider, listen, listen)
 	return err
+}
+
+// hasServerKey reports whether the provider's key variable is set.
+func (a *App) hasServerKey(provider string) bool {
+	p, ok := a.Catalog.Get(provider)
+	return ok && p.APIKeyEnv != "" && a.Getenv(p.APIKeyEnv) != ""
+}
+
+// createDefaultKey adds a "default" pg_ key unless the keys file already
+// holds keys (re-running setup must never multiply keys).
+func (a *App) createDefaultKey(keysPath string) error {
+	keys, err := config.LoadKeysFile(keysPath)
+	if err != nil || len(keys) > 0 {
+		return err
+	}
+	plain, hash, err := auth.Generate()
+	if err != nil {
+		return err
+	}
+	if err := config.SaveKeysFile(keysPath, []config.Key{{Name: "default", Hash: hash}}); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.Out)
+	return a.printNewKey("default", plain)
 }

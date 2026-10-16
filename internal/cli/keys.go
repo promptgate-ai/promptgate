@@ -1,0 +1,224 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/spf13/cobra"
+
+	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/config"
+)
+
+func newKeysCommand(app *App) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "keys",
+		Short: "Create, list and revoke pg_ access keys",
+		Long: "pg_ keys let clients use the server-side provider keys. They are stored\n" +
+			"as SHA-256 hashes in keys.yaml next to the config; a running gateway\n" +
+			"picks up changes within seconds.",
+	}
+	cmd.AddCommand(newKeysCreate(app), newKeysList(app),
+		newKeysToggle(app, "revoke", "Disable a key (reversible with enable)", true),
+		newKeysToggle(app, "enable", "Re-enable a revoked key", false),
+		newKeysDelete(app))
+	return cmd
+}
+
+// keyFile is the keys file plus the names that live inline in the config.
+type keyFile struct {
+	path   string
+	keys   []config.Key
+	inline []string
+}
+
+func (a *App) openKeys() (*keyFile, error) {
+	l, err := a.load()
+	if err != nil {
+		return nil, err
+	}
+	keys, err := config.LoadKeysFile(l.src.KeysPath)
+	if err != nil {
+		return nil, err
+	}
+	kf := &keyFile{path: l.src.KeysPath, keys: keys}
+	for _, k := range l.cfg.Keys {
+		if !slices.ContainsFunc(keys, func(f config.Key) bool { return f.Name == k.Name }) {
+			kf.inline = append(kf.inline, k.Name)
+		}
+	}
+	return kf, nil
+}
+
+func (kf *keyFile) index(name string) int {
+	return slices.IndexFunc(kf.keys, func(k config.Key) bool { return k.Name == name })
+}
+
+func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
+
+func newKeysCreate(app *App) *cobra.Command {
+	var providers []string
+	cmd := &cobra.Command{
+		Use:   "create <name>",
+		Short: "Create a key and print it once",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			kf, err := app.openKeys()
+			if err != nil {
+				return err
+			}
+			name := args[0]
+			if kf.index(name) >= 0 || slices.Contains(kf.inline, name) {
+				return fmt.Errorf("a key named %q already exists", name)
+			}
+			for _, p := range providers {
+				if _, ok := app.Catalog.Get(p); !ok {
+					return fmt.Errorf("unknown provider %q (available: %s)", p, strings.Join(app.Catalog.Names(), ", "))
+				}
+			}
+			plain, hash, err := auth.Generate()
+			if err != nil {
+				return err
+			}
+			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers})
+			if err := kf.save(); err != nil {
+				return err
+			}
+			return app.printNewKey(name, plain)
+		},
+	}
+	cmd.Flags().StringSliceVar(&providers, "provider", nil, "restrict the key to these providers (repeatable)")
+	return cmd
+}
+
+func (a *App) printNewKey(name, plain string) error {
+	_, err := fmt.Fprintf(a.Out, `Created key %q — copy it now, it is not shown again:
+
+  %s
+
+Use it like a provider key:
+  export OPENAI_API_KEY=%s       # with OPENAI_BASE_URL pointing at PromptGate
+  export ANTHROPIC_API_KEY=%s    # with ANTHROPIC_BASE_URL pointing at PromptGate
+`, name, plain, plain, plain)
+	return err
+}
+
+type keyRow struct {
+	Name      string   `json:"name"`
+	Source    string   `json:"source"`
+	Providers []string `json:"providers"`
+	Status    string   `json:"status"`
+}
+
+func newKeysList(app *App) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List keys (never their secrets)",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			l, err := app.load()
+			if err != nil {
+				return err
+			}
+			kf, err := app.openKeys()
+			if err != nil {
+				return err
+			}
+			rows := []keyRow{}
+			for _, k := range l.cfg.Keys {
+				src := "keys file"
+				if slices.Contains(kf.inline, k.Name) {
+					src = "config"
+				}
+				status := "active"
+				if k.Disabled {
+					status = "revoked"
+				}
+				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Status: status})
+			}
+			if asJSON {
+				return json.NewEncoder(app.Out).Encode(rows)
+			}
+			if len(rows) == 0 {
+				_, err := fmt.Fprintln(app.Out, "No keys yet — create one with `promptgate keys create <name>`.")
+				return err
+			}
+			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
+			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tSOURCE")
+			for _, r := range rows {
+				prov := strings.Join(r.Providers, ", ")
+				if prov == "" {
+					prov = "all"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, r.Status, prov, r.Source)
+			}
+			return w.Flush()
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
+	return cmd
+}
+
+func newKeysToggle(app *App, use, short string, disable bool) *cobra.Command {
+	return &cobra.Command{
+		Use:   use + " <name>",
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			kf, i, err := app.fileKey(args[0])
+			if err != nil {
+				return err
+			}
+			kf.keys[i].Disabled = disable
+			if err := kf.save(); err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(app.Out, "Key %q %sd.\n", args[0], use)
+			return err
+		},
+	}
+}
+
+func newKeysDelete(app *App) *cobra.Command {
+	return &cobra.Command{
+		Use:   "delete <name>",
+		Short: "Delete a key permanently",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			kf, i, err := app.fileKey(args[0])
+			if err != nil {
+				return err
+			}
+			kf.keys = slices.Delete(kf.keys, i, i+1)
+			if err := kf.save(); err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(app.Out, "Key %q deleted.\n", args[0])
+			return err
+		},
+	}
+}
+
+// fileKey finds a key that the CLI may change: inline config keys are
+// owned by whoever manages the config file (often Git).
+func (a *App) fileKey(name string) (*keyFile, int, error) {
+	kf, err := a.openKeys()
+	if err != nil {
+		return nil, 0, err
+	}
+	if slices.Contains(kf.inline, name) {
+		return nil, 0, fmt.Errorf("key %q is defined in the config file — change it there", name)
+	}
+	i := kf.index(name)
+	if i < 0 {
+		return nil, 0, fmt.Errorf("no key named %q", name)
+	}
+	return kf, i, nil
+}

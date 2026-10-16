@@ -70,30 +70,16 @@ func (a *App) serve(ctx context.Context) error {
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
+	trigger := make(chan struct{}, 1)
+	go a.watchReload(ctx, srv, log, trigger)
+	go watchFiles(ctx, []string{l.path, l.src.KeysPath}, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
 		signal.Notify(ch, sigs...)
 		defer signal.Stop(ch)
-		go a.watchReload(ctx, srv, log, ch)
+		go forwardSignals(ctx, ch, trigger)
 	}
 	return srv.Serve(ctx, ln)
-}
-
-// watchReload rebuilds the snapshot on SIGHUP; a broken config keeps the
-// previous one running.
-func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, ch <-chan os.Signal) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ch:
-			if next, err := a.rebuild(); err != nil {
-				log.Error("reload failed — keeping the running config", "err", err)
-			} else {
-				srv.Reload(next)
-			}
-		}
-	}
 }
 
 func (a *App) rebuild() (*snapshot.Snapshot, error) {

@@ -40,5 +40,9 @@ PromptGate uses the server-side provider key from the config, and the key's
 `providers` restriction applies. Requests without a key get 401 — server-side
 keys are never used anonymously. See [configuration](configuration.md#auth-modes).
 
+Manage `pg_` keys with `promptgate keys create <name> [--provider openai]`,
+`list`, `revoke`, `enable` and `delete` — changes take effect within seconds,
+no restart needed.
+
 Errors come back in the shape your SDK expects (OpenAI or Anthropic), and
 every response carries `X-PromptGate-Provider` naming the upstream.
