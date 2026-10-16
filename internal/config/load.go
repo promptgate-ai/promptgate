@@ -1,0 +1,90 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Options controls one Load call.
+type Options struct {
+	// Path is the config file. When Explicit is false a missing file is
+	// fine and yields built-in defaults.
+	Path     string
+	Explicit bool
+	// Getenv reads the environment; nil means os.Getenv.
+	Getenv func(string) string
+	// Flags are command-line overrides, highest precedence.
+	Flags Overrides
+}
+
+// Source describes where the active config came from.
+type Source struct {
+	Path   string // file that was read, empty when none
+	Loaded bool   // false when only built-in defaults apply
+}
+
+// Load resolves the effective config: built-in defaults, then the file,
+// then environment variables, then flags. The result is validated.
+func Load(opts Options) (*Config, Source, error) {
+	getenv := opts.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	cfg := &Config{}
+	src := Source{}
+
+	raw, err := os.ReadFile(opts.Path)
+	switch {
+	case err == nil:
+		if err := decode(raw, getenv, cfg); err != nil {
+			return nil, src, fmt.Errorf("%s: %w", opts.Path, err)
+		}
+		src = Source{Path: opts.Path, Loaded: true}
+	case errors.Is(err, fs.ErrNotExist) && !opts.Explicit:
+		// No file yet — built-in defaults apply.
+	default:
+		return nil, src, fmt.Errorf("read config: %w", err)
+	}
+
+	cfg.applyDefaults()
+	FromEnv(getenv).apply(cfg)
+	opts.Flags.apply(cfg)
+	if err := cfg.Validate(); err != nil {
+		return nil, src, err
+	}
+	return cfg, src, nil
+}
+
+// decode parses YAML strictly: unknown keys are errors, so typos never
+// silently fall back to defaults.
+func decode(raw []byte, getenv func(string) string, cfg *Config) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return err
+	}
+	if len(doc.Content) == 0 {
+		return nil // empty file
+	}
+	if err := expandNode(&doc, getenv); err != nil {
+		return err
+	}
+	expanded, err := yaml.Marshal(&doc)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(expanded))
+	dec.KnownFields(true)
+	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}

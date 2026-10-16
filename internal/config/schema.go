@@ -1,0 +1,73 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package config defines the YAML schema of promptgate.yaml and loads it
+// with the precedence flag → environment → file → built-in default.
+//
+// A loaded Config is immutable by convention: the server shares one
+// snapshot across goroutines and swaps it atomically on reload.
+package config
+
+// SchemaVersion is the only config version this build understands.
+const SchemaVersion = 1
+
+// Config is the root of promptgate.yaml.
+type Config struct {
+	Version         int                 `yaml:"version"`
+	Server          Server              `yaml:"server"`
+	Auth            Auth                `yaml:"auth"`
+	DefaultProvider string              `yaml:"default_provider"`
+	Providers       map[string]Provider `yaml:"providers"`
+	Logging         Logging             `yaml:"logging"`
+}
+
+// Server configures the listener.
+type Server struct {
+	// Listen is the host:port the proxy binds to.
+	Listen string `yaml:"listen"`
+	// ReadHeaderTimeout bounds how long a client may take to send headers.
+	ReadHeaderTimeout Duration `yaml:"read_header_timeout"`
+	// ShutdownTimeout bounds graceful shutdown of in-flight requests.
+	ShutdownTimeout Duration `yaml:"shutdown_timeout"`
+}
+
+// AuthMode selects how inbound requests are authenticated.
+type AuthMode string
+
+// Supported auth modes.
+const (
+	// AuthAuto passes provider keys through and maps pg_ keys to
+	// server-side provider keys. Requests without a key are rejected.
+	AuthAuto AuthMode = "auto"
+	// AuthPassthrough only accepts the caller's own provider key.
+	AuthPassthrough AuthMode = "passthrough"
+	// AuthKeys only accepts pg_ keys.
+	AuthKeys AuthMode = "keys"
+)
+
+// Auth configures inbound authentication.
+type Auth struct {
+	Mode AuthMode `yaml:"mode"`
+}
+
+// Provider configures one upstream. Entries inherit from the catalogue
+// preset of the same name (or the one named in Preset) and override it
+// field by field.
+type Provider struct {
+	Preset  string            `yaml:"preset"`
+	Type    string            `yaml:"type"`
+	BaseURL string            `yaml:"base_url"`
+	APIKey  string            `yaml:"api_key"`
+	Headers map[string]string `yaml:"headers"`
+	Timeout Duration          `yaml:"timeout"`
+}
+
+// Logging configures the request log.
+type Logging struct {
+	// Store is the SQLite file; "default" resolves to the OS data dir.
+	Store string `yaml:"store"`
+	// Bodies stores request and response bodies when true.
+	Bodies bool `yaml:"bodies"`
+	// Retention is how long log rows are kept.
+	Retention Duration `yaml:"retention"`
+}

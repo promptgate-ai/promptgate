@@ -1,0 +1,63 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package config
+
+import "time"
+
+// Built-in defaults. They apply whenever neither a flag, an environment
+// variable nor the config file sets a value.
+const (
+	DefaultListen   = "127.0.0.1:7878"
+	DefaultProvider = "openai"
+	DefaultStore    = "default"
+	// DefaultProviderTimeout bounds one upstream call, including streaming.
+	DefaultProviderTimeout = Duration(10 * time.Minute)
+	defaultReadHeader      = Duration(10 * time.Second)
+	defaultShutdown        = Duration(30 * time.Second)
+	defaultLogRetention    = Duration(7 * 24 * time.Hour)
+)
+
+// Default returns a complete config made of built-in defaults only.
+func Default() *Config {
+	c := &Config{}
+	c.applyDefaults()
+	return c
+}
+
+// applyDefaults fills every unset field in place.
+func (c *Config) applyDefaults() {
+	if c.Version == 0 {
+		c.Version = SchemaVersion
+	}
+	if c.Server.Listen == "" {
+		c.Server.Listen = DefaultListen
+	}
+	if c.Server.ReadHeaderTimeout == 0 {
+		c.Server.ReadHeaderTimeout = defaultReadHeader
+	}
+	if c.Server.ShutdownTimeout == 0 {
+		c.Server.ShutdownTimeout = defaultShutdown
+	}
+	if c.Auth.Mode == "" {
+		c.Auth.Mode = AuthAuto
+	}
+	if c.DefaultProvider == "" {
+		c.DefaultProvider = DefaultProvider
+	}
+	if c.Providers == nil {
+		c.Providers = map[string]Provider{}
+	}
+	for name, p := range c.Providers {
+		if p.Timeout == 0 {
+			p.Timeout = DefaultProviderTimeout
+			c.Providers[name] = p
+		}
+	}
+	if c.Logging.Store == "" {
+		c.Logging.Store = DefaultStore
+	}
+	if c.Logging.Retention == 0 {
+		c.Logging.Retention = defaultLogRetention
+	}
+}

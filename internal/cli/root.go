@@ -1,0 +1,105 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package cli implements the promptgate command line.
+package cli
+
+import (
+	"io"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/paths"
+	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
+)
+
+// App carries the process environment into commands. Tests replace every
+// field, so no command touches os.* directly.
+type App struct {
+	Out     io.Writer
+	Err     io.Writer
+	Getenv  func(string) string
+	Paths   paths.Resolver
+	Catalog *catalog.Catalog
+
+	configPath string
+	flags      config.Overrides
+}
+
+// NewApp returns an App wired to the real process environment.
+func NewApp() *App {
+	return &App{
+		Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv,
+		Paths: paths.Default(), Catalog: catalog.Builtin(),
+	}
+}
+
+// NewRootCommand builds the command tree.
+func NewRootCommand(app *App) *cobra.Command {
+	root := &cobra.Command{
+		Use:   "promptgate",
+		Short: "The self-hosted AI gateway as a single binary",
+		Long: "PromptGate sits between your apps and every AI provider: one endpoint,\n" +
+			"your keys, budgets, guardrails and logs — with sub-millisecond overhead.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.SetOut(app.Out)
+	root.SetErr(app.Err)
+
+	pf := root.PersistentFlags()
+	pf.StringVarP(&app.configPath, "config", "c", "", "config file (default: OS config dir, or $"+paths.EnvConfig+")")
+	pf.StringVar(&app.flags.Listen, "listen", "", "listen address host:port (default "+config.DefaultListen+")")
+	pf.StringVarP(&app.flags.Provider, "provider", "p", "", "default provider, e.g. openai, anthropic, groq (default "+config.DefaultProvider+")")
+	pf.StringVar(&app.flags.AuthMode, "auth-mode", "", "auth mode: auto, passthrough or keys (default auto)")
+
+	root.AddCommand(
+		newVersionCommand(app),
+		newInfoCommand(app),
+		newValidateCommand(app),
+		newSetupCommand(app),
+	)
+	return root
+}
+
+// loaded is the outcome of resolving config + providers for a command.
+type loaded struct {
+	cfg       *config.Config
+	src       config.Source
+	providers *catalog.Set
+	path      string
+}
+
+func (a *App) load() (*loaded, error) {
+	path, explicit := a.configPath, a.configPath != ""
+	if !explicit {
+		p, err := a.Paths.ConfigFile()
+		if err != nil {
+			return nil, err
+		}
+		path = p
+		explicit = a.Getenv(paths.EnvConfig) != ""
+	}
+	cfg, src, err := config.Load(config.Options{Path: path, Explicit: explicit, Getenv: a.Getenv, Flags: a.flags})
+	if err != nil {
+		return nil, err
+	}
+	set, err := catalog.Resolve(cfg, a.Catalog, a.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return &loaded{cfg: cfg, src: src, providers: set, path: path}, nil
+}
+
+// Execute runs the CLI with the given arguments and returns the exit code.
+func Execute(app *App, args []string) int {
+	root := NewRootCommand(app)
+	root.SetArgs(args)
+	if err := root.Execute(); err != nil {
+		_, _ = io.WriteString(app.Err, "promptgate: "+err.Error()+"\n")
+		return 1
+	}
+	return 0
+}

@@ -18,3 +18,4 @@ coverage.*
 # Local-only planning and agent notes — never pushed
 CLAUDE.md
 PLAN.md
+/plan/

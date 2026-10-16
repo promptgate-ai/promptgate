@@ -21,6 +21,12 @@ export OPENAI_BASE_URL=http://127.0.0.1:7878/v1
 
 | path | contents |
 |---|---|
+| `cmd/promptgate/` | Binary entrypoint |
+| `internal/cli/` | Commands (`setup`, `info`, `validate`, `version`, …) |
+| `internal/config/` | YAML schema, defaults, precedence, validation |
+| `internal/paths/` | Per-OS config and data locations |
+| `internal/provider/catalog/` | Provider presets and resolution |
+| `docs/` | [Configuration](docs/configuration.md) and [CLI](docs/cli.md) reference |
 | `bench/` | Mock provider, load generator and recorded benchmark results |
 
 ## License

@@ -1,0 +1,30 @@
+# Command line
+
+```
+promptgate <command> [flags]
+```
+
+Global flags (every command):
+
+| flag | env | description |
+|---|---|---|
+| `-c, --config` | `PROMPTGATE_CONFIG` | config file (default: OS config directory) |
+| `--listen` | `PROMPTGATE_LISTEN` | listen address `host:port` |
+| `-p, --provider` | `PROMPTGATE_PROVIDER` | default provider (`openai`, `anthropic`, `groq`, …) |
+| `--auth-mode` | `PROMPTGATE_AUTH_MODE` | `auto`, `passthrough` or `keys` |
+
+## Commands
+
+| command | status | description |
+|---|---|---|
+| `setup` | ✅ | Write a commented `promptgate.yaml`. Picks `--provider`, else the first provider whose key is in the environment, else `openai`. `--force` overwrites. |
+| `info` | ✅ | Effective config, paths, providers and which server-side keys are present. `--json` for scripts. |
+| `validate` | ✅ | Check the config; exit code 1 and a list of problems when invalid. |
+| `version` | ✅ | Version, commit, build date, Go version, platform. `--json`. |
+| `start` | v0.1 | Run the gateway in the foreground. |
+| `install` | v0.1 | Register PromptGate as a service (launchd, systemd, Windows Service). |
+| `update` | v0.1 | Replace the binary with the latest verified release. |
+| `keys` | v0.1 | Create, list and revoke `pg_` keys. |
+| `logs`, `stats` | v0.1 | Inspect recent requests, latency and cost. |
+
+Exit codes: `0` success, `1` error (message on stderr).

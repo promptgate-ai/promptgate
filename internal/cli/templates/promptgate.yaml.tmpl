@@ -1,0 +1,35 @@
+# PromptGate configuration — https://docs.promptgate.dev
+#
+# Precedence: command-line flag > PROMPTGATE_* environment variable >
+# this file > built-in default. Check it with `promptgate validate`.
+version: 1
+
+server:
+  # Address the proxy listens on. Use 0.0.0.0:7878 to accept remote clients.
+  listen: {{.Listen}}
+
+auth:
+  # auto         caller's provider keys pass through; pg_ keys use the
+  #              server-side keys below; requests without a key are rejected
+  # passthrough  only the caller's own provider key is accepted
+  # keys         only pg_ keys are accepted
+  mode: auto
+
+# Where requests go when the model name doesn't pick a provider.
+# Built in: {{.Presets}}
+default_provider: {{.Provider}}
+
+# Server-side provider keys (used for pg_ keys). Reference environment
+# variables instead of pasting secrets: ${NAME} or ${NAME:-fallback}.
+# Any built-in provider can be overridden here; custom OpenAI-compatible
+# upstreams need `type: openai-compatible` and `base_url`.
+providers:
+  openai:
+    api_key: ${OPENAI_API_KEY}
+  anthropic:
+    api_key: ${ANTHROPIC_API_KEY}
+
+logging:
+  store: default     # SQLite file in the OS data directory
+  bodies: false      # also store request and response bodies
+  retention: 7d
