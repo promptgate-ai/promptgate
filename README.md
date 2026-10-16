@@ -26,7 +26,13 @@ export OPENAI_BASE_URL=http://127.0.0.1:7878/v1
 | `internal/config/` | YAML schema, defaults, precedence, validation |
 | `internal/paths/` | Per-OS config and data locations |
 | `internal/provider/catalog/` | Provider presets and resolution |
-| `docs/` | [Configuration](docs/configuration.md) and [CLI](docs/cli.md) reference |
+| `internal/server/` | Listener, live config snapshot, graceful shutdown |
+| `internal/surface/agentproxy/` | OpenAI + Anthropic API paths for SDKs and coding agents |
+| `internal/proxy/` | Upstream forwarding with zero-buffer streaming |
+| `internal/auth/` | Passthrough keys and `pg_` keys |
+| `internal/jsonsniff/` | Zero-allocation scan of top-level JSON fields |
+| `internal/snapshot/` | Immutable per-config runtime state |
+| `docs/` | [Configuration](docs/configuration.md), [routing and keys](docs/routing.md), [CLI](docs/cli.md) |
 | `bench/` | Mock provider, load generator and recorded benchmark results |
 
 ## License

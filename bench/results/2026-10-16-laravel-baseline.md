@@ -7,7 +7,7 @@ with the same harness and compared against this file.
 
 | | |
 |---|---|
-| Host | Apple Silicon (arm64), macOS, Docker Desktop |
+| Host | Apple M3 Pro (11 cores, 18 GB), macOS 15.8.1, Docker Desktop 29.8.1 |
 | Gateway | `promptgate` v1.0.0 production image (FrankenPHP, classic mode, `artisan optimize`) |
 | Surface | AI Wrapper — `POST /api/{project}/v1/chat/completions`, model `ollama:mock-1` |
 | Upstream | `bench/cmd/mockllm` on the host, 20 chunks, zero simulated model latency |
@@ -63,3 +63,5 @@ cache store serialises the rate-limit counters under concurrency.
 | throughput (c=16, buffered) | ≥ 10,000 rps on the same host |
 | streaming TTFB overhead | ≤ 1 ms (true passthrough) |
 | errors under load | 0 |
+
+Raw data and environment details: [`raw/2026-10-16/`](raw/2026-10-16/).

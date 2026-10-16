@@ -31,7 +31,10 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.listen` | `127.0.0.1:7878` | listen address; `0.0.0.0:7878` accepts remote clients |
 | `server.read_header_timeout` | `10s` | max time for a client to send request headers |
 | `server.shutdown_timeout` | `30s` | grace period for in-flight requests on shutdown |
+| `server.max_body_bytes` | `33554432` (32 MiB) | maximum request body size |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
+| `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
+| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
 | `logging.store` | `default` | SQLite file; `default` = data directory |

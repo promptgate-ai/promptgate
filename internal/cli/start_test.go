@@ -1,0 +1,153 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/bench/mockllm"
+	"github.com/promptgate-ai/promptgate/internal/server"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
+)
+
+// syncBuffer is safe for the concurrent writes of a running server.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+var addrRe = regexp.MustCompile(`listening on http://(\S+)`)
+
+func TestStartServesAndStops(t *testing.T) {
+	mock := httptest.NewServer(mockllm.New(mockllm.DefaultOptions()))
+	defer mock.Close()
+
+	h := newHarness(t, nil)
+	out, errs := &syncBuffer{}, &syncBuffer{}
+	h.app.Out, h.app.Err = out, errs
+	cfgPath := filepath.Join(h.home, "pg.yaml")
+	body := "server:\n  listen: 0.0.0.0:0\nproviders:\n  openai:\n    base_url: " + mock.URL + "/v1\n"
+	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root := NewRootCommand(h.app)
+	root.SetArgs([]string{"start", "--config", cfgPath})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- root.ExecuteContext(ctx) }()
+
+	var addr string
+	for i := 0; i < 100 && addr == ""; i++ {
+		if m := addrRe.FindStringSubmatch(out.String()); m != nil {
+			addr = m[1]
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if addr == "" {
+		t.Fatalf("no banner; out=%s err=%s", out, errs)
+	}
+	addr = strings.Replace(addr, "[::]", "127.0.0.1", 1)
+	req, _ := http.NewRequest("POST", "http://"+addr+"/v1/chat/completions", strings.NewReader(`{"model":"mock-1"}`))
+	req.Header.Set("Authorization", "Bearer sk-client")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !strings.Contains(string(b), "chatcmpl-mock") {
+		t.Errorf("proxied call: %d %s", res.StatusCode, b)
+	}
+	if !strings.Contains(errs.String(), "listening beyond localhost") {
+		t.Errorf("missing exposure warning: %s", errs)
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("start returned %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("start did not stop")
+	}
+}
+
+func TestStartFailsOnBadConfigOrPort(t *testing.T) {
+	h := newHarness(t, nil)
+	if code := h.run("start", "--provider", "nope"); code != 1 {
+		t.Error("unknown provider must fail before listening")
+	}
+	if code := h.run("start", "--listen", "256.0.0.1:1"); code != 1 {
+		t.Error("unusable listen address must fail")
+	}
+}
+
+func TestWatchReload(t *testing.T) {
+	h := newHarness(t, nil)
+	l, err := h.app.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, _ := snapshot.Build(l.cfg, h.app.Catalog, h.app.Getenv)
+	logs := &syncBuffer{}
+	srv := server.New(snap, slog.New(slog.NewTextHandler(logs, nil)), nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	ch := make(chan os.Signal, 1)
+	done := make(chan struct{})
+	go func() { h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch); close(done) }()
+
+	h.app.flags.Provider = "groq"
+	ch <- os.Interrupt // any signal value; the channel is injected
+	waitFor(t, func() bool { return srv.Current().Providers.Default.Name == "groq" })
+
+	h.app.flags.Provider = "nope"
+	ch <- os.Interrupt // any signal value; the channel is injected
+	waitFor(t, func() bool { return strings.Contains(logs.String(), "reload failed") })
+	if srv.Current().Providers.Default.Name != "groq" {
+		t.Error("a broken reload must keep the running config")
+	}
+	cancel()
+	<-done
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		if cond() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("condition not met")
+}
+
+func TestIsLoopback(t *testing.T) {
+	for host, want := range map[string]bool{"127.0.0.1": true, "::1": true, "localhost": true, "0.0.0.0": false, "": false, "10.0.0.1": false} {
+		if isLoopback(host) != want {
+			t.Errorf("isLoopback(%q) != %v", host, want)
+		}
+	}
+	if len(reloadSignals()) == 0 && os.PathSeparator == '/' {
+		t.Error("Unix builds must reload on SIGHUP")
+	}
+}

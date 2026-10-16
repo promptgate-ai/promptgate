@@ -162,3 +162,82 @@ func TestDefaultIsValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKeysInlineAndFile(t *testing.T) {
+	h1 := "sha256:" + strings.Repeat("a", 64)
+	h2 := "sha256:" + strings.Repeat("b", 64)
+	path := write(t, "keys:\n  - name: ci\n    hash: "+h1+"\n    providers: [openai]\n")
+	keysPath := filepath.Join(filepath.Dir(path), "keys.yaml")
+	if err := SaveKeysFile(keysPath, []Key{{Name: "laptop", Hash: h2}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, src, err := Load(Options{Path: path, Getenv: env(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.KeysPath != keysPath || len(cfg.Keys) != 2 || cfg.Keys[0].Providers[0] != "openai" || cfg.Keys[1].Name != "laptop" {
+		t.Fatalf("keys = %+v (path %s)", cfg.Keys, src.KeysPath)
+	}
+	if cfg.Server.MaxBodyBytes != DefaultMaxBodyBytes {
+		t.Errorf("max body = %d", cfg.Server.MaxBodyBytes)
+	}
+}
+
+func TestKeysPathResolution(t *testing.T) {
+	c := Default()
+	if got := c.KeysPath("/etc/pg/promptgate.yaml"); got != filepath.Join("/etc/pg", "keys.yaml") {
+		t.Errorf("default = %s", got)
+	}
+	c.Auth.KeysFile = "secrets/k.yaml"
+	if got := c.KeysPath("/etc/pg/promptgate.yaml"); got != filepath.Join("/etc/pg", "secrets", "k.yaml") {
+		t.Errorf("relative = %s", got)
+	}
+	abs := filepath.Join(t.TempDir(), "k.yaml")
+	c.Auth.KeysFile = abs
+	if got := c.KeysPath("/etc/pg/promptgate.yaml"); got != abs {
+		t.Errorf("absolute = %s", got)
+	}
+}
+
+func TestKeyValidationAndBadKeysFile(t *testing.T) {
+	good := "sha256:" + strings.Repeat("c", 64)
+	bad := map[string]string{
+		"no name":   "keys:\n  - hash: " + good + "\n",
+		"duplicate": "keys:\n  - {name: a, hash: " + good + "}\n  - {name: a, hash: " + good + "}\n",
+		"bad hash":  "keys:\n  - {name: a, hash: md5:abc}\n",
+		"not hex":   "keys:\n  - {name: a, hash: sha256:" + strings.Repeat("z", 64) + "}\n",
+		"tiny body": "server:\n  max_body_bytes: 10\n",
+	}
+	for name, body := range bad {
+		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+	path := write(t, "")
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "keys.yaml"), []byte("keys: [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(Options{Path: path, Getenv: env(nil)}); err == nil {
+		t.Error("broken keys file must fail")
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "keys.yaml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(Options{Path: path, Getenv: env(nil)}); err != nil {
+		t.Errorf("empty keys file: %v", err)
+	}
+}
+
+func TestSaveKeysFileErrors(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveKeysFile(filepath.Join(blocker, "sub", "keys.yaml"), nil); err == nil {
+		t.Error("parent is a file: expected error")
+	}
+	dir := t.TempDir()
+	if _, err := LoadKeysFile(dir); err == nil {
+		t.Error("reading a directory must fail")
+	}
+}

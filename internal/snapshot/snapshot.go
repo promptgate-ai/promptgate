@@ -1,0 +1,33 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package snapshot bundles everything a request needs from the config
+// into one immutable value. The server swaps whole snapshots atomically on
+// reload, so a request always sees one consistent configuration.
+package snapshot
+
+import (
+	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
+)
+
+// Snapshot is the read-only runtime state of one config generation.
+type Snapshot struct {
+	Config    *config.Config
+	Providers *catalog.Set
+	Keys      *auth.KeyStore
+}
+
+// Build resolves providers and indexes keys for cfg.
+func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string) (*Snapshot, error) {
+	providers, err := catalog.Resolve(cfg, cat, getenv)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := auth.NewKeyStore(cfg.Keys)
+	if err != nil {
+		return nil, err
+	}
+	return &Snapshot{Config: cfg, Providers: providers, Keys: keys}, nil
+}

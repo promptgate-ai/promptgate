@@ -60,6 +60,7 @@ func NewRootCommand(app *App) *cobra.Command {
 		newInfoCommand(app),
 		newValidateCommand(app),
 		newSetupCommand(app),
+		newStartCommand(app),
 	)
 	return root
 }

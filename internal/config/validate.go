@@ -4,12 +4,14 @@
 package config
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // Validate checks the structural rules of a config. Provider names are
@@ -39,6 +41,10 @@ func (c *Config) Validate() error {
 		if err := c.Providers[name].validate(); err != nil {
 			errs = append(errs, fmt.Errorf("providers.%s: %w", name, err))
 		}
+	}
+	errs = append(errs, validateKeys(c.Keys)...)
+	if c.Server.MaxBodyBytes < 1024 {
+		errs = append(errs, errors.New("server.max_body_bytes: must be at least 1024"))
 	}
 	if c.Logging.Retention < 0 {
 		errs = append(errs, errors.New("logging.retention: must not be negative"))
@@ -74,4 +80,31 @@ func (p Provider) validate() error {
 		return errors.New("timeout must not be negative")
 	}
 	return nil
+}
+
+func validateKeys(keys []Key) []error {
+	var errs []error
+	seen := map[string]bool{}
+	for i, k := range keys {
+		switch {
+		case k.Name == "":
+			errs = append(errs, fmt.Errorf("keys[%d]: name is required", i))
+		case seen[k.Name]:
+			errs = append(errs, fmt.Errorf("keys[%d]: duplicate name %q", i, k.Name))
+		}
+		seen[k.Name] = true
+		if !validKeyHash(k.Hash) {
+			errs = append(errs, fmt.Errorf("keys[%d] (%s): hash must be sha256:<64 hex chars>", i, k.Name))
+		}
+	}
+	return errs
+}
+
+func validKeyHash(h string) bool {
+	hexPart, ok := strings.CutPrefix(h, "sha256:")
+	if !ok || len(hexPart) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(hexPart)
+	return err == nil
 }

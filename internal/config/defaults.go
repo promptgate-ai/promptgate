@@ -11,6 +11,10 @@ const (
 	DefaultListen   = "127.0.0.1:7878"
 	DefaultProvider = "openai"
 	DefaultStore    = "default"
+	// DefaultKeysFile resolves to keys.yaml next to the config file.
+	DefaultKeysFile = "default"
+	// DefaultMaxBodyBytes caps request bodies (images and long contexts fit).
+	DefaultMaxBodyBytes = 32 << 20
 	// DefaultProviderTimeout bounds one upstream call, including streaming.
 	DefaultProviderTimeout = Duration(10 * time.Minute)
 	defaultReadHeader      = Duration(10 * time.Second)
@@ -39,8 +43,14 @@ func (c *Config) applyDefaults() {
 	if c.Server.ShutdownTimeout == 0 {
 		c.Server.ShutdownTimeout = defaultShutdown
 	}
+	if c.Server.MaxBodyBytes == 0 {
+		c.Server.MaxBodyBytes = DefaultMaxBodyBytes
+	}
 	if c.Auth.Mode == "" {
 		c.Auth.Mode = AuthAuto
+	}
+	if c.Auth.KeysFile == "" {
+		c.Auth.KeysFile = DefaultKeysFile
 	}
 	if c.DefaultProvider == "" {
 		c.DefaultProvider = DefaultProvider

@@ -149,3 +149,19 @@ func names(s *Set) []string {
 	sort.Strings(out)
 	return out
 }
+
+// MatchKey returns the provider whose distinctive key prefix matches key
+// (longest prefix wins), so a passthrough key routes itself: a `gsk_…`
+// key reaches Groq without any configuration.
+func (s *Set) MatchKey(key string) (*Provider, bool) {
+	var best *Provider
+	bestLen := 0
+	for _, p := range s.byName {
+		for _, prefix := range p.KeyPrefixes {
+			if len(prefix) > bestLen && strings.HasPrefix(key, prefix) {
+				best, bestLen = p, len(prefix)
+			}
+		}
+	}
+	return best, best != nil
+}

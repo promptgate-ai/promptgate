@@ -21,7 +21,7 @@ Global flags (every command):
 | `info` | ✅ | Effective config, paths, providers and which server-side keys are present. `--json` for scripts. |
 | `validate` | ✅ | Check the config; exit code 1 and a list of problems when invalid. |
 | `version` | ✅ | Version, commit, build date, Go version, platform. `--json`. |
-| `start` | v0.1 | Run the gateway in the foreground. |
+| `start` | ✅ | Run the gateway in the foreground. Ctrl-C / SIGTERM drain in-flight requests; SIGHUP reloads the config (Linux, macOS). |
 | `install` | v0.1 | Register PromptGate as a service (launchd, systemd, Windows Service). |
 | `update` | v0.1 | Replace the binary with the latest verified release. |
 | `keys` | v0.1 | Create, list and revoke `pg_` keys. |

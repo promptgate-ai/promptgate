@@ -18,6 +18,7 @@ type Config struct {
 	Auth            Auth                `yaml:"auth"`
 	DefaultProvider string              `yaml:"default_provider"`
 	Providers       map[string]Provider `yaml:"providers"`
+	Keys            []Key               `yaml:"keys"`
 	Logging         Logging             `yaml:"logging"`
 }
 
@@ -29,6 +30,8 @@ type Server struct {
 	ReadHeaderTimeout Duration `yaml:"read_header_timeout"`
 	// ShutdownTimeout bounds graceful shutdown of in-flight requests.
 	ShutdownTimeout Duration `yaml:"shutdown_timeout"`
+	// MaxBodyBytes caps the size of a request body.
+	MaxBodyBytes int64 `yaml:"max_body_bytes"`
 }
 
 // AuthMode selects how inbound requests are authenticated.
@@ -48,6 +51,20 @@ const (
 // Auth configures inbound authentication.
 type Auth struct {
 	Mode AuthMode `yaml:"mode"`
+	// KeysFile holds pg_ keys managed by `promptgate keys`; "default" is
+	// keys.yaml next to the config file. Keys may also be listed inline.
+	KeysFile string `yaml:"keys_file"`
+}
+
+// Key is a pg_ access key. Only its SHA-256 hash is stored.
+type Key struct {
+	Name string `yaml:"name"`
+	// Hash is "sha256:<hex>" of the full key.
+	Hash string `yaml:"hash"`
+	// Providers restricts the key to these providers; empty allows all.
+	Providers []string `yaml:"providers,omitempty"`
+	// Disabled revokes the key without deleting it.
+	Disabled bool `yaml:"disabled,omitempty"`
 }
 
 // Provider configures one upstream. Entries inherit from the catalogue

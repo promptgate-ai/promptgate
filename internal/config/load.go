@@ -28,8 +28,9 @@ type Options struct {
 
 // Source describes where the active config came from.
 type Source struct {
-	Path   string // file that was read, empty when none
-	Loaded bool   // false when only built-in defaults apply
+	Path     string // file that was read, empty when none
+	Loaded   bool   // false when only built-in defaults apply
+	KeysPath string // resolved keys file (may not exist yet)
 }
 
 // Load resolves the effective config: built-in defaults, then the file,
@@ -58,6 +59,13 @@ func Load(opts Options) (*Config, Source, error) {
 	cfg.applyDefaults()
 	FromEnv(getenv).apply(cfg)
 	opts.Flags.apply(cfg)
+
+	src.KeysPath = cfg.KeysPath(opts.Path)
+	fileKeys, err := LoadKeysFile(src.KeysPath)
+	if err != nil {
+		return nil, src, err
+	}
+	cfg.Keys = append(cfg.Keys, fileKeys...)
 	if err := cfg.Validate(); err != nil {
 		return nil, src, err
 	}

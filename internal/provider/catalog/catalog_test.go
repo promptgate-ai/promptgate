@@ -135,3 +135,22 @@ func TestResolveErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestMatchKey(t *testing.T) {
+	set, err := Resolve(config.Default(), Builtin(), env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"sk-ant-api03-x": "anthropic", "gsk_abc": "groq", "sk-or-v1-x": "openrouter",
+		"xai-1": "xai", "AIzaSy": "gemini", "sk-proj-1": "openai",
+	}
+	for key, want := range cases {
+		if p, ok := set.MatchKey(key); !ok || p.Name != want {
+			t.Errorf("MatchKey(%q) = %v, want %s", key, p, want)
+		}
+	}
+	if _, ok := set.MatchKey("sk-legacy-without-distinct-prefix"); ok {
+		t.Error("ambiguous keys must not match")
+	}
+}
