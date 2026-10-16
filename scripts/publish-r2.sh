@@ -35,10 +35,10 @@ s3() {
 }
 
 tag="$(find "$SRC" -mindepth 1 -maxdepth 1 -type d -name 'v*' -exec basename {} \;)"
-[ -n "$tag" ] && [ "$(printf '%s\n' "$tag" | wc -l)" -eq 1 ] || {
+if [ -z "$tag" ] || [ "$(printf '%s\n' "$tag" | wc -l)" -ne 1 ]; then
 	echo "publish-r2: expected exactly one version folder in $SRC" >&2
 	exit 1
-}
+fi
 [ -f "$SRC/version.json" ] || { echo "publish-r2: $SRC/version.json missing" >&2; exit 1; }
 
 # A published version is immutable: never overwrite it.
