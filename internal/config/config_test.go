@@ -207,6 +207,7 @@ func TestKeyValidationAndBadKeysFile(t *testing.T) {
 		"bad hash":  "keys:\n  - {name: a, hash: md5:abc}\n",
 		"not hex":   "keys:\n  - {name: a, hash: sha256:" + strings.Repeat("z", 64) + "}\n",
 		"tiny body": "server:\n  max_body_bytes: 10\n",
+		"console":   "logging:\n  console: loud\n",
 	}
 	for name, body := range bad {
 		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
@@ -239,5 +240,21 @@ func TestSaveKeysFileErrors(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := LoadKeysFile(dir); err == nil {
 		t.Error("reading a directory must fail")
+	}
+}
+
+func TestConsoleModePrecedence(t *testing.T) {
+	path := write(t, "logging:\n  console: on\n")
+	cfg, _, err := Load(Options{Path: path, Getenv: env(nil)})
+	if err != nil || cfg.Logging.Console != ConsoleOn {
+		t.Fatalf("file: %v %v", cfg.Logging.Console, err)
+	}
+	cfg, _, err = Load(Options{Path: path, Getenv: env(map[string]string{EnvConsole: "off"})})
+	if err != nil || cfg.Logging.Console != ConsoleOff {
+		t.Fatalf("env: %v %v", cfg.Logging.Console, err)
+	}
+	cfg, _, _ = Load(Options{Path: path, Getenv: env(nil), Flags: Overrides{Console: "auto"}})
+	if cfg.Logging.Console != ConsoleAuto || Default().Logging.Console != ConsoleAuto {
+		t.Errorf("flag/default: %v", cfg.Logging.Console)
 	}
 }

@@ -40,6 +40,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `logging.store` | `default` | SQLite file; `default` = data directory |
 | `logging.bodies` | `false` | also store request and response bodies |
 | `logging.retention` | `7d` | how long log rows are kept |
+| `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
 
 Durations accept Go notation (`250ms`, `30s`, `2h`) and whole days (`7d`).
 

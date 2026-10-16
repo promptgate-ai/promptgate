@@ -46,6 +46,11 @@ func (c *Config) Validate() error {
 	if c.Server.MaxBodyBytes < 1024 {
 		errs = append(errs, errors.New("server.max_body_bytes: must be at least 1024"))
 	}
+	switch c.Logging.Console {
+	case ConsoleAuto, ConsoleOn, ConsoleOff:
+	default:
+		errs = append(errs, fmt.Errorf("logging.console: %q is not one of auto, on, off", c.Logging.Console))
+	}
 	if c.Logging.Retention < 0 {
 		errs = append(errs, errors.New("logging.retention: must not be negative"))
 	}

@@ -67,6 +67,9 @@ func (c *Config) applyDefaults() {
 	if c.Logging.Store == "" {
 		c.Logging.Store = DefaultStore
 	}
+	if c.Logging.Console == "" {
+		c.Logging.Console = ConsoleAuto
+	}
 	if c.Logging.Retention == 0 {
 		c.Logging.Retention = defaultLogRetention
 	}

@@ -61,53 +61,62 @@ func (h *Handler) Register(mux *http.ServeMux, prefix string) {
 }
 
 func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
+	start := time.Now()
 	snap := h.current()
-	cred := auth.Credential(r.Header)
-	dec, err := auth.Decide(snap.Config.Auth.Mode, cred, snap.Keys)
+	ev := Event{Route: rt.path}
+	// reject answers with PromptGate's own error and still reports the
+	// request, so refused traffic is as visible as served traffic.
+	reject := func(status int, msg string) {
+		writeError(w, rt.family, status, msg)
+		ev.Status, ev.Err, ev.Duration = status, errors.New(msg), time.Since(start)
+		h.observe(ev)
+	}
+
+	dec, err := auth.Decide(snap.Config.Auth.Mode, auth.Credential(r.Header), snap.Keys)
 	if err != nil {
-		writeError(w, rt.family, http.StatusUnauthorized, err.Error())
+		reject(http.StatusUnauthorized, err.Error())
 		return
+	}
+	if dec.Managed != nil {
+		ev.Key = dec.Managed.Name
 	}
 
 	body, err := readBody(w, r, snap.Config.Server.MaxBodyBytes)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeError(w, rt.family, http.StatusRequestEntityTooLarge, "request body too large")
+			reject(http.StatusRequestEntityTooLarge, "request body too large")
 		} else {
-			writeError(w, rt.family, http.StatusBadRequest, "could not read request body")
+			reject(http.StatusBadRequest, "could not read request body")
 		}
 		return
 	}
 	var fields [2]jsonsniff.Field
-	model, stream := "", false
 	if len(body) > 0 && jsonsniff.FindInto(body, fields[:], "model", "stream") == nil {
-		model, _ = fields[0].String(body)
-		stream = fields[1].Bool(body)
+		ev.Model, _ = fields[0].String(body)
+		ev.Stream = fields[1].Bool(body)
 	}
 
-	sel, err := selectProvider(snap, rt.family, r.Header.Get(ProviderHeader), model, dec.PassKey)
+	sel, err := selectProvider(snap, rt.family, r.Header.Get(ProviderHeader), ev.Model, dec.PassKey)
 	if err != nil {
-		writeError(w, rt.family, http.StatusBadRequest, err.Error())
+		reject(http.StatusBadRequest, err.Error())
 		return
 	}
 	p := sel.provider
+	ev.Provider, ev.Model = p.Name, sel.model
 	if !compatible(rt.family, p) {
-		writeError(w, rt.family, http.StatusBadRequest, "provider "+p.Name+
+		reject(http.StatusBadRequest, "provider "+p.Name+
 			" does not speak the Anthropic Messages API; cross-format translation arrives in v0.2")
 		return
 	}
 	key := dec.PassKey
-	keyName := ""
 	if dec.Managed != nil {
-		keyName = dec.Managed.Name
 		if !dec.Managed.Allows(p.Name) {
-			writeError(w, rt.family, http.StatusForbidden, "key "+keyName+" may not use provider "+p.Name)
+			reject(http.StatusForbidden, "key "+ev.Key+" may not use provider "+p.Name)
 			return
 		}
 		if !p.HasServerKey() {
-			writeError(w, rt.family, http.StatusServiceUnavailable, "provider "+p.Name+
-				" has no server-side API key configured")
+			reject(http.StatusServiceUnavailable, "provider "+p.Name+" has no server-side API key configured")
 			return
 		}
 		key = p.APIKey
@@ -122,13 +131,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
 		APIKey: key, Auth: authScheme(rt.family, p),
 	})
 	if res.Status == 0 { // failed before any response byte was written
-		writeError(w, rt.family, http.StatusBadGateway, "provider "+p.Name+" is unreachable")
-		res.Status = http.StatusBadGateway
+		reject(http.StatusBadGateway, "provider "+p.Name+" is unreachable")
+		return
 	}
-	h.observe(Event{
-		Route: rt.path, Provider: p.Name, Model: sel.model, Key: keyName, Stream: stream,
-		Status: res.Status, Bytes: res.Bytes, TTFB: res.TTFB, Duration: res.Duration, Err: err,
-	})
+	ev.Status, ev.Bytes, ev.TTFB, ev.Duration, ev.Err = res.Status, res.Bytes, res.TTFB, res.Duration, err
+	h.observe(ev)
 }
 
 // readBody reads at most limit bytes into a buffer sized from

@@ -229,3 +229,31 @@ func TestModelsBodyLimitAndUpstreamDown(t *testing.T) {
 		t.Errorf("non-JSON bodies are passed through for the provider to judge: %d", res.StatusCode)
 	}
 }
+
+func TestRejectionsAreObserved(t *testing.T) {
+	f := newFixture(t, func(c *config.Config) {
+		c.Server.MaxBodyBytes = 1024
+		c.Providers["mistral"] = config.Provider{BaseURL: "http://127.0.0.1:1/v1"}
+	})
+	f.do("POST", "/v1/chat/completions", "", `{}`)                                        // 401
+	f.do("POST", "/v1/chat/completions", f.key, `{"model":"groq:x"}`)                     // 403
+	f.do("POST", "/v1/chat/completions", f.open, `{"model":"groq:x"}`)                    // 503
+	f.do("POST", "/v1/chat/completions", "sk-c", `{"model":"mistral:x"}`)                 // 502
+	f.do("POST", "/v1/messages", "sk-c", `{"model":"groq:x"}`)                            // 400 incompatible
+	f.do("POST", "/v1/chat/completions", "sk-c", `{}`, ProviderHeader, "nope")            // 400 unknown
+	f.do("POST", "/v1/chat/completions", "sk-c", `{"x":"`+strings.Repeat("a", 2000)+`"}`) // 413
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []int{401, 403, 503, 502, 400, 400, 413}
+	if len(f.events) != len(want) {
+		t.Fatalf("events = %d, want %d: %+v", len(f.events), len(want), f.events)
+	}
+	for i, e := range f.events {
+		if e.Status != want[i] || e.Err == nil {
+			t.Errorf("event %d = %+v, want status %d with error", i, e, want[i])
+		}
+	}
+	if f.events[1].Key != "team" || f.events[1].Provider != "groq" || f.events[1].Model != "x" {
+		t.Errorf("403 event lacks context: %+v", f.events[1])
+	}
+}

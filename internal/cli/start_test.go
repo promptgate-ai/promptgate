@@ -39,6 +39,21 @@ func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return 
 var addrRe = regexp.MustCompile(`listening on http://(\S+)`)
 
 func TestStartServesAndStops(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		extra string   // appended to the config file
+		args  []string // extra CLI args
+		lines bool     // request lines expected
+	}{
+		{"auto without terminal", "", nil, false},
+		{"console on", "logging:\n  console: on\n", nil, true},
+		{"quiet beats config", "logging:\n  console: on\n", []string{"--quiet"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) { runStart(t, tc.extra, tc.args, tc.lines) })
+	}
+}
+
+func runStart(t *testing.T, extra string, args []string, wantLines bool) {
 	mock := httptest.NewServer(mockllm.New(mockllm.DefaultOptions()))
 	defer mock.Close()
 
@@ -46,12 +61,12 @@ func TestStartServesAndStops(t *testing.T) {
 	out, errs := &syncBuffer{}, &syncBuffer{}
 	h.app.Out, h.app.Err = out, errs
 	cfgPath := filepath.Join(h.home, "pg.yaml")
-	body := "server:\n  listen: 0.0.0.0:0\nproviders:\n  openai:\n    base_url: " + mock.URL + "/v1\n"
+	body := "server:\n  listen: 0.0.0.0:0\nproviders:\n  openai:\n    base_url: " + mock.URL + "/v1\n" + extra
 	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	root := NewRootCommand(h.app)
-	root.SetArgs([]string{"start", "--config", cfgPath})
+	root.SetArgs(append([]string{"start", "--config", cfgPath}, args...))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- root.ExecuteContext(ctx) }()
@@ -89,6 +104,30 @@ func TestStartServesAndStops(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("start did not stop")
+	}
+	// The printer is flushed when start returns.
+	hasLine := strings.Contains(out.String(), "openai     mock-1")
+	if hasLine != wantLines {
+		t.Errorf("request line present=%v, want %v:\n%s", hasLine, wantLines, out)
+	}
+}
+
+func TestConsoleMode(t *testing.T) {
+	h := newHarness(t, map[string]string{"NO_COLOR": "1"})
+	if live, _ := h.app.consoleMode("auto"); live {
+		t.Error("auto must stay quiet without a terminal")
+	}
+	if live, color := h.app.consoleMode("on"); !live || color {
+		t.Error("on prints, without colour when not a terminal")
+	}
+	if live, _ := h.app.consoleMode("off"); live {
+		t.Error("off never prints")
+	}
+	f, _ := os.CreateTemp(t.TempDir(), "out")
+	defer f.Close()
+	h.app.Out = f
+	if live, _ := h.app.consoleMode("auto"); live {
+		t.Error("a regular file is not a terminal")
 	}
 }
 

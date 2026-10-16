@@ -87,4 +87,17 @@ type Logging struct {
 	Bodies bool `yaml:"bodies"`
 	// Retention is how long log rows are kept.
 	Retention Duration `yaml:"retention"`
+	// Console prints one line per request: auto (only in a terminal),
+	// on or off. Services run without a terminal and stay quiet.
+	Console ConsoleMode `yaml:"console"`
 }
+
+// ConsoleMode controls per-request terminal output.
+type ConsoleMode string
+
+// Console modes.
+const (
+	ConsoleAuto ConsoleMode = "auto"
+	ConsoleOn   ConsoleMode = "on"
+	ConsoleOff  ConsoleMode = "off"
+)
