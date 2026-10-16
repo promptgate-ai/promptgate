@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
+	"github.com/promptgate-ai/promptgate/internal/event"
 )
 
 const queueSize = 4096
@@ -25,21 +25,25 @@ const queueSize = 4096
 type Printer struct {
 	out     io.Writer
 	color   bool
-	queue   chan agentproxy.Event
+	cost    func(event.Event) (float64, bool)
+	queue   chan event.Event
 	dropped atomic.Int64
 	done    chan struct{}
 	once    sync.Once
 }
 
-// New starts a Printer; call Close to flush and stop it.
-func New(out io.Writer, color bool) *Printer {
-	p := &Printer{out: out, color: color, queue: make(chan agentproxy.Event, queueSize), done: make(chan struct{})}
+// New starts a Printer; call Close to flush and stop it. cost may be nil.
+func New(out io.Writer, color bool, cost func(event.Event) (float64, bool)) *Printer {
+	if cost == nil {
+		cost = func(event.Event) (float64, bool) { return 0, false }
+	}
+	p := &Printer{out: out, color: color, cost: cost, queue: make(chan event.Event, queueSize), done: make(chan struct{})}
 	go p.loop()
 	return p
 }
 
 // Observe enqueues an event without ever blocking.
-func (p *Printer) Observe(e agentproxy.Event) {
+func (p *Printer) Observe(e event.Event) {
 	select {
 	case p.queue <- e:
 	default:
@@ -59,18 +63,19 @@ func (p *Printer) Close() {
 func (p *Printer) loop() {
 	defer close(p.done)
 	for e := range p.queue {
-		_, _ = io.WriteString(p.out, p.format(e, time.Now()))
+		_, _ = io.WriteString(p.out, p.format(e))
 	}
 	if n := p.dropped.Load(); n > 0 {
 		fmt.Fprintf(p.out, "(%d request lines skipped — terminal too slow)\n", n)
 	}
 }
 
-// format renders: time status provider model mode ttfb total size [key] [error]
-func (p *Printer) format(e agentproxy.Event, now time.Time) string {
+// format renders: time status provider model mode ttfb total size
+// [tokens in→out] [cost] [key] [error]
+func (p *Printer) format(e event.Event) string {
 	var b strings.Builder
-	b.Grow(128)
-	b.WriteString(now.Format("15:04:05"))
+	b.Grow(160)
+	b.WriteString(e.Time.Format("15:04:05"))
 	b.WriteString("  ")
 	b.WriteString(p.paint(statusColor(e.Status), fmt.Sprintf("%3d", e.Status)))
 	fmt.Fprintf(&b, "  %-10s %-28s", e.Provider, truncate(e.Model, 28))
@@ -79,7 +84,13 @@ func (p *Printer) format(e agentproxy.Event, now time.Time) string {
 		mode = "sse  "
 	}
 	b.WriteString(mode)
-	fmt.Fprintf(&b, "ttfb %-8s total %-8s %s", dur(e.TTFB), dur(e.Duration), size(e.Bytes))
+	fmt.Fprintf(&b, "ttfb %-8s total %-8s %-7s", dur(e.TTFB), dur(e.Duration), size(e.Bytes))
+	if u := e.Usage(); u.Total() > 0 {
+		fmt.Fprintf(&b, "  %d→%d tok", u.Input+u.CacheRead+u.CacheWrite, u.Output)
+	}
+	if usd, ok := p.cost(e); ok {
+		fmt.Fprintf(&b, "  $%.6f", usd)
+	}
 	if e.Key != "" {
 		b.WriteString("  key=" + e.Key)
 	}

@@ -18,7 +18,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/console"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
@@ -54,19 +53,19 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	log := slog.New(slog.NewTextHandler(a.Err, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	var observe agentproxy.Observer
-	if live, color := a.consoleMode(l.cfg.Logging.Console); live {
-		printer := console.New(a.Out, color)
-		defer printer.Close() // runs after Serve has drained in-flight requests
-		observe = printer.Observe
+	var srv *server.Server
+	out, err := a.openSinks(l.cfg, func() *snapshot.Snapshot { return srv.Current() }, log)
+	if err != nil {
+		return err
 	}
-	srv := server.New(snap, log, observe)
+	defer out.close() // runs after Serve has drained in-flight requests
+	srv = server.New(snap, log, out.observe)
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {
 		return err
 	}
-	a.printBanner(ln.Addr().String(), snap, observe != nil)
+	a.printBanner(ln.Addr().String(), snap, out)
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
@@ -104,13 +103,16 @@ func (a *App) consoleMode(mode config.ConsoleMode) (live, color bool) {
 	return live, live && tty && a.Getenv("NO_COLOR") == ""
 }
 
-func (a *App) printBanner(addr string, snap *snapshot.Snapshot, live bool) {
+func (a *App) printBanner(addr string, snap *snapshot.Snapshot, out *sinks) {
 	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s\n", version.Version, addr)
 	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
-	if live {
+	if out.logPath != "" {
+		fmt.Fprintf(a.Out, "  request log       %s\n", out.logPath)
+	}
+	if out.live {
 		fmt.Fprintln(a.Out, "\nRequests (--quiet to hide):")
 	}
 }

@@ -1,0 +1,98 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"log/slog"
+	"path/filepath"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/console"
+	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/store"
+)
+
+// storeOff disables the request log.
+const storeOff = "off"
+
+// logPath resolves logging.store: "default" is promptgate.db in the OS
+// data directory, relative paths are relative to it, "off" disables it.
+func (a *App) logPath(cfg *config.Config) (string, error) {
+	p := cfg.Logging.Store
+	if p == storeOff {
+		return "", nil
+	}
+	if filepath.IsAbs(p) {
+		return p, nil
+	}
+	dir, err := a.Paths.DataDir()
+	if err != nil {
+		return "", err
+	}
+	if p == config.DefaultStore {
+		p = "promptgate.db"
+	}
+	return filepath.Join(dir, p), nil
+}
+
+// sinks are the request observers of a running gateway.
+type sinks struct {
+	observe event.Observer
+	live    bool   // request lines are printed
+	logPath string // empty when the request log is off
+	closers []func()
+}
+
+// close flushes the sinks; call it after the server has drained.
+func (s *sinks) close() {
+	for i := len(s.closers) - 1; i >= 0; i-- {
+		s.closers[i]()
+	}
+}
+
+// openSinks wires the console printer and the request log. current is
+// read lazily by the cost function, so price changes apply on reload.
+func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, log *slog.Logger) (*sinks, error) {
+	s := &sinks{}
+	cost := func(e event.Event) (float64, bool) { return costOf(current(), e) }
+	var printer, writer event.Observer
+	if live, color := a.consoleMode(cfg.Logging.Console); live {
+		p := console.New(a.Out, color, cost)
+		s.closers = append(s.closers, p.Close)
+		printer, s.live = p.Observe, true
+	}
+	path, err := a.logPath(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if path != "" {
+		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(), Cost: cost, Log: log})
+		if err != nil {
+			return nil, err
+		}
+		s.closers = append(s.closers, func() { _ = w.Close() })
+		writer, s.logPath = w.Observe, path
+	}
+	s.observe = event.Fanout(printer, writer)
+	return s, nil
+}
+
+// costOf prices an event with the provider-reported model first (often a
+// dated snapshot), then the requested one.
+func costOf(snap *snapshot.Snapshot, e event.Event) (float64, bool) {
+	if snap == nil || e.Tap == nil {
+		return 0, false
+	}
+	u := e.Usage()
+	if u.Total() == 0 {
+		return 0, false
+	}
+	for _, model := range []string{u.Model, e.Model} {
+		if p, ok := snap.Pricing.Lookup(e.Preset, model); ok {
+			return p.Cost(u), true
+		}
+	}
+	return 0, false
+}

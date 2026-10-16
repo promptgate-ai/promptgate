@@ -37,10 +37,12 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
-| `logging.store` | `default` | SQLite file; `default` = data directory |
+| `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |
 | `logging.retention` | `7d` | how long log rows are kept |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
+
+| `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 
 Durations accept Go notation (`250ms`, `30s`, `2h`) and whole days (`7d`).
 
@@ -90,3 +92,25 @@ providers:
 Values may reference environment variables, so secrets stay out of the file:
 `${NAME}`, `${NAME:-fallback}`; `$$` is a literal `$`. References are
 expanded inside values only — a variable can never change the file structure.
+
+## Request log and pricing
+
+Every request — including the ones PromptGate rejects — is written to the
+request log: provider, model, status, latency, tokens and cost. Requests
+only enqueue the entry; one background writer stores them in batches, so
+logging adds no measurable latency. If the writer ever falls behind,
+entries are dropped (never the request) and a warning is logged.
+Alongside the raw rows the writer keeps per-minute aggregates (counts,
+tokens, cost and latency histograms), which is what `promptgate stats`
+reads. Requests the client abandons are logged with status 499.
+
+Costs come from a price table built into the binary (generated from
+LiteLLM's public price list, see `tools/genpricing`). The model the
+provider reports wins over the requested one, so dated snapshots such as
+`gpt-4o-mini-2024-07-18` are priced correctly. Add or override prices:
+
+```yaml
+pricing:
+  groq/llama-3.3-70b-versatile: { input: 0.59, output: 0.79 }
+  vllm/my-model:                { input: 0, output: 0 }
+```

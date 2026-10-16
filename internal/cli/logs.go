@@ -1,0 +1,164 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"text/tabwriter"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/promptgate-ai/promptgate/internal/store"
+)
+
+// followInterval is how often `logs --follow` polls for new rows.
+var followInterval = 500 * time.Millisecond
+
+func (a *App) openLog() (*store.Reader, error) {
+	l, err := a.load()
+	if err != nil {
+		return nil, err
+	}
+	path, err := a.logPath(l.cfg)
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, errors.New("the request log is disabled (logging.store: off)")
+	}
+	return store.OpenReader(path)
+}
+
+func newLogsCommand(app *App) *cobra.Command {
+	var (
+		f      store.Filter
+		limit  int
+		since  time.Duration
+		follow bool
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "logs",
+		Short: "Show recent requests from the request log",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			r, err := app.openLog()
+			if err != nil {
+				return err
+			}
+			defer r.Close()
+			if since > 0 {
+				f.Since = time.Now().Add(-since)
+			}
+			rows, err := r.Recent(cmd.Context(), f, limit)
+			if err != nil {
+				return err
+			}
+			slices.Reverse(rows) // print oldest first, like a log
+			if err := printRows(app.Out, rows, asJSON); err != nil {
+				return err
+			}
+			if !follow {
+				return nil
+			}
+			return followLog(cmd.Context(), r, f, rows, func(more []store.Row) error { return printRows(app.Out, more, asJSON) })
+		},
+	}
+	fl := cmd.Flags()
+	fl.IntVarP(&limit, "lines", "n", 20, "number of requests to show")
+	fl.DurationVar(&since, "since", 0, "only requests newer than this, e.g. 1h")
+	fl.StringVar(&f.Provider, "provider", "", "filter by provider")
+	fl.StringVar(&f.Model, "model", "", "filter by model")
+	fl.StringVar(&f.Key, "key", "", "filter by pg_ key name")
+	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
+	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
+	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
+	return cmd
+}
+
+func followLog(ctx context.Context, r *store.Reader, f store.Filter, seen []store.Row, emit func([]store.Row) error) error {
+	f.Follow = true
+	if len(seen) > 0 {
+		f.AfterID = seen[len(seen)-1].ID
+	} else if latest, err := r.Recent(ctx, store.Filter{}, 1); err != nil {
+		return err
+	} else if len(latest) > 0 {
+		f.AfterID = latest[0].ID // only what arrives from now on
+	}
+	t := time.NewTicker(followInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+		rows, err := r.Recent(ctx, f, 500)
+		if err != nil {
+			return err
+		}
+		if len(rows) > 0 {
+			f.AfterID = rows[len(rows)-1].ID
+			if err := emit(rows); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+type jsonRow struct {
+	Time       time.Time `json:"time"`
+	Route      string    `json:"route"`
+	Provider   string    `json:"provider"`
+	Model      string    `json:"model"`
+	Key        string    `json:"key,omitempty"`
+	Stream     bool      `json:"stream"`
+	Status     int       `json:"status"`
+	TTFBMs     float64   `json:"ttfb_ms"`
+	DurationMs float64   `json:"duration_ms"`
+	Bytes      int64     `json:"bytes"`
+	Input      int64     `json:"input_tokens"`
+	Output     int64     `json:"output_tokens"`
+	Cache      int64     `json:"cache_tokens"`
+	CostUSD    *float64  `json:"cost_usd"`
+	Error      string    `json:"error,omitempty"`
+}
+
+func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
+	if asJSON {
+		enc := json.NewEncoder(out)
+		for _, r := range rows {
+			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.Stream, r.Status,
+				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	for _, r := range rows {
+		cost := "-"
+		if r.Cost != nil {
+			cost = fmt.Sprintf("$%.6f", *r.Cost)
+		}
+		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
+			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, r.Key, r.Error)
+	}
+	return w.Flush()
+}
+
+func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
+
+func fmtDur(d time.Duration) string {
+	if d < time.Second {
+		return fmt.Sprintf("%.1fms", ms(d))
+	}
+	return fmt.Sprintf("%.2fs", d.Seconds())
+}

@@ -18,7 +18,7 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Providers.Default.Name != "openai" || s.Keys.Len() != 1 || s.Config != cfg {
+	if s.Providers.Default.Name != "openai" || s.Keys.Len() != 1 || s.Config != cfg || s.Pricing.Len() == 0 {
 		t.Fatalf("snapshot = %+v", s)
 	}
 	cfg.DefaultProvider = "nope"

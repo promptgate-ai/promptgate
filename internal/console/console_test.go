@@ -11,17 +11,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
+	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/usage"
 )
 
 func TestFormat(t *testing.T) {
-	p := &Printer{}
+	tap := usage.NewTap("application/json")
+	_, _ = tap.Write([]byte(`{"usage":{"prompt_tokens":120,"completion_tokens":30}}`))
+	p := &Printer{cost: func(event.Event) (float64, bool) { return 0.00042, true }}
 	now := time.Date(2026, 10, 16, 10, 42, 13, 0, time.UTC)
-	line := p.format(agentproxy.Event{
-		Provider: "openai", Model: "gpt-4o-mini", Stream: true, Status: 200, Key: "team",
+	line := p.format(event.Event{
+		Time: now, Tap: tap, Provider: "openai", Model: "gpt-4o-mini", Stream: true, Status: 200, Key: "team",
 		TTFB: 270 * time.Microsecond, Duration: 1200 * time.Millisecond, Bytes: 4200,
-	}, now)
-	for _, want := range []string{"10:42:13", "200", "openai", "gpt-4o-mini", "sse", "ttfb 270µs", "total 1.20s", "4.1KB", "key=team"} {
+	})
+	for _, want := range []string{"10:42:13", "200", "openai", "gpt-4o-mini", "sse", "ttfb 270µs", "total 1.20s", "4.1KB", "120→30 tok", "$0.000420", "key=team"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("line %q missing %q", line, want)
 		}
@@ -29,7 +32,11 @@ func TestFormat(t *testing.T) {
 	if strings.Contains(line, "\x1b[") {
 		t.Error("no colour codes without colour")
 	}
-	errLine := (&Printer{color: true}).format(agentproxy.Event{Status: 502, Err: errors.New("upstream down"), Model: strings.Repeat("m", 40)}, now)
+	noCost := func(event.Event) (float64, bool) { return 0, false }
+	errLine := (&Printer{color: true, cost: noCost}).format(event.Event{Time: now, Status: 502, Err: errors.New("upstream down"), Model: strings.Repeat("m", 40)})
+	if strings.Contains(errLine, "tok") || strings.Contains(errLine, "$") {
+		t.Errorf("no usage, no cost: %q", errLine)
+	}
 	if !strings.Contains(errLine, "\x1b[31m502") || !strings.Contains(errLine, "upstream down") || !strings.Contains(errLine, "…") {
 		t.Errorf("error line = %q", errLine)
 	}
@@ -60,9 +67,9 @@ func TestHelpers(t *testing.T) {
 
 func TestPrinterQueuesAndFlushes(t *testing.T) {
 	var buf bytes.Buffer
-	p := New(&buf, false)
+	p := New(&buf, false, nil)
 	for i := 0; i < 3; i++ {
-		p.Observe(agentproxy.Event{Status: 200, Provider: "openai"})
+		p.Observe(event.Event{Status: 200, Provider: "openai"})
 	}
 	p.Close()
 	p.Close() // idempotent
@@ -78,10 +85,10 @@ func (w blockingWriter) Write(p []byte) (int, error) { <-w.release; return len(p
 
 func TestObserveNeverBlocks(t *testing.T) {
 	w := blockingWriter{release: make(chan struct{})}
-	p := New(w, false)
+	p := New(w, false, nil)
 	start := time.Now()
 	for i := 0; i < queueSize+500; i++ {
-		p.Observe(agentproxy.Event{Status: 200})
+		p.Observe(event.Event{Status: 200})
 	}
 	if time.Since(start) > time.Second {
 		t.Fatal("Observe blocked on a stalled terminal")

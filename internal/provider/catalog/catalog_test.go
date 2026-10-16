@@ -104,6 +104,12 @@ func TestResolveMergesConfigOverPreset(t *testing.T) {
 		t.Errorf("openai override = %+v", o)
 	}
 	w := set.Default
+	if v, _ := set.Get("vllm"); v.Preset != "" {
+		t.Errorf("custom upstream has no preset: %q", v.Preset)
+	}
+	if w.Preset != "anthropic" {
+		t.Errorf("work preset = %q", w.Preset)
+	}
 	if w.Name != "work" || w.Type != "anthropic" || w.APIKey != "sk-ant-work" || w.Timeout != time.Minute || w.Headers["anthropic-version"] == "" {
 		t.Errorf("work = %+v", w)
 	}

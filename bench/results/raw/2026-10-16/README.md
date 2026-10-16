@@ -35,6 +35,8 @@ Each file is one 20-second closed-loop run after 20 warm-up requests.
 | `laravel-tuned/` | Laravel with Redis cache and gateway ceilings disabled — its best case |
 | `direct-go-run/` | floor: straight to the mock, measured in the Go session |
 | `go-v0.1-proxy/` | Go binary, passthrough key, no request logging yet |
+| `direct-logging-run/` | floor: straight to the mock, measured in the logging session |
+| `go-v0.1-logging/` | Go binary with the SQLite request log (usage + cost), after the writer optimisations |
 
 Note: `laravel-shipped-defaults/stream-c1.json` and the c16 runs are dominated
 by HTTP 429 (gateway ceiling) and HTTP 500 (`database is locked`); latency

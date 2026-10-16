@@ -32,6 +32,12 @@ export OPENAI_BASE_URL=http://127.0.0.1:7878/v1
 | `internal/auth/` | Passthrough keys and `pg_` keys |
 | `internal/jsonsniff/` | Zero-allocation scan of top-level JSON fields |
 | `internal/snapshot/` | Immutable per-config runtime state |
+| `internal/event/` | Per-request event and observer fan-out |
+| `internal/usage/` | Token usage read from responses while they stream |
+| `internal/pricing/` | Embedded price table (`prices.json`) and cost maths |
+| `internal/store/` | SQLite request log: batched writer, reader, stats |
+| `internal/console/` | Live request lines in the terminal |
+| `tools/genpricing/` | Regenerates the price table from LiteLLM |
 | `docs/` | [Configuration](docs/configuration.md), [routing and keys](docs/routing.md), [CLI](docs/cli.md) |
 | `bench/` | Mock provider, load generator and recorded benchmark results |
 

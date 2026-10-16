@@ -16,7 +16,10 @@ import (
 
 // Provider is a fully resolved upstream, ready for the proxy.
 type Provider struct {
-	Name        string
+	Name string
+	// Preset is the catalogue entry this provider derives from; it keys
+	// the price table. Empty for fully custom upstreams.
+	Preset      string
 	Label       string
 	Type        string
 	BaseURL     string
@@ -85,7 +88,7 @@ func Resolve(cfg *config.Config, cat *Catalog, getenv func(string) string) (*Set
 
 func fromPreset(p Preset, getenv func(string) string) *Provider {
 	out := &Provider{
-		Name: p.Name, Label: p.Label, Type: p.Type, BaseURL: p.BaseURL, Auth: p.Auth,
+		Name: p.Name, Preset: p.Name, Label: p.Label, Type: p.Type, BaseURL: p.BaseURL, Auth: p.Auth,
 		APIKeyEnv: p.APIKeyEnv, KeyPrefixes: p.KeyPrefixes, Headers: maps.Clone(p.Headers),
 		Timeout: config.DefaultProviderTimeout.Std(),
 	}

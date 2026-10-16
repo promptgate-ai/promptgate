@@ -1,0 +1,114 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package store persists the request log in SQLite. One writer goroutine
+// drains a bounded queue in batches, each batch in a single transaction,
+// so concurrent requests never contend for the database (the class of
+// "database is locked" failures the Laravel version hit under load).
+// Readers (CLI, later UI) use separate read-only connections; WAL mode
+// keeps them from blocking the writer.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	_ "modernc.org/sqlite" // pure-Go SQLite driver, no cgo
+)
+
+// migrations are applied in order; the index is the schema version.
+var migrations = []string{
+	`CREATE TABLE requests (
+		id            INTEGER PRIMARY KEY,
+		ts            INTEGER NOT NULL,          -- unix milliseconds
+		route         TEXT    NOT NULL,
+		provider      TEXT    NOT NULL DEFAULT '',
+		model         TEXT    NOT NULL DEFAULT '',
+		key_name      TEXT    NOT NULL DEFAULT '',
+		stream        INTEGER NOT NULL DEFAULT 0,
+		status        INTEGER NOT NULL,
+		bytes         INTEGER NOT NULL DEFAULT 0,
+		ttfb_us       INTEGER NOT NULL DEFAULT 0,
+		duration_us   INTEGER NOT NULL DEFAULT 0,
+		input_tokens  INTEGER NOT NULL DEFAULT 0,
+		output_tokens INTEGER NOT NULL DEFAULT 0,
+		cache_tokens  INTEGER NOT NULL DEFAULT 0,
+		cost_usd      REAL,                      -- NULL when the model has no price
+		error         TEXT    NOT NULL DEFAULT ''
+	);
+	-- One index only: every query is bounded by a time window, and each
+	-- extra (text) index costs measurable insert throughput.
+	CREATE INDEX requests_ts ON requests (ts);
+
+	-- Per-minute aggregates maintained by the writer; stats read these,
+	-- so they stay instant no matter how many requests were logged.
+	CREATE TABLE rollups (
+		minute        INTEGER NOT NULL,          -- unix minutes
+		provider      TEXT    NOT NULL,
+		model         TEXT    NOT NULL,
+		key_name      TEXT    NOT NULL,
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,          -- successful requests without a price
+		dur_hist      BLOB    NOT NULL,          -- latency histogram, successful requests
+		ttfb_hist     BLOB    NOT NULL,
+		PRIMARY KEY (minute, provider, model, key_name)
+	) WITHOUT ROWID;`,
+}
+
+// pragmas tune SQLite for one writer plus concurrent readers.
+const pragmas = `
+	PRAGMA journal_mode = WAL;
+	PRAGMA synchronous = NORMAL;
+	PRAGMA busy_timeout = 5000;
+	PRAGMA temp_store = MEMORY;`
+
+func open(path string, readOnly bool) (*sql.DB, error) {
+	dsn := "file:" + path
+	if readOnly {
+		dsn += "?mode=ro"
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := db.Exec(pragmas); err != nil && !readOnly {
+		db.Close()
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return db, nil
+}
+
+// migrate brings the schema to the latest version.
+func migrate(ctx context.Context, db *sql.DB) error {
+	var version int
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
+		return err
+	}
+	if version > len(migrations) {
+		return fmt.Errorf("store: database schema v%d is newer than this build (v%d) — update promptgate", version, len(migrations))
+	}
+	for i := version; i < len(migrations); i++ {
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("store: migration %d: %w", i+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

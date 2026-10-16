@@ -208,6 +208,8 @@ func TestKeyValidationAndBadKeysFile(t *testing.T) {
 		"not hex":   "keys:\n  - {name: a, hash: sha256:" + strings.Repeat("z", 64) + "}\n",
 		"tiny body": "server:\n  max_body_bytes: 10\n",
 		"console":   "logging:\n  console: loud\n",
+		"price key": "pricing:\n  gpt: {input: 1}\n",
+		"price neg": "pricing:\n  openai/gpt: {input: -1}\n",
 	}
 	for name, body := range bad {
 		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {

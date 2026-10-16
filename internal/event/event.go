@@ -1,0 +1,65 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package event defines the record every surface emits per request and
+// the observer contract sinks (console, request log, metrics) implement.
+package event
+
+import (
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/usage"
+)
+
+// Event describes one handled request.
+type Event struct {
+	Time     time.Time
+	Route    string
+	Provider string
+	// Preset is the catalogue entry of the provider; it keys pricing.
+	Preset   string
+	Model    string
+	Key      string // pg_ key name; empty for passthrough
+	Stream   bool
+	Status   int
+	Bytes    int64
+	TTFB     time.Duration
+	Duration time.Duration
+	Err      error
+	// Tap holds the response's token usage. It is read lazily by sinks,
+	// off the request goroutine; nil when nothing was forwarded.
+	Tap *usage.Tap
+}
+
+// Usage returns the token usage of the response, parsing it on first use.
+func (e Event) Usage() usage.Usage {
+	if e.Tap == nil {
+		return usage.Usage{}
+	}
+	return e.Tap.Usage()
+}
+
+// Observer receives every Event on the request goroutine. It must not
+// block: enqueue, don't write.
+type Observer func(Event)
+
+// Fanout combines observers; nil entries are skipped.
+func Fanout(obs ...Observer) Observer {
+	var live []Observer
+	for _, o := range obs {
+		if o != nil {
+			live = append(live, o)
+		}
+	}
+	switch len(live) {
+	case 0:
+		return func(Event) {}
+	case 1:
+		return live[0]
+	}
+	return func(e Event) {
+		for _, o := range live {
+			o(e)
+		}
+	}
+}

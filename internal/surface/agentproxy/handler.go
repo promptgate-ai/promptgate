@@ -7,45 +7,34 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/usage"
 )
 
-// Event describes one handled request; observers log or meter it.
-type Event struct {
-	Route    string
-	Provider string
-	Model    string
-	Key      string // pg_ key name; empty for passthrough
-	Stream   bool
-	Status   int
-	Bytes    int64
-	TTFB     time.Duration
-	Duration time.Duration
-	Err      error
-}
-
-// Observer receives an Event after every forwarded request. It runs on
-// the request goroutine and must not block — enqueue, don't write.
-type Observer func(Event)
+// StatusClientClosed marks requests the client abandoned before the
+// upstream answered (nginx's 499).
+const StatusClientClosed = 499
 
 // Handler serves the agent-proxy routes.
 type Handler struct {
 	current func() *snapshot.Snapshot
 	fwd     *proxy.Forwarder
-	observe Observer
+	observe event.Observer
 }
 
 // New returns a Handler reading the live snapshot through current.
-func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe Observer) *Handler {
+func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.Observer) *Handler {
 	if observe == nil {
-		observe = func(Event) {}
+		observe = func(event.Event) {}
 	}
 	return &Handler{current: current, fwd: fwd, observe: observe}
 }
@@ -63,7 +52,7 @@ func (h *Handler) Register(mux *http.ServeMux, prefix string) {
 func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	start := time.Now()
 	snap := h.current()
-	ev := Event{Route: rt.path}
+	ev := event.Event{Time: start, Route: rt.path}
 	// reject answers with PromptGate's own error and still reports the
 	// request, so refused traffic is as visible as served traffic.
 	reject := func(status int, msg string) {
@@ -103,7 +92,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
 		return
 	}
 	p := sel.provider
-	ev.Provider, ev.Model = p.Name, sel.model
+	ev.Provider, ev.Preset, ev.Model = p.Name, p.Preset, sel.model
 	if !compatible(rt.family, p) {
 		reject(http.StatusBadRequest, "provider "+p.Name+
 			" does not speak the Anthropic Messages API; cross-format translation arrives in v0.2")
@@ -129,8 +118,19 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	res, err := h.fwd.Forward(w, r, proxy.Target{
 		Provider: p, Path: rt.upstream, RawQuery: r.URL.RawQuery, Body: body,
 		APIKey: key, Auth: authScheme(rt.family, p),
+		OnResponse: func(h http.Header) io.Writer {
+			ev.Tap = usage.NewTap(h.Get("Content-Type"))
+			return ev.Tap
+		},
 	})
 	if res.Status == 0 { // failed before any response byte was written
+		if r.Context().Err() != nil {
+			// The client went away first: nothing to answer, and not the
+			// provider's fault. 499 follows the nginx convention.
+			ev.Status, ev.Err, ev.Duration = StatusClientClosed, errors.New("client closed request"), time.Since(start)
+			h.observe(ev)
+			return
+		}
 		reject(http.StatusBadGateway, "provider "+p.Name+" is unreachable")
 		return
 	}

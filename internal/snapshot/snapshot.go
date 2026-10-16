@@ -9,6 +9,7 @@ package snapshot
 import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/pricing"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 )
 
@@ -17,6 +18,7 @@ type Snapshot struct {
 	Config    *config.Config
 	Providers *catalog.Set
 	Keys      *auth.KeyStore
+	Pricing   *pricing.Table
 }
 
 // Build resolves providers and indexes keys for cfg.
@@ -29,5 +31,9 @@ func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string)
 	if err != nil {
 		return nil, err
 	}
-	return &Snapshot{Config: cfg, Providers: providers, Keys: keys}, nil
+	prices, err := pricing.New(cfg.Pricing)
+	if err != nil {
+		return nil, err
+	}
+	return &Snapshot{Config: cfg, Providers: providers, Keys: keys, Pricing: prices}, nil
 }

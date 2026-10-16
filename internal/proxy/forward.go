@@ -33,6 +33,10 @@ type Target struct {
 	// APIKey is sent with Auth; empty sends no credential.
 	APIKey string
 	Auth   catalog.AuthScheme
+	// OnResponse, when set, is called with the upstream response headers
+	// and may return a writer that receives a copy of every body chunk
+	// (e.g. a usage tap). It runs on the request goroutine; keep it cheap.
+	OnResponse func(http.Header) io.Writer
 }
 
 // Result describes a forwarded exchange, for logging and metrics.
@@ -94,13 +98,17 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 	copyResponseHeaders(w.Header(), res.Header)
 	w.Header().Set(ProviderHeader, t.Provider.Name)
 	w.WriteHeader(res.StatusCode)
-	n, err := f.copy(w, res)
+	var tap io.Writer
+	if t.OnResponse != nil {
+		tap = t.OnResponse(res.Header)
+	}
+	n, err := f.copy(w, res, tap)
 	return Result{Status: res.StatusCode, Bytes: n, TTFB: ttfb, Duration: time.Since(start)}, err
 }
 
 // copy streams the body; it flushes after every read for event streams
 // and unknown-length bodies, and lets net/http buffer the rest.
-func (f *Forwarder) copy(w http.ResponseWriter, res *http.Response) (int64, error) {
+func (f *Forwarder) copy(w http.ResponseWriter, res *http.Response, tap io.Writer) (int64, error) {
 	bp := f.bufs.Get().(*[]byte)
 	defer f.bufs.Put(bp)
 	buf := *bp
@@ -116,6 +124,9 @@ func (f *Forwarder) copy(w http.ResponseWriter, res *http.Response) (int64, erro
 			total += int64(n)
 			if flush {
 				_ = rc.Flush()
+			}
+			if tap != nil {
+				_, _ = tap.Write(buf[:n]) // after the client got the bytes
 			}
 		}
 		if rerr == io.EOF {

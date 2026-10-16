@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
@@ -30,7 +31,7 @@ type Server struct {
 }
 
 // New builds a Server around an initial snapshot.
-func New(initial *snapshot.Snapshot, log *slog.Logger, observe agentproxy.Observer) *Server {
+func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer) *Server {
 	s := &Server{pool: proxy.NewPool(), mux: http.NewServeMux(), log: log}
 	s.snap.Store(initial)
 	agentproxy.New(s.Current, proxy.NewForwarder(s.pool), observe).Register(s.mux, "/")

@@ -4,6 +4,7 @@
 package agentproxy
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,9 +12,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
@@ -29,7 +32,7 @@ type fixture struct {
 	gw     *httptest.Server
 	mu     sync.Mutex
 	hits   []seen
-	events []Event
+	events []event.Event
 	key    string // valid pg_ key restricted to openai + anthropic
 	open   string // valid unrestricted pg_ key
 }
@@ -69,7 +72,7 @@ func newFixture(t *testing.T, mutate func(*config.Config)) *fixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	New(func() *snapshot.Snapshot { return snap }, proxy.NewForwarder(proxy.NewPool()), func(e Event) {
+	New(func() *snapshot.Snapshot { return snap }, proxy.NewForwarder(proxy.NewPool()), func(e event.Event) {
 		f.mu.Lock()
 		f.events = append(f.events, e)
 		f.mu.Unlock()
@@ -256,4 +259,40 @@ func TestRejectionsAreObserved(t *testing.T) {
 	if f.events[1].Key != "team" || f.events[1].Provider != "groq" || f.events[1].Model != "x" {
 		t.Errorf("403 event lacks context: %+v", f.events[1])
 	}
+}
+
+func TestClientCancelIsNot502(t *testing.T) {
+	hang := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hang }))
+	t.Cleanup(func() { close(hang); slow.Close() })
+	f := newFixture(t, func(c *config.Config) {
+		c.Providers["mistral"] = config.Provider{BaseURL: slow.URL + "/v1"} // never answers
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "POST", f.gw.URL+"/v1/chat/completions", strings.NewReader(`{"model":"mistral:x"}`))
+	req.Header.Set("Authorization", "Bearer sk-c")
+	if _, err := http.DefaultClient.Do(req); err == nil {
+		t.Fatal("expected the client to give up")
+	}
+	waitEvents(t, f, 1)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if e := f.events[0]; e.Status != StatusClientClosed || e.Err == nil || e.Err.Error() != "client closed request" {
+		t.Errorf("event = %+v", e)
+	}
+}
+
+func waitEvents(t *testing.T, f *fixture, n int) {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		f.mu.Lock()
+		got := len(f.events)
+		f.mu.Unlock()
+		if got >= n {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("expected %d events", n)
 }

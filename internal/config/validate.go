@@ -43,6 +43,14 @@ func (c *Config) Validate() error {
 		}
 	}
 	errs = append(errs, validateKeys(c.Keys)...)
+	for key, p := range c.Pricing {
+		if !strings.Contains(key, "/") {
+			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))
+		}
+		if p.Input < 0 || p.Output < 0 || p.CacheRead < 0 || p.CacheWrite < 0 {
+			errs = append(errs, fmt.Errorf("pricing.%s: prices must not be negative", key))
+		}
+	}
 	if c.Server.MaxBodyBytes < 1024 {
 		errs = append(errs, errors.New("server.max_body_bytes: must be at least 1024"))
 	}

@@ -20,6 +20,17 @@ type Config struct {
 	Providers       map[string]Provider `yaml:"providers"`
 	Keys            []Key               `yaml:"keys"`
 	Logging         Logging             `yaml:"logging"`
+	// Pricing adds or overrides prices, keyed "provider/model" (provider
+	// = preset name such as openai, anthropic, groq).
+	Pricing map[string]Price `yaml:"pricing"`
+}
+
+// Price is USD per million tokens.
+type Price struct {
+	Input      float64 `yaml:"input"`
+	Output     float64 `yaml:"output"`
+	CacheRead  float64 `yaml:"cache_read"`
+	CacheWrite float64 `yaml:"cache_write"`
 }
 
 // Server configures the listener.
