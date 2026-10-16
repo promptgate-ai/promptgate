@@ -22,8 +22,10 @@ Global flags (every command):
 | `validate` | ✅ | Check the config; exit code 1 and a list of problems when invalid. |
 | `version` | ✅ | Version, commit, build date, Go version, platform. `--json`. |
 | `start` | ✅ | Run the gateway in the foreground. Prints a banner and, in a terminal, one line per request (time, status, provider, model, TTFB, duration, size, key); `-q, --quiet` hides them. Ctrl-C / SIGTERM drain in-flight requests. Config and keys files are watched and reloaded automatically (also SIGHUP on Linux/macOS); an invalid change keeps the running config. |
-| `install` | v0.1 | Register PromptGate as a service (launchd, systemd, Windows Service). |
-| `update` | v0.1 | Replace the binary with the latest verified release. |
+| `install` | ✅ | Register and start a background service running `promptgate start` with the current config — per-user by default (LaunchAgent, `systemctl --user`), `--system` for system-wide (root / admin). `--pass-env NAME` copies an environment variable into the service, which otherwise doesn't see your shell environment. |
+| `uninstall` | ✅ | Stop and remove the service; config, keys and request log stay. |
+| `service` | ✅ | `start`, `stop`, `restart`, `status` of the installed service (`--system` for the system-wide one). |
+| `update` | ✅ | Download the latest release from install.promptgate.dev, verify the Ed25519 signature of `checksums.txt` and the binary's SHA-256, then replace this binary atomically. `--check` only reports. Homebrew / package-manager installs are left to their manager. |
 | `keys` | ✅ | `create <name> [--provider …]` prints a new `pg_` key once; `list [--json]`; `revoke` / `enable` / `delete <name>`. Stored as SHA-256 hashes in `keys.yaml`; a running gateway applies changes within ~2 s. Keys defined inline in the config are read-only here. |
 | `logs` | ✅ | Recent requests from the request log: time, status, provider, model, TTFB, duration, tokens, cost, key, error. `-n`, `--since 1h`, `--provider`, `--model`, `--key`, `--status 429\|5xx`, `-f/--follow`, `--json` (one object per line). |
 | `stats` | ✅ | Requests, errors, p50/p95 latency, TTFB p50, tokens and cost for a window (`--since`, default 24h, minute resolution), optionally `--by provider\|model\|key`; `--json`. Reads per-minute aggregates, so it answers in milliseconds even over millions of requests; percentiles are accurate to ±3 %. Requests without a known price are counted separately. |

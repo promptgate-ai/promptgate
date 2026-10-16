@@ -3,6 +3,7 @@ module github.com/promptgate-ai/promptgate
 go 1.27.2
 
 require (
+	github.com/kardianos/service v1.3.0
 	github.com/spf13/cobra v1.10.2
 	go.yaml.in/yaml/v3 v3.0.5
 	modernc.org/sqlite v1.60.1

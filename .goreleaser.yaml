@@ -1,0 +1,112 @@
+# PromptGate — release build
+# Copyright © 2026 Akyros Labs LLC. All rights reserved.
+# SPDX-License-Identifier: BUSL-1.1
+#
+# Run by .github/workflows/release.yml on tags v*. Local dry run:
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: promptgate
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: promptgate
+    main: ./cmd/promptgate
+    binary: promptgate
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/promptgate-ai/promptgate/internal/version.Version={{ .Version }}
+      - -X github.com/promptgate-ai/promptgate/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/promptgate-ai/promptgate/internal/version.Date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+# Plain binaries (no archives): promptgate-<os>-<arch>[.exe]. They are
+# published to install.promptgate.dev/<tag>/ and /latest/ by the release
+# workflow (scripts/publish-r2.sh).
+archives:
+  - id: promptgate
+    formats: [binary]
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Ed25519 signature over checksums.txt; the public key is compiled into
+# every binary (internal/update/release.pub) and checked by `update`.
+signs:
+  - id: checksums
+    artifacts: checksum
+    cmd: go
+    args: ["run", "./tools/signrelease", "sign", "-in", "${artifact}", "-out", "${signature}"]
+    signature: "${artifact}.sig"
+
+nfpms:
+  - id: packages
+    package_name: promptgate
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: Akyros Labs LLC
+    homepage: https://promptgate.dev
+    maintainer: Akyros Labs LLC <hello@akyroslabs.com>
+    description: The self-hosted AI gateway as a single binary.
+    license: BUSL-1.1
+    formats: [deb, rpm, apk]
+    bindir: /usr/bin
+
+homebrew_casks:
+  - name: promptgate
+    repository:
+      owner: promptgate-ai
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    # Binaries are served from Cloudflare R2, not from GitHub.
+    url:
+      template: "https://install.promptgate.dev/{{ .Tag }}/{{ .ArtifactName }}"
+    homepage: https://promptgate.dev
+    description: The self-hosted AI gateway as a single binary
+    license: BUSL-1.1
+    binaries: [promptgate]
+    commit_author:
+      name: Sascha Klein
+      email: akyroslabs@gmail.com
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+
+dockers_v2:
+  - id: image
+    dockerfile: Dockerfile
+    images:
+      - ghcr.io/promptgate-ai/promptgate
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms: [linux/amd64, linux/arm64]
+    labels:
+      org.opencontainers.image.title: PromptGate
+      org.opencontainers.image.vendor: Akyros Labs LLC
+      org.opencontainers.image.licenses: BUSL-1.1
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.url: https://promptgate.dev
+
+release:
+  # The repository is private; the GitHub release is the internal record.
+  # Public downloads come from install.promptgate.dev (Cloudflare R2).
+  prerelease: auto
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"

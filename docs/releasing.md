@@ -1,0 +1,48 @@
+# Releasing (maintainers)
+
+Releases are cut by pushing a tag; nothing is uploaded on ordinary pushes.
+
+```bash
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` then:
+
+1. builds all six platforms with GoReleaser (`.goreleaser.yaml`),
+2. signs `checksums.txt` with the Ed25519 release key (`tools/signrelease`),
+3. pushes the multi-arch image to `ghcr.io/promptgate-ai/promptgate`,
+4. updates the Homebrew cask in `promptgate-ai/homebrew-tap`,
+5. assembles the bucket layout (`tools/releaselayout`) and uploads it to
+   Cloudflare R2 behind `install.promptgate.dev` (`scripts/publish-r2.sh`):
+   the immutable `<tag>/` folder first, then `latest/`, the install
+   scripts, and `version.json` last. A published tag is never overwritten.
+
+Every push runs the same pipeline as a dry run (snapshot build, throwaway
+key, upload printed not executed) and installs the result with
+`install.sh` / `install.ps1` on Linux, macOS and Windows.
+
+## Repository settings
+
+| kind | name | content |
+|---|---|---|
+| secret | `PROMPTGATE_SIGNING_KEY` | base64 Ed25519 private key (offline backup required) |
+| secret | `R2_ACCOUNT_ID` | Cloudflare account id |
+| secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write on the bucket |
+| variable | `R2_BUCKET` | bucket name |
+| secret (optional) | `HOMEBREW_TAP_TOKEN` | fine-grained PAT, contents: write on `promptgate-ai/homebrew-tap` |
+
+The public half of the signing key is `internal/update/release.pub`;
+rotating the key requires a release built with the new public key before
+the old private key is retired.
+
+## Cloudflare
+
+R2 bucket with public access through the custom domain
+`install.promptgate.dev`. Everything in it — binaries, `version.json` and
+the install scripts — is uploaded by the release workflow; nothing is
+copied by hand.
+
+Optional: a URL rewrite rule `/` → `/install.sh` (Rules → Transform Rules)
+also enables the shorter `curl -fsSL https://install.promptgate.dev | sh`.
+The documented command names the file and needs no rule.

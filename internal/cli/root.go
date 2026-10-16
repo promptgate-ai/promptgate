@@ -23,6 +23,8 @@ type App struct {
 	Getenv  func(string) string
 	Paths   paths.Resolver
 	Catalog *catalog.Catalog
+	// Executable locates the running binary; nil uses os.Executable.
+	Executable func() (string, error)
 
 	configPath string
 	flags      config.Overrides
@@ -64,6 +66,10 @@ func NewRootCommand(app *App) *cobra.Command {
 		newKeysCommand(app),
 		newLogsCommand(app),
 		newStatsCommand(app),
+		newUpdateCommand(app),
+		newInstallCommand(app),
+		newUninstallCommand(app),
+		newServiceCommand(app),
 	)
 	return root
 }

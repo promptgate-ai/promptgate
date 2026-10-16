@@ -33,6 +33,11 @@ func newStartCommand(app *App) *cobra.Command {
 			if quiet {
 				app.flags.Console = string(config.ConsoleOff)
 			}
+			// Under launchd / systemd / the Windows SCM, run through the
+			// service runtime so stop requests shut down gracefully.
+			if handled, err := app.runAsService(app.serve); handled {
+				return err
+			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			return app.serve(ctx)
@@ -104,7 +109,13 @@ func (a *App) consoleMode(mode config.ConsoleMode) (live, color bool) {
 }
 
 func (a *App) printBanner(addr string, snap *snapshot.Snapshot, out *sinks) {
-	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s\n", version.Version, addr)
+	scope := ""
+	if host, port, err := net.SplitHostPort(addr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+			addr, scope = net.JoinHostPort("127.0.0.1", port), " (all interfaces)"
+		}
+	}
+	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s%s\n", version.Version, addr, scope)
 	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)

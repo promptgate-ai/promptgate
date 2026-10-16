@@ -8,14 +8,18 @@ budgets, guardrails and logs, with sub-millisecond overhead.
 > lives on as a functional reference at
 > [promptgate-ai/promptgate-laravel](https://github.com/promptgate-ai/promptgate-laravel).
 
-## Planned quick start
+## Quick start
 
 ```bash
-brew install promptgate-ai/tap/promptgate     # or: curl -fsSL https://install.promptgate.dev | sh
-promptgate setup
-promptgate start
-export OPENAI_BASE_URL=http://127.0.0.1:7878/v1
+curl -fsSL https://install.promptgate.dev/install.sh | sh    # or: brew install promptgate-ai/tap/promptgate
+promptgate setup                                             # config + first pg_ key
+promptgate start                                             # or: promptgate install (background service)
+export OPENAI_BASE_URL=http://127.0.0.1:7878/v1             # OpenAI SDKs, Codex
+export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Claude Code
 ```
+
+More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
+[routing and keys](docs/routing.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## Repository layout
 
@@ -37,8 +41,10 @@ export OPENAI_BASE_URL=http://127.0.0.1:7878/v1
 | `internal/pricing/` | Embedded price table (`prices.json`) and cost maths |
 | `internal/store/` | SQLite request log: batched writer, reader, stats |
 | `internal/console/` | Live request lines in the terminal |
-| `tools/genpricing/` | Regenerates the price table from LiteLLM |
-| `docs/` | [Configuration](docs/configuration.md), [routing and keys](docs/routing.md), [CLI](docs/cli.md) |
+| `internal/update/` | Signed self-update (`release.pub`) |
+| `tools/` | Price table generator, release signing, bucket layout |
+| `scripts/` | Install scripts, R2 upload, repository checks |
+| `docs/` | User and maintainer documentation |
 | `bench/` | Mock provider, load generator and recorded benchmark results |
 
 ## License

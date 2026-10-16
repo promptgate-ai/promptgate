@@ -81,7 +81,9 @@ func runStart(t *testing.T, extra string, args []string, wantLines bool) {
 	if addr == "" {
 		t.Fatalf("no banner; out=%s err=%s", out, errs)
 	}
-	addr = strings.Replace(addr, "[::]", "127.0.0.1", 1)
+	if !strings.Contains(out.String(), "(all interfaces)") || strings.Contains(out.String(), "[::]") {
+		t.Errorf("wildcard listen must print a usable address:\n%s", out)
+	}
 	req, _ := http.NewRequest("POST", "http://"+addr+"/v1/chat/completions", strings.NewReader(`{"model":"mock-1"}`))
 	req.Header.Set("Authorization", "Bearer sk-client")
 	res, err := http.DefaultClient.Do(req)
