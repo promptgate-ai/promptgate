@@ -1,0 +1,20 @@
+# Build output
+/dist/
+/bin/
+*.test
+*.out
+coverage.*
+
+# Local runtime state
+*.db
+*.db-wal
+*.db-shm
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local-only planning and agent notes — never pushed
+CLAUDE.md
+PLAN.md
