@@ -29,6 +29,14 @@ providers:
   anthropic:
     api_key: ${ANTHROPIC_API_KEY}
 
+# Model aliases: clients send "model": "fast" (or "promptgate:fast").
+# models:
+#   fast:
+#     provider: groq
+#     model: llama-3.3-70b-versatile
+#     system: Answer briefly.
+#     params: { temperature: 0.2 }
+
 logging:
   store: default     # SQLite file in the OS data directory
   bodies: false      # also store request and response bodies

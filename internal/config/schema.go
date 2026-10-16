@@ -18,11 +18,25 @@ type Config struct {
 	Auth            Auth                `yaml:"auth"`
 	DefaultProvider string              `yaml:"default_provider"`
 	Providers       map[string]Provider `yaml:"providers"`
+	Models          map[string]Model    `yaml:"models"`
 	Keys            []Key               `yaml:"keys"`
 	Logging         Logging             `yaml:"logging"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`
+}
+
+// Model is an alias clients request by name ("fast" or "promptgate:fast").
+// It pins a provider and model and can add a system prompt and request
+// parameters; values the client sends itself always win.
+type Model struct {
+	Provider string `yaml:"provider"`
+	Model    string `yaml:"model"`
+	// System is used when the request carries no system prompt of its own.
+	System string `yaml:"system"`
+	// Params are top-level request fields set when absent, e.g.
+	// temperature or max_tokens, in the provider's own naming.
+	Params map[string]any `yaml:"params"`
 }
 
 // Price is USD per million tokens.

@@ -43,6 +43,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	errs = append(errs, validateKeys(c.Keys)...)
+	errs = append(errs, validateModels(c.Models)...)
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
 			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))
@@ -120,4 +121,44 @@ func validKeyHash(h string) bool {
 	}
 	_, err := hex.DecodeString(hexPart)
 	return err == nil
+}
+
+// reservedParams are structural fields an alias may not override.
+var reservedParams = map[string]bool{"model": true, "messages": true, "stream": true, "input": true, "system": true}
+
+func validateModels(models map[string]Model) []error {
+	var errs []error
+	names := make([]string, 0, len(models))
+	for n := range models {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		m := models[name]
+		if !validAlias(name) {
+			errs = append(errs, fmt.Errorf("models.%s: name must be letters, digits, '.', '_' or '-'", name))
+		}
+		if m.Provider == "" || m.Model == "" {
+			errs = append(errs, fmt.Errorf("models.%s: provider and model are required", name))
+		}
+		for p := range m.Params {
+			if reservedParams[p] {
+				errs = append(errs, fmt.Errorf("models.%s.params: %q is set by the request, not by an alias", name, p))
+			}
+		}
+	}
+	return errs
+}
+
+func validAlias(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		ok := r == '_' || r == '-' || r == '.' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		if !ok || (i == 0 && (r == '.' || r == '-')) {
+			return false
+		}
+	}
+	return true
 }

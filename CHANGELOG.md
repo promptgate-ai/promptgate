@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Model aliases** — `models:` in YAML maps a name (`fast`, or explicitly
+  `promptgate:fast`) to provider + model, an optional system prompt and
+  default parameters. The system prompt goes into each API's slot
+  (Chat `system` message, Responses `instructions`, Anthropic `system`)
+  and only when the client sent none; client parameters always win.
+  Unknown explicit aliases return 400.
+
+### Changed
+
+- The agent proxy handler is now a pipeline of stages (authenticate,
+  read body, resolve, authorize, rewrite, forward); behaviour unchanged.
+
 ## [0.1.0] - 2026-10-16
 
 First release of the Go core: PromptGate as a single, self-contained

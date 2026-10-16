@@ -19,6 +19,7 @@ type Snapshot struct {
 	Providers *catalog.Set
 	Keys      *auth.KeyStore
 	Pricing   *pricing.Table
+	Aliases   map[string]*Alias
 }
 
 // Build resolves providers and indexes keys for cfg.
@@ -35,5 +36,9 @@ func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string)
 	if err != nil {
 		return nil, err
 	}
-	return &Snapshot{Config: cfg, Providers: providers, Keys: keys, Pricing: prices}, nil
+	aliases, err := buildAliases(cfg, providers)
+	if err != nil {
+		return nil, err
+	}
+	return &Snapshot{Config: cfg, Providers: providers, Keys: keys, Pricing: prices, Aliases: aliases}, nil
 }

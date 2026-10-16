@@ -33,33 +33,44 @@ type route struct {
 	path     string // inbound path below the mount point
 	upstream string // appended to the provider base URL
 	family   Family
+	system   systemSlot // where an alias system prompt goes
 }
 
 var routes = []route{
-	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI},
-	{"POST", "/v1/completions", "/completions", FamilyOpenAI},
-	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI},
-	{"POST", "/v1/responses", "/responses", FamilyOpenAI},
-	{"GET", "/v1/models", "/models", FamilyOpenAI},
-	{"POST", "/v1/messages", "/messages", FamilyAnthropic},
-	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic},
+	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI, systemMessages},
+	{"POST", "/v1/completions", "/completions", FamilyOpenAI, systemNone},
+	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI, systemNone},
+	{"POST", "/v1/responses", "/responses", FamilyOpenAI, systemInstructions},
+	{"GET", "/v1/models", "/models", FamilyOpenAI, systemNone},
+	{"POST", "/v1/messages", "/messages", FamilyAnthropic, systemTopLevel},
+	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic, systemTopLevel},
 }
 
 // selection is the routing outcome for one request.
 type selection struct {
 	provider *catalog.Provider
-	model    string // model to send upstream (prefix stripped)
-	rewrite  bool   // model differs from the inbound body
+	model    string          // model to send upstream (prefix stripped)
+	rewrite  bool            // body must be rewritten (model, alias params)
+	alias    *snapshot.Alias // set when the model named an alias
 }
 
-var errUnknownProvider = errors.New("unknown provider")
+var (
+	errUnknownProvider = errors.New("unknown provider")
+	errUnknownAlias    = errors.New("unknown model alias")
+)
 
 // selectProvider picks the upstream in this order:
-//  1. X-Promptgate-Provider header
-//  2. "provider:model" prefix in the model name
-//  3. the distinctive prefix of a passthrough key (gsk_ → groq)
-//  4. the default provider (Anthropic routes fall back to `anthropic`)
+//  1. a model alias ("fast" or "promptgate:fast") — operator config wins
+//  2. X-Promptgate-Provider header
+//  3. "provider:model" prefix in the model name
+//  4. the distinctive prefix of a passthrough key (gsk_ → groq)
+//  5. the default provider (Anthropic routes fall back to `anthropic`)
 func selectProvider(s *snapshot.Snapshot, fam Family, header, model, passKey string) (selection, error) {
+	if a, explicit := s.Alias(model); a != nil {
+		return selection{provider: a.Provider, model: a.Model, rewrite: true, alias: a}, nil
+	} else if explicit {
+		return selection{}, fmt.Errorf("%w %q", errUnknownAlias, model)
+	}
 	set := s.Providers
 	if header != "" {
 		p, ok := set.Get(header)

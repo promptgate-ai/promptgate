@@ -37,6 +37,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
+| `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params` — see [routing](routing.md#model-aliases) |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |
 | `logging.retention` | `7d` | how long log rows are kept |

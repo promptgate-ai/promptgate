@@ -18,20 +18,44 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878      # Anthropic SDKs, Claude Co
 
 The first rule that applies wins:
 
-1. **Header** `X-PromptGate-Provider: groq`
-2. **Model prefix** `"model": "groq:llama-3.3-70b"` — the prefix is removed
+1. **Model alias** — `"model": "fast"` or `"model": "promptgate:fast"` uses
+   the alias from `models:` (see below). An unknown `promptgate:` name is
+   an error; operator-defined aliases win over every other rule.
+2. **Header** `X-PromptGate-Provider: groq`
+3. **Model prefix** `"model": "groq:llama-3.3-70b"` — the prefix is removed
    before the request is forwarded. Only names of configured providers
    count, so Ollama tags like `llama3:8b` are left alone.
-3. **Key prefix** — a passthrough key with a distinctive prefix routes
+4. **Key prefix** — a passthrough key with a distinctive prefix routes
    itself: `sk-ant-…` → anthropic, `gsk_…` → groq, `sk-or-…` → openrouter,
    `xai-…` → xai, `AIza…` → gemini.
-4. **Default provider** — `--provider` / `PROMPTGATE_PROVIDER` /
+5. **Default provider** — `--provider` / `PROMPTGATE_PROVIDER` /
    `default_provider` (default `openai`). Anthropic paths fall back to
    `anthropic` when the default doesn't speak the Messages API.
 
 OpenAI paths work with every provider; requests to an Anthropic provider
 use Anthropic's OpenAI-compatible API. Anthropic paths need an Anthropic
 provider until cross-format translation ships.
+
+## Model aliases
+
+```yaml
+models:
+  fast:
+    provider: groq
+    model: llama-3.3-70b-versatile
+    system: Answer briefly.          # used only if the request has no system prompt
+    params: { temperature: 0.2, max_tokens: 500 }   # set only where the request is silent
+  smart:
+    provider: anthropic
+    model: claude-sonnet-4-5
+```
+
+Clients send `"model": "fast"` and never learn the real model or provider.
+The system prompt lands where each API expects it — a leading system
+message (OpenAI Chat), `instructions` (OpenAI Responses) or `system`
+(Anthropic) — and is skipped when the request already has one. `params`
+use the provider's own field names; `model`, `messages`, `input`,
+`system` and `stream` can't be set by an alias.
 
 ## Keys
 
