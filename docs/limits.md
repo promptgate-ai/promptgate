@@ -1,0 +1,58 @@
+# Rate limits
+
+PromptGate caps request rates per `pg_` key, per model alias and per
+provider. A request over a limit gets **429** with a `Retry-After` header
+(seconds until the next request would pass) and an error in the shape your
+SDK expects. It is never sent upstream, but it is logged like every other
+request.
+
+```yaml
+limits:
+  keys:
+    "*": 60/m                          # every pg_ key: 60 requests per minute
+    ci-bot: {requests: 600/m, burst: 50}
+  models:
+    smart: 100/h                       # alias from `models:`
+  providers:
+    openai: 50/s                       # all traffic to openai, any caller
+```
+
+## Rates
+
+A rate is `N/period`: `10/s`, `60/m`, `1000/h`, `5000/d`, or any duration
+as the period (`100/10s`). The short form `60/m` is the same as
+`{requests: 60/m}`.
+
+`burst` is how many requests may arrive at once after a quiet phase. It
+defaults to `N`: `60/m` allows 60 back-to-back requests, then one per
+second. Set `burst` lower to smooth traffic — `{requests: 60/m, burst: 5}`
+allows five at once, then one per second.
+
+## Scopes
+
+| scope | applies to | notes |
+|---|---|---|
+| `keys.<name>` | requests with that `pg_` key | names may refer to keys created later; passthrough requests (own provider key) have no `pg_` key and are not key-limited |
+| `models.<alias>` | requests for that [alias](routing.md#model-aliases) | must name an alias in `models:` |
+| `providers.<name>` | every request routed to that provider | shared by all callers — protects the provider account's own quota |
+
+`"*"` sets the limit for every name in a scope without an entry of its own;
+each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
+*per key*, not 60 shared).
+
+A request is checked against its key, its alias and its provider, in that
+order, and must pass all of them. If a later check refuses it, the earlier
+ones are not charged.
+
+## Behaviour
+
+- Limits are enforced in memory with token buckets; checking one costs
+  well under a microsecond (see the [benchmark](../bench/results/2026-10-17-go-v0.2-ratelimit.md)).
+- Editing `limits:` takes effect on the next request without a restart, and
+  allowances already used stay used — a reload doesn't reset anyone.
+- Counters live in the process: a restart starts everyone fresh, and
+  several PromptGate instances each enforce their own limits. Shared
+  counters for multi-node setups are planned.
+- A provider's own 429 is passed through unchanged; PromptGate's 429 says
+  `rate limit exceeded for key ci-bot (600/m)` so the two are easy to tell
+  apart.

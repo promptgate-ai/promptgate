@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Chat `system` message, Responses `instructions`, Anthropic `system`)
   and only when the client sent none; client parameters always win.
   Unknown explicit aliases return 400.
+- **Rate limits** — `limits:` caps requests per `pg_` key, model alias and
+  provider (`60/m`, `{requests: 600/m, burst: 50}`, `"*"` for every name in
+  a scope). Over the limit: 429 with `Retry-After`, in the SDK's error
+  shape, logged like any request. In-memory token buckets (85 ns per check,
+  no allocations); reloads keep counters, refused requests are not charged
+  to earlier buckets.
 
 ### Changed
 

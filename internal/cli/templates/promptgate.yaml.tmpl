@@ -37,6 +37,14 @@ providers:
 #     system: Answer briefly.
 #     params: { temperature: 0.2 }
 
+# Rate limits (429 + Retry-After): per pg_ key, model alias or provider.
+# "*" applies to every name in a scope.
+# limits:
+#   keys:
+#     "*": 60/m
+#   providers:
+#     openai: { requests: 50/s, burst: 20 }
+
 logging:
   store: default     # SQLite file in the OS data directory
   bodies: false      # also store request and response bodies

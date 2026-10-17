@@ -44,6 +44,7 @@ func (c *Config) Validate() error {
 	}
 	errs = append(errs, validateKeys(c.Keys)...)
 	errs = append(errs, validateModels(c.Models)...)
+	errs = append(errs, c.Limits.validate()...)
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
 			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))
@@ -128,12 +129,7 @@ var reservedParams = map[string]bool{"model": true, "messages": true, "stream": 
 
 func validateModels(models map[string]Model) []error {
 	var errs []error
-	names := make([]string, 0, len(models))
-	for n := range models {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range sortedKeys(models) {
 		m := models[name]
 		if !validAlias(name) {
 			errs = append(errs, fmt.Errorf("models.%s: name must be letters, digits, '.', '_' or '-'", name))
@@ -161,4 +157,14 @@ func validAlias(s string) bool {
 		}
 	}
 	return true
+}
+
+// sortedKeys gives maps a stable error order.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

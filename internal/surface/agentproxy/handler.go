@@ -12,6 +12,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
+	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/usage"
 )
@@ -25,6 +26,7 @@ type Handler struct {
 	current func() *snapshot.Snapshot
 	fwd     *proxy.Forwarder
 	observe event.Observer
+	limiter *ratelimit.Limiter // outlives snapshots: reloads keep counters
 	stages  []stage
 }
 
@@ -34,10 +36,11 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 		observe = func(event.Event) {}
 	}
 	return &Handler{
-		current: current, fwd: fwd, observe: observe,
+		current: current, fwd: fwd, observe: observe, limiter: ratelimit.New(),
 		// Order matters: cheap checks first, body work only for callers
-		// that passed authentication.
-		stages: []stage{authenticate, readBody, resolve, authorize, rewrite},
+		// that passed authentication, and limits only for requests that
+		// would otherwise be served.
+		stages: []stage{authenticate, readBody, resolve, authorize, limit, rewrite},
 	}
 }
 
