@@ -12,6 +12,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
+	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -24,10 +25,17 @@ type exchange struct {
 	start  time.Time
 	ev     event.Event
 	dec    auth.Decision
-	body   []byte
+	body   []byte             // as received; rewritten per attempt
 	fields [2]jsonsniff.Field // model, stream
-	sel    selection
-	apiKey string // credential sent upstream
+	sel    selection          // the candidate being tried
+	alias  *snapshot.Alias    // the alias the client asked for, if any
+	cands  []selection        // primary first, then fallbacks
+	taken  []ratelimit.Key    // rate tokens to refund if nothing is sent
+	// unusable says why admit dropped fallbacks, for failure messages.
+	unusable []string
+
+	candBuf  [4]selection // backing arrays: no allocation for short chains
+	takenBuf [3]ratelimit.Key
 }
 
 // rejection is a stage's early answer to the client.
@@ -85,7 +93,8 @@ func readBody(_ *Handler, x *exchange) *rejection {
 	return nil
 }
 
-// resolve picks alias, provider and upstream model.
+// resolve picks alias, provider and upstream model, and lists the
+// alias's fallbacks as further candidates.
 func resolve(_ *Handler, x *exchange) *rejection {
 	sel, err := selectProvider(x.snap, x.rt.family, x.r.Header.Get(ProviderHeader), x.ev.Model, x.dec.PassKey)
 	if err != nil {
@@ -93,39 +102,11 @@ func resolve(_ *Handler, x *exchange) *rejection {
 	}
 	x.sel = sel
 	x.ev.Provider, x.ev.Preset, x.ev.Model = sel.provider.Name, sel.provider.Preset, sel.model
-	if !compatible(x.rt.family, sel.provider) {
-		return reject(http.StatusBadRequest, "provider "+sel.provider.Name+
-			" does not speak the Anthropic Messages API; cross-format translation is not available yet")
-	}
-	return nil
-}
-
-// authorize decides which credential goes upstream.
-func authorize(_ *Handler, x *exchange) *rejection {
-	p := x.sel.provider
-	x.apiKey = x.dec.PassKey
-	if m := x.dec.Managed; m != nil {
-		if !m.Allows(p.Name) {
-			return reject(http.StatusForbidden, "key "+m.Name+" may not use provider "+p.Name)
+	x.cands, x.alias = append(x.cands[:0], sel), sel.alias
+	if a := sel.alias; a != nil {
+		for _, fb := range a.Fallbacks {
+			x.cands = append(x.cands, selection{provider: fb.Provider, model: fb.Model, rewrite: true, alias: fb.Alias})
 		}
-		if !p.HasServerKey() {
-			return reject(http.StatusServiceUnavailable, "provider "+p.Name+" has no server-side API key configured")
-		}
-		x.apiKey = p.APIKey
 	}
-	return nil
-}
-
-// rewrite applies the routing outcome to the body: the upstream model
-// name and, for aliases, their system prompt and default parameters.
-func rewrite(_ *Handler, x *exchange) *rejection {
-	if !x.sel.rewrite || len(x.body) == 0 {
-		return nil
-	}
-	body, err := applySelection(x.body, x.fields[0], x.sel, x.rt.system)
-	if err != nil {
-		return reject(http.StatusBadRequest, "request body is not valid JSON: "+err.Error())
-	}
-	x.body = body
 	return nil
 }

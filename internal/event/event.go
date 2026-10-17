@@ -26,6 +26,9 @@ type Event struct {
 	TTFB     time.Duration
 	Duration time.Duration
 	Err      error
+	// Fallback lists the attempts that failed before this answer, e.g.
+	// "anthropic 529, openai rate-limited"; empty when the first served.
+	Fallback string
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap

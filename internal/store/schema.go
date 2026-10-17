@@ -59,6 +59,10 @@ var migrations = []string{
 		ttfb_hist     BLOB    NOT NULL,
 		PRIMARY KEY (minute, provider, model, key_name)
 	) WITHOUT ROWID;`,
+
+	// v2: failed attempts before the answer ("anthropic 529, openai
+	// rate-limited") when a fallback served the request.
+	`ALTER TABLE requests ADD COLUMN fallback TEXT NOT NULL DEFAULT '';`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

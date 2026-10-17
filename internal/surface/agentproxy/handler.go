@@ -5,7 +5,6 @@ package agentproxy
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/usage"
 )
 
 // StatusClientClosed marks requests the client abandoned before the
@@ -42,7 +40,7 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 		// Order matters: cheap checks first, body work only for callers
 		// that passed authentication, and rate limits only for requests
 		// that would otherwise be served (a refusal costs no token).
-		stages: []stage{authenticate, readBody, resolve, authorize, checkBudget, limit, rewrite},
+		stages: []stage{authenticate, readBody, resolve, admit, checkBudget, limit},
 	}
 	for _, o := range opts {
 		o(h)
@@ -64,6 +62,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	start := time.Now()
 	x := &exchange{w: w, r: r, rt: rt, snap: h.current(), start: start,
 		ev: event.Event{Time: start, Route: rt.path}}
+	x.cands, x.taken = x.candBuf[:0], x.takenBuf[:0]
 	for _, st := range h.stages {
 		if rej := st(h, x); rej != nil {
 			h.reject(x, rej)
@@ -81,30 +80,5 @@ func (h *Handler) reject(x *exchange, rej *rejection) {
 	}
 	writeError(x.w, x.rt.family, rej.status, rej.msg)
 	x.ev.Status, x.ev.Err, x.ev.Duration = rej.status, errors.New(rej.msg), time.Since(x.start)
-	h.observe(x.ev)
-}
-
-func (h *Handler) forward(x *exchange) {
-	p := x.sel.provider
-	res, err := h.fwd.Forward(x.w, x.r, proxy.Target{
-		Provider: p, Path: x.rt.upstream, RawQuery: x.r.URL.RawQuery, Body: x.body,
-		APIKey: x.apiKey, Auth: authScheme(x.rt.family, p),
-		OnResponse: func(hdr http.Header) io.Writer {
-			x.ev.Tap = usage.NewTap(hdr.Get("Content-Type"))
-			return x.ev.Tap
-		},
-	})
-	if res.Status == 0 { // failed before any response byte was written
-		if x.r.Context().Err() != nil {
-			// The client went away first: nothing to answer, and not the
-			// provider's fault. 499 follows the nginx convention.
-			x.ev.Status, x.ev.Err, x.ev.Duration = StatusClientClosed, errors.New("client closed request"), time.Since(x.start)
-			h.observe(x.ev)
-			return
-		}
-		h.reject(x, reject(http.StatusBadGateway, "provider "+p.Name+" is unreachable"))
-		return
-	}
-	x.ev.Status, x.ev.Bytes, x.ev.TTFB, x.ev.Duration, x.ev.Err = res.Status, res.Bytes, res.TTFB, res.Duration, err
 	h.observe(x.ev)
 }

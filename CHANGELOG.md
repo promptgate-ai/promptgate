@@ -27,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   402 (`insufficient_quota` / `billing_error`) before the request reaches a
   provider. Counters live in memory and are restored from the request log
   on start; checking costs nothing measurable.
+- **Fallbacks** — an alias lists `fallbacks` (other aliases or
+  `provider:model`) tried in order when its provider answers with a status
+  in `fallback_on` (default `429`, `5xx`, `unreachable`) before any byte
+  reached the client, or is at its rate limit or out of budget
+  (spillover). Passthrough keys never travel to another provider. Failed
+  attempts are logged (`after anthropic 529`; `fallback` in
+  `logs --json`); the request log schema moves to v2 automatically.
 - **`promptgate budgets`** — spend against each budget, with % used; `--json`.
 - **`logging.stats_retention`** (default `90d`) — the per-minute aggregates
   behind `stats` and budget history are kept separately from request rows.
@@ -39,7 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-minute aggregates are no longer deleted with `logging.retention`; they
   follow `logging.stats_retention`.
 - The agent proxy handler is now a pipeline of stages (authenticate,
-  read body, resolve, authorize, budget, rate limit, rewrite, forward).
+  read body, resolve, admit, budget, rate limit, forward). Provider rate
+  limits and budgets are checked per candidate, so a fallback can take
+  over.
 
 ## [0.1.0] - 2026-10-16
 

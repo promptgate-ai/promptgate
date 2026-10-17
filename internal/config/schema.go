@@ -39,6 +39,12 @@ type Model struct {
 	// Params are top-level request fields set when absent, e.g.
 	// temperature or max_tokens, in the provider's own naming.
 	Params map[string]any `yaml:"params"`
+	// Fallbacks are tried in order when the upstream fails before sending
+	// a response: another alias ("fast") or "provider:model".
+	Fallbacks []string `yaml:"fallbacks"`
+	// FallbackOn lists the failures that trigger a fallback; default
+	// 429, 5xx and unreachable.
+	FallbackOn []string `yaml:"fallback_on"`
 }
 
 // Price is USD per million tokens.

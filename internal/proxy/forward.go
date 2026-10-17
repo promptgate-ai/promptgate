@@ -37,6 +37,11 @@ type Target struct {
 	// and may return a writer that receives a copy of every body chunk
 	// (e.g. a usage tap). It runs on the request goroutine; keep it cheap.
 	OnResponse func(http.Header) io.Writer
+	// Retry, when set, is asked about the upstream status before anything
+	// is written to the client. If it returns true the response is
+	// discarded and Forward returns ErrRetryable, so the caller can try
+	// another upstream.
+	Retry func(status int) bool
 }
 
 // Result describes a forwarded exchange, for logging and metrics.
@@ -50,6 +55,10 @@ type Result struct {
 // ErrUpstream wraps transport failures before any response byte reached
 // the client; callers turn it into a 502.
 var ErrUpstream = errors.New("upstream unreachable")
+
+// ErrRetryable means the upstream answered with a status Target.Retry
+// asked to skip; nothing was written to the client.
+var ErrRetryable = errors.New("upstream status triggers a fallback")
 
 // Forwarder sends requests through a shared connection pool.
 type Forwarder struct {
@@ -94,6 +103,12 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 	}
 	defer res.Body.Close()
 	ttfb := time.Since(start)
+	if t.Retry != nil && t.Retry(res.StatusCode) {
+		// Drain a little so the connection can be reused; error bodies are
+		// small, and a large one isn't worth reading.
+		_, _ = io.CopyN(io.Discard, res.Body, 64<<10)
+		return Result{Status: res.StatusCode, TTFB: ttfb, Duration: time.Since(start)}, ErrRetryable
+	}
 
 	copyResponseHeaders(w.Header(), res.Header)
 	w.Header().Set(ProviderHeader, t.Provider.Name)

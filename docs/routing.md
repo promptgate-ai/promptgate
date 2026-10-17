@@ -57,6 +57,57 @@ message (OpenAI Chat), `instructions` (OpenAI Responses) or `system`
 use the provider's own field names; `model`, `messages`, `input`,
 `system` and `stream` can't be set by an alias.
 
+## Fallbacks
+
+An alias can name fallbacks — other aliases or `provider:model` — that take
+over when its provider fails:
+
+```yaml
+models:
+  smart:
+    provider: anthropic
+    model: claude-sonnet-4-5
+    system: Think step by step.
+    fallbacks: [openai:gpt-4o, fast]     # tried in this order
+    fallback_on: [429, 5xx, unreachable] # the default
+  fast:
+    provider: groq
+    model: llama-3.3-70b-versatile
+```
+
+PromptGate moves on to the next fallback when the provider
+
+- answers with a status listed in `fallback_on` — exact codes (`529`),
+  classes (`5xx`, `4xx`) — before any byte reached the client,
+- can't be reached at all (`unreachable`: connection refused, DNS, TLS), or
+- is at its [rate limit](limits.md) or out of [budget](budgets.md) in
+  PromptGate (spillover).
+
+Other errors, such as 400 for a bad request, are returned as they are: another
+provider wouldn't do better. The last fallback's answer always reaches the
+client unchanged, whatever its status. Once a response has started
+streaming it is never switched.
+
+A `provider:model` fallback keeps the alias's `system` and `params`; an alias
+fallback uses its own. Fallbacks don't chain: an alias named as a fallback is
+tried with its own provider only.
+
+**Keys.** Fallbacks to another provider need a `pg_` key, because PromptGate sends
+its server-side key for that provider. A passthrough key (the caller's own
+provider key) is never sent to a different provider, so passthrough callers
+only fall back to the same provider, for example a smaller model, or to
+providers without auth (Ollama). On the Anthropic Messages route, only
+Anthropic fallbacks apply until format translation lands.
+
+The request log and the console show the failed attempts before the
+answer, for example `after anthropic 529`; `promptgate logs --json` has
+them as `fallback`. If no candidate can serve the request, the answer is 503
+`no provider could serve the request: anthropic 529, openai rate-limited`.
+
+Tip: an alias may have the name of a real model. `gpt-4o: {provider: openai,
+model: gpt-4o, fallbacks: [azure:gpt-4o]}` gives existing clients a
+fallback without changing their code.
+
 ## Keys
 
 Send your own provider key (passthrough) or a `pg_` key. With a `pg_` key

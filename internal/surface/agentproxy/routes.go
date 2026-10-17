@@ -52,6 +52,7 @@ type selection struct {
 	model    string          // model to send upstream (prefix stripped)
 	rewrite  bool            // body must be rewritten (model, alias params)
 	alias    *snapshot.Alias // set when the model named an alias
+	apiKey   string          // credential sent upstream, set by admit
 }
 
 var (

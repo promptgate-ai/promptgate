@@ -137,9 +137,9 @@ func (w *Writer) loop() {
 const rowsPerInsert = 32
 
 const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
-	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error) VALUES `
+	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback) VALUES `
 
-const rowPlaceholders = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+const rowPlaceholders = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 func insertSQL(rows int) string {
 	return insertHead + strings.TrimSuffix(strings.Repeat(rowPlaceholders+",", rows), ",")
@@ -219,7 +219,7 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 		cost: usd, priced: priced, duration: e.Duration, ttfb: e.TTFB,
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
-		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText), x
+		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback), x
 }
 
 // rollupWindow is how long minute aggregates stay in memory after their

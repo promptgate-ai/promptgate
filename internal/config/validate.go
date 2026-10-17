@@ -143,6 +143,14 @@ func validateModels(models map[string]Model) []error {
 				errs = append(errs, fmt.Errorf("models.%s.params: %q is set by the request, not by an alias", name, p))
 			}
 		}
+		for i, f := range m.Fallbacks {
+			if strings.TrimSpace(f) == "" || f == name {
+				errs = append(errs, fmt.Errorf("models.%s.fallbacks[%d]: must name another alias or provider:model", name, i))
+			}
+		}
+		if _, err := ParseTrigger(m.FallbackOn); err != nil {
+			errs = append(errs, fmt.Errorf("models.%s.%w", name, err))
+		}
 	}
 	return errs
 }

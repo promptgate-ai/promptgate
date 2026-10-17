@@ -24,6 +24,18 @@ type Alias struct {
 	System   string
 	// Params are pre-encoded so requests only splice bytes.
 	Params []Param
+	// Fallbacks are tried in order when Trigger matches the failure.
+	Fallbacks []Fallback
+	Trigger   config.Trigger
+}
+
+// Fallback is one resolved fallbacks entry.
+type Fallback struct {
+	Provider *catalog.Provider
+	Model    string
+	// Alias supplies system prompt and params: the named alias, or for a
+	// "provider:model" entry the alias that declared it.
+	Alias *Alias
 }
 
 // Param is one request field an alias sets when the client didn't.
@@ -52,9 +64,38 @@ func buildAliases(cfg *config.Config, providers *catalog.Set) (map[string]*Alias
 			}
 			a.Params = append(a.Params, Param{Key: k, Raw: raw})
 		}
+		trigger, err := config.ParseTrigger(m.FallbackOn)
+		if err != nil {
+			return nil, fmt.Errorf("models.%s.%w", name, err)
+		}
+		a.Trigger = trigger
 		out[name] = a
 	}
+	// Second pass: fallbacks may name aliases defined anywhere.
+	for name, m := range cfg.Models {
+		a := out[name]
+		for _, ref := range m.Fallbacks {
+			fb, err := resolveFallback(ref, a, out, providers)
+			if err != nil {
+				return nil, fmt.Errorf("models.%s.fallbacks: %w", name, err)
+			}
+			a.Fallbacks = append(a.Fallbacks, fb)
+		}
+	}
 	return out, nil
+}
+
+// resolveFallback reads "alias" or "provider:model". A named alias is used
+// with its own primary target only — fallbacks don't chain.
+func resolveFallback(ref string, owner *Alias, aliases map[string]*Alias, providers *catalog.Set) (Fallback, error) {
+	if target, ok := aliases[strings.TrimPrefix(ref, AliasPrefix)]; ok {
+		return Fallback{Provider: target.Provider, Model: target.Model, Alias: target}, nil
+	}
+	prov, model, ok := strings.Cut(ref, ":")
+	if p, known := providers.Get(prov); ok && known && model != "" {
+		return Fallback{Provider: p, Model: model, Alias: owner}, nil
+	}
+	return Fallback{}, fmt.Errorf("%q is neither an alias nor provider:model with a known provider", ref)
 }
 
 // Alias resolves a requested model name. "promptgate:<name>" must name an

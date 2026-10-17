@@ -36,6 +36,7 @@ providers:
 #     model: llama-3.3-70b-versatile
 #     system: Answer briefly.
 #     params: { temperature: 0.2 }
+#     fallbacks: [openai:gpt-4o-mini]   # on 429, 5xx or unreachable
 
 # Rate limits (429 + Retry-After): per pg_ key, model alias or provider.
 # "*" applies to every name in a scope.

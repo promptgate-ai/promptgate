@@ -4,6 +4,7 @@
 package snapshot
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
@@ -47,5 +48,37 @@ func TestAliasErrors(t *testing.T) {
 	cfg.Models = map[string]config.Model{"x": {Provider: "openai", Model: "m", Params: map[string]any{"bad": make(chan int)}}}
 	if _, err := Build(cfg, catalog.Builtin(), func(string) string { return "" }); err == nil {
 		t.Error("unencodable param must fail")
+	}
+}
+
+func TestAliasFallbacks(t *testing.T) {
+	cfg := config.Default()
+	cfg.Models = map[string]config.Model{
+		"smart": {Provider: "anthropic", Model: "claude", System: "S",
+			Fallbacks: []string{"openai:gpt-4o", "fast", "promptgate:fast"}, FallbackOn: []string{"529"}},
+		"fast": {Provider: "groq", Model: "llama", Fallbacks: []string{"smart"}},
+	}
+	s, err := Build(cfg, catalog.Builtin(), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	smart := s.Aliases["smart"]
+	if len(smart.Fallbacks) != 3 || !smart.Trigger.Status(529) || smart.Trigger.Status(503) || smart.Trigger.Unreachable {
+		t.Fatalf("smart = %+v", smart)
+	}
+	if fb := smart.Fallbacks[0]; fb.Provider.Name != "openai" || fb.Model != "gpt-4o" || fb.Alias != smart {
+		t.Errorf("provider:model fallback = %+v", fb)
+	}
+	if fb := smart.Fallbacks[1]; fb.Provider.Name != "groq" || fb.Model != "llama" || fb.Alias.Name != "fast" {
+		t.Errorf("alias fallback = %+v", fb)
+	}
+	if fast := s.Aliases["fast"]; !fast.Trigger.Status(503) || fast.Fallbacks[0].Alias != smart {
+		t.Errorf("fast = %+v", fast)
+	}
+	for _, ref := range []string{"nope", "nope:model", "openai:"} {
+		cfg.Models = map[string]config.Model{"a": {Provider: "openai", Model: "m", Fallbacks: []string{ref}}}
+		if _, err := Build(cfg, catalog.Builtin(), func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "neither an alias") {
+			t.Errorf("%q: %v", ref, err)
+		}
 	}
 }

@@ -37,7 +37,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
-| `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params` — see [routing](routing.md#model-aliases) |
+| `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
 | `limits.keys/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name — see [rate limits](limits.md) |
