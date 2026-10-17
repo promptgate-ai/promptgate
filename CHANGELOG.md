@@ -21,11 +21,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shape, logged like any request. In-memory token buckets (85 ns per check,
   no allocations); reloads keep counters, refused requests are not charged
   to earlier buckets.
+- **Budgets** — `budgets:` caps spend per calendar day and month in USD
+  and/or tokens for all traffic (`total`), per `pg_` key and per provider
+  (`"*"` for every name), with `budgets.timezone`. A used-up budget answers
+  402 (`insufficient_quota` / `billing_error`) before the request reaches a
+  provider. Counters live in memory and are restored from the request log
+  on start; checking costs nothing measurable.
+- **`promptgate budgets`** — spend against each budget, with % used; `--json`.
+- **`logging.stats_retention`** (default `90d`) — the per-minute aggregates
+  behind `stats` and budget history are kept separately from request rows.
 
 ### Changed
 
+- Rate-limit and budget refusals use the SDK error types
+  (`rate_limit_error`, `insufficient_quota` / `billing_error`) instead of a
+  generic gateway error.
+- Per-minute aggregates are no longer deleted with `logging.retention`; they
+  follow `logging.stats_retention`.
 - The agent proxy handler is now a pipeline of stages (authenticate,
-  read body, resolve, authorize, rewrite, forward); behaviour unchanged.
+  read body, resolve, authorize, budget, rate limit, rewrite, forward).
 
 ## [0.1.0] - 2026-10-16
 

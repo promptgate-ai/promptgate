@@ -45,6 +45,7 @@ func (c *Config) Validate() error {
 	errs = append(errs, validateKeys(c.Keys)...)
 	errs = append(errs, validateModels(c.Models)...)
 	errs = append(errs, c.Limits.validate()...)
+	errs = append(errs, c.validateBudgets()...)
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
 			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))
@@ -61,8 +62,8 @@ func (c *Config) Validate() error {
 	default:
 		errs = append(errs, fmt.Errorf("logging.console: %q is not one of auto, on, off", c.Logging.Console))
 	}
-	if c.Logging.Retention < 0 {
-		errs = append(errs, errors.New("logging.retention: must not be negative"))
+	if c.Logging.Retention < 0 || c.Logging.StatsRetention < 0 {
+		errs = append(errs, errors.New("logging.retention, logging.stats_retention: must not be negative"))
 	}
 	return errors.Join(errs...)
 }

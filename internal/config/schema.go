@@ -21,6 +21,7 @@ type Config struct {
 	Models          map[string]Model    `yaml:"models"`
 	Keys            []Key               `yaml:"keys"`
 	Limits          Limits              `yaml:"limits"`
+	Budgets         Budgets             `yaml:"budgets"`
 	Logging         Logging             `yaml:"logging"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
@@ -113,6 +114,9 @@ type Logging struct {
 	Bodies bool `yaml:"bodies"`
 	// Retention is how long log rows are kept.
 	Retention Duration `yaml:"retention"`
+	// StatsRetention is how long per-minute aggregates are kept. They
+	// feed `promptgate stats` and restore budgets after a restart.
+	StatsRetention Duration `yaml:"stats_retention"`
 	// Console prints one line per request: auto (only in a terminal),
 	// on or off. Services run without a terminal and stay quiet.
 	Console ConsoleMode `yaml:"console"`

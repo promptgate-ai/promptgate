@@ -20,6 +20,7 @@ const (
 	defaultReadHeader      = Duration(10 * time.Second)
 	defaultShutdown        = Duration(30 * time.Second)
 	defaultLogRetention    = Duration(7 * 24 * time.Hour)
+	defaultStatsRetention  = Duration(90 * 24 * time.Hour)
 )
 
 // Default returns a complete config made of built-in defaults only.
@@ -72,5 +73,8 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Logging.Retention == 0 {
 		c.Logging.Retention = defaultLogRetention
+	}
+	if c.Logging.StatsRetention == 0 {
+		c.Logging.StatsRetention = defaultStatsRetention
 	}
 }

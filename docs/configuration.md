@@ -38,10 +38,13 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params` — see [routing](routing.md#model-aliases) |
+| `budgets.total/keys/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name — see [budgets](budgets.md) |
+| `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
 | `limits.keys/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name — see [rate limits](limits.md) |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |
-| `logging.retention` | `7d` | how long log rows are kept |
+| `logging.retention` | `7d` | how long individual request rows are kept |
+| `logging.stats_retention` | `90d` | how long per-minute aggregates are kept (`promptgate stats`, budget history); at least `31d` with monthly budgets |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
 | `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 

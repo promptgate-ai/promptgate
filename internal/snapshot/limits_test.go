@@ -58,3 +58,30 @@ func TestLimitsUnknownNames(t *testing.T) {
 		}
 	}
 }
+
+func TestBudgets(t *testing.T) {
+	cfg := config.Default()
+	cfg.Budgets = config.Budgets{
+		Total:     config.Budget{DailyUSD: 1},
+		Keys:      map[string]config.Budget{"*": {DailyUSD: 2}, "ci": {DailyUSD: 3}},
+		Providers: map[string]config.Budget{"openai": {MonthlyUSD: 4}},
+	}
+	s, err := Build(cfg, catalog.Builtin(), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := s.Budgets
+	if ci, _ := b.Keys.For("ci"); ci.DailyUSD != 3 || b.Empty || b.Total.DailyUSD != 1 {
+		t.Errorf("budgets = %+v", b)
+	}
+	if other, _ := b.Keys.For("x"); other.DailyUSD != 2 {
+		t.Errorf("* = %+v", other)
+	}
+	if _, ok := b.Providers.For("groq"); ok {
+		t.Error("groq has no budget")
+	}
+	cfg.Budgets = config.Budgets{Providers: map[string]config.Budget{"nope": {DailyUSD: 1}}}
+	if _, err := Build(cfg, catalog.Builtin(), func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "budgets.providers.nope: no such provider") {
+		t.Errorf("unknown provider: %v", err)
+	}
+}

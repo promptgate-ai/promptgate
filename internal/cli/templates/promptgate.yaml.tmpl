@@ -45,6 +45,13 @@ providers:
 #   providers:
 #     openai: { requests: 50/s, burst: 20 }
 
+# Budgets (402 when used up): per day and month, in USD and/or tokens.
+# budgets:
+#   timezone: UTC
+#   total: { monthly_usd: 1000 }
+#   keys:
+#     "*": { daily_usd: 5 }
+
 logging:
   store: default     # SQLite file in the OS data directory
   bodies: false      # also store request and response bodies

@@ -30,11 +30,12 @@ type Server struct {
 	log  *slog.Logger
 }
 
-// New builds a Server around an initial snapshot.
-func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer) *Server {
+// New builds a Server around an initial snapshot; opts configure the
+// agent-proxy surface.
+func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, opts ...agentproxy.Option) *Server {
 	s := &Server{pool: proxy.NewPool(), mux: http.NewServeMux(), log: log}
 	s.snap.Store(initial)
-	agentproxy.New(s.Current, proxy.NewForwarder(s.pool), observe).Register(s.mux, "/")
+	agentproxy.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...).Register(s.mux, "/")
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("/", notFound)
 	return s
@@ -49,6 +50,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	prev := s.snap.Swap(next)
 	if prev.Config.Server.Listen != next.Config.Server.Listen {
 		s.log.Warn("server.listen changed — restart to apply", "old", prev.Config.Server.Listen, "new", next.Config.Server.Listen)
+	}
+	if prev.Config.Budgets.Timezone != next.Config.Budgets.Timezone {
+		s.log.Warn("budgets.timezone changed — restart to apply", "old", prev.Config.Budgets.Timezone, "new", next.Config.Budgets.Timezone)
 	}
 	s.log.Info("config reloaded", "default_provider", next.Providers.Default.Name, "keys", next.Keys.Len())
 }

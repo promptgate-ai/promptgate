@@ -6,6 +6,9 @@ package main
 
 import (
 	"os"
+	// Time zones for budgets.timezone, also on hosts without a zoneinfo
+	// database (Windows, distroless images).
+	_ "time/tzdata"
 
 	"github.com/promptgate-ai/promptgate/internal/cli"
 )

@@ -66,6 +66,7 @@ func NewRootCommand(app *App) *cobra.Command {
 		newKeysCommand(app),
 		newLogsCommand(app),
 		newStatsCommand(app),
+		newBudgetsCommand(app),
 		newUpdateCommand(app),
 		newInstallCommand(app),
 		newUninstallCommand(app),

@@ -30,7 +30,7 @@ func TestKeyLimit(t *testing.T) {
 		}
 	}
 	res, body := f.do("POST", "/v1/chat/completions", f.key, `{"model":"m"}`)
-	if res.StatusCode != 429 || !strings.Contains(body, "rate limit exceeded for key team (2/h)") {
+	if res.StatusCode != 429 || !strings.Contains(body, "rate limit exceeded for key team (2/h)") || !strings.Contains(body, `"type":"rate_limit_error"`) {
 		t.Fatalf("over limit: %d %s", res.StatusCode, body)
 	}
 	if ra := res.Header.Get("Retry-After"); ra != "1800" {

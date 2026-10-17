@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/budget"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
@@ -27,21 +28,26 @@ type Handler struct {
 	fwd     *proxy.Forwarder
 	observe event.Observer
 	limiter *ratelimit.Limiter // outlives snapshots: reloads keep counters
+	budgets *budget.Tracker    // nil: budgets are not enforced
 	stages  []stage
 }
 
 // New returns a Handler reading the live snapshot through current.
-func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.Observer) *Handler {
+func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.Observer, opts ...Option) *Handler {
 	if observe == nil {
 		observe = func(event.Event) {}
 	}
-	return &Handler{
+	h := &Handler{
 		current: current, fwd: fwd, observe: observe, limiter: ratelimit.New(),
 		// Order matters: cheap checks first, body work only for callers
-		// that passed authentication, and limits only for requests that
-		// would otherwise be served.
-		stages: []stage{authenticate, readBody, resolve, authorize, limit, rewrite},
+		// that passed authentication, and rate limits only for requests
+		// that would otherwise be served (a refusal costs no token).
+		stages: []stage{authenticate, readBody, resolve, authorize, checkBudget, limit, rewrite},
 	}
+	for _, o := range opts {
+		o(h)
+	}
+	return h
 }
 
 // Register mounts every route below prefix ("" or "/" for the root).

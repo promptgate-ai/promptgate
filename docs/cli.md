@@ -29,5 +29,6 @@ Global flags (every command):
 | `keys` | ✅ | `create <name> [--provider …]` prints a new `pg_` key once; `list [--json]`; `revoke` / `enable` / `delete <name>`. Stored as SHA-256 hashes in `keys.yaml`; a running gateway applies changes within ~2 s. Keys defined inline in the config are read-only here. |
 | `logs` | ✅ | Recent requests from the request log: time, status, provider, model, TTFB, duration, tokens, cost, key, error. `-n`, `--since 1h`, `--provider`, `--model`, `--key`, `--status 429\|5xx`, `-f/--follow`, `--json` (one object per line). |
 | `stats` | ✅ | Requests, errors, p50/p95 latency, TTFB p50, tokens and cost for a window (`--since`, default 24h, minute resolution), optionally `--by provider\|model\|key`; `--json`. Reads per-minute aggregates, so it answers in milliseconds even over millions of requests; percentiles are accurate to ±3 %. Requests without a known price are counted separately. |
+| `budgets` | ✅ | Spend against every configured budget — day and month, USD and tokens, with % used; `"*"` budgets are listed per key / provider; `--json`. Reads the request log. See [budgets](budgets.md). |
 
 Exit codes: `0` success, `1` error (message on stderr).

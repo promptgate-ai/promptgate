@@ -217,17 +217,27 @@ func TestRollupsMergeLateArrivals(t *testing.T) {
 	}
 }
 
-func TestRetentionPrunesRollups(t *testing.T) {
+func TestStatsRetentionIsSeparate(t *testing.T) {
 	old := ev("openai", "gpt", 200, time.Millisecond, 1, 1)
 	old.Time = time.Now().Add(-72 * time.Hour)
 	path := fill(t, Options{}, old, ev("openai", "gpt", 200, time.Millisecond, 1, 1))
-	w, err := Open(path, Options{Retention: 24 * time.Hour})
-	if err != nil {
-		t.Fatal(err)
+	count := func(opts Options) int64 {
+		w, err := Open(path, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
+		stats, _ := reader(t, path).Stats(context.Background(), time.Time{}, "")
+		if len(stats) != 1 {
+			t.Fatalf("stats = %+v", stats)
+		}
+		return stats[0].Requests
 	}
-	w.Close()
-	stats, _ := reader(t, path).Stats(context.Background(), time.Time{}, "")
-	if len(stats) != 1 || stats[0].Requests != 1 {
-		t.Errorf("rollups past retention must be pruned: %+v", stats)
+	// Pruning request rows must not erase the history budgets rely on.
+	if n := count(Options{Retention: 24 * time.Hour}); n != 2 {
+		t.Errorf("request retention pruned rollups: %d", n)
+	}
+	if n := count(Options{StatsRetention: 24 * time.Hour}); n != 1 {
+		t.Errorf("rollups past stats retention must be pruned: %d", n)
 	}
 }

@@ -5,6 +5,7 @@ package snapshot
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
@@ -17,21 +18,61 @@ type Rule struct {
 	Text string // "60/m"
 }
 
-// RuleSet is one scope's limits: per name, plus "*" for all others.
-type RuleSet struct {
-	named map[string]Rule
-	any   *Rule
+// Scoped holds one scope's settings: per name, plus "*" for all others.
+type Scoped[T any] struct {
+	named map[string]T
+	any   *T
 }
 
-// For returns the rule that applies to name.
-func (rs RuleSet) For(name string) (Rule, bool) {
-	if r, ok := rs.named[name]; ok {
-		return r, true
+// For returns the setting that applies to name.
+func (s Scoped[T]) For(name string) (T, bool) {
+	if v, ok := s.named[name]; ok {
+		return v, true
 	}
-	if rs.any != nil {
-		return *rs.any, true
+	if s.any != nil {
+		return *s.any, true
 	}
-	return Rule{}, false
+	var zero T
+	return zero, false
+}
+
+// scoped builds a Scoped from a config map, checking names with exists
+// and converting each entry with conv.
+func scoped[C, T any](scope string, m map[string]C, exists func(string) bool, conv func(C) T) (Scoped[T], error) {
+	s := Scoped[T]{named: make(map[string]T, len(m))}
+	for name, c := range m {
+		v := conv(c)
+		if name == config.AnyLimit {
+			s.any = &v
+			continue
+		}
+		if !exists(name) {
+			return s, fmt.Errorf("%s.%s: no such %s", scope, name, noun(scope))
+		}
+		s.named[name] = v
+	}
+	return s, nil
+}
+
+// noun names what a scope's entries refer to: "limits.models" → "model".
+func noun(scope string) string {
+	_, last, _ := strings.Cut(scope, ".")
+	return strings.TrimSuffix(last, "s")
+}
+
+// RuleSet is one scope's rate limits.
+type RuleSet = Scoped[Rule]
+
+func toRule(l config.Limit) Rule {
+	return Rule{Rule: ratelimit.Rule{Rate: l.Requests.PerSecond(), Burst: float64(l.Capacity())}, Text: l.Requests.String()}
+}
+
+// anyName accepts every name: keys may be named before `promptgate keys
+// create` adds them, and deleting a key must not break the next reload.
+func anyName(string) bool { return true }
+
+func hasProvider(set *catalog.Set) func(string) bool {
+	return func(n string) bool { _, ok := set.Get(n); return ok }
 }
 
 // Limits are the resolved rate limits of a snapshot.
@@ -44,30 +85,13 @@ func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
 	ls := cfg.Limits
 	out := Limits{Empty: len(ls.Keys)+len(ls.Models)+len(ls.Providers) == 0}
 	var err error
-	// Keys may be named before `promptgate keys create` adds them, and a
-	// deleted key must not break the next reload.
-	if out.Keys, err = ruleSet("keys", ls.Keys, func(string) bool { return true }); err != nil {
+	if out.Keys, err = scoped("limits.keys", ls.Keys, anyName, toRule); err != nil {
 		return out, err
 	}
-	if out.Models, err = ruleSet("models", ls.Models, func(n string) bool { _, ok := cfg.Models[n]; return ok }); err != nil {
+	hasModel := func(n string) bool { _, ok := cfg.Models[n]; return ok }
+	if out.Models, err = scoped("limits.models", ls.Models, hasModel, toRule); err != nil {
 		return out, err
 	}
-	out.Providers, err = ruleSet("providers", ls.Providers, func(n string) bool { _, ok := providers.Get(n); return ok })
+	out.Providers, err = scoped("limits.providers", ls.Providers, hasProvider(providers), toRule)
 	return out, err
-}
-
-func ruleSet(scope string, m map[string]config.Limit, exists func(string) bool) (RuleSet, error) {
-	rs := RuleSet{named: make(map[string]Rule, len(m))}
-	for name, l := range m {
-		r := Rule{Rule: ratelimit.Rule{Rate: l.Requests.PerSecond(), Burst: float64(l.Capacity())}, Text: l.Requests.String()}
-		if name == config.AnyLimit {
-			rs.any = &r
-			continue
-		}
-		if !exists(name) {
-			return rs, fmt.Errorf("limits.%s.%s: no such %s", scope, name, scope[:len(scope)-1])
-		}
-		rs.named[name] = r
-	}
-	return rs, nil
 }

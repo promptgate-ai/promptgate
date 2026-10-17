@@ -37,6 +37,10 @@ func openAIType(status int) string {
 		return "permission_error"
 	case http.StatusRequestEntityTooLarge, http.StatusBadRequest:
 		return "invalid_request_error"
+	case http.StatusTooManyRequests:
+		return "rate_limit_error"
+	case http.StatusPaymentRequired:
+		return "insufficient_quota"
 	default:
 		return "gateway_error"
 	}
@@ -52,6 +56,10 @@ func anthropicType(status int) string {
 		return "request_too_large"
 	case http.StatusBadRequest:
 		return "invalid_request_error"
+	case http.StatusTooManyRequests:
+		return "rate_limit_error"
+	case http.StatusPaymentRequired:
+		return "billing_error"
 	default:
 		return "api_error"
 	}

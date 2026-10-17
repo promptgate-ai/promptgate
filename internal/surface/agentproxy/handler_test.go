@@ -37,7 +37,7 @@ type fixture struct {
 	open   string // valid unrestricted pg_ key
 }
 
-func newFixture(t *testing.T, mutate func(*config.Config)) *fixture {
+func newFixture(t *testing.T, mutate func(*config.Config), opts ...Option) *fixture {
 	t.Helper()
 	f := &fixture{t: t}
 	upstream := func(name string) string {
@@ -76,7 +76,7 @@ func newFixture(t *testing.T, mutate func(*config.Config)) *fixture {
 		f.mu.Lock()
 		f.events = append(f.events, e)
 		f.mu.Unlock()
-	}).Register(mux, "/")
+	}, opts...).Register(mux, "/")
 	f.gw = httptest.NewServer(mux)
 	t.Cleanup(f.gw.Close)
 	return f

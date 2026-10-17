@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"github.com/promptgate-ai/promptgate/internal/budget"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
 	"github.com/promptgate-ai/promptgate/internal/event"
@@ -40,6 +41,7 @@ func (a *App) logPath(cfg *config.Config) (string, error) {
 // sinks are the request observers of a running gateway.
 type sinks struct {
 	observe event.Observer
+	budgets *budget.Tracker
 	live    bool   // request lines are printed
 	logPath string // empty when the request log is off
 	closers []func()
@@ -68,14 +70,22 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		return nil, err
 	}
 	if path != "" {
-		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(), Cost: cost, Log: log})
+		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(),
+			StatsRetention: cfg.Logging.StatsRetention.Std(), Cost: cost, Log: log})
 		if err != nil {
 			return nil, err
 		}
 		s.closers = append(s.closers, func() { _ = w.Close() })
 		writer, s.logPath = w.Observe, path
 	}
-	s.observe = event.Fanout(printer, writer)
+	// Opened after the writer, whose migration creates the database the
+	// tracker restores spend from; closed before it.
+	if s.budgets, err = openBudgets(cfg, path, cost, log); err != nil {
+		s.close()
+		return nil, err
+	}
+	s.closers = append(s.closers, s.budgets.Close)
+	s.observe = event.Fanout(printer, writer, s.budgets.Observe)
 	return s, nil
 }
 

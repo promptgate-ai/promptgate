@@ -23,6 +23,8 @@ type Options struct {
 	BatchSize  int           // rows per transaction
 	FlushEvery time.Duration // max delay before a partial batch is written
 	Retention  time.Duration // rows older than this are pruned (0 keeps all)
+	// StatsRetention is the same for the per-minute rollups (0 keeps all).
+	StatsRetention time.Duration
 	// Cost prices an event; ok is false when the model has no price.
 	Cost func(event.Event) (usd float64, ok bool)
 	Log  *slog.Logger
@@ -239,18 +241,21 @@ func (w *Writer) reportDrops(final bool) {
 	w.reported, w.lastReport = n, time.Now()
 }
 
-// prune deletes rows past the retention window in bounded chunks so a
+// prune deletes rows past the retention windows in bounded chunks so a
 // large backlog never holds the write lock for long.
 func (w *Writer) prune() {
+	if r := w.opts.StatsRetention; r > 0 {
+		cutoff := time.Now().Add(-r).Unix() / 60
+		if _, err := w.db.Exec(`DELETE FROM rollups WHERE minute < ?`, cutoff); err != nil {
+			w.opts.Log.Error("stats prune failed", "err", err)
+		}
+	}
 	if w.opts.Retention <= 0 {
 		return
 	}
 	cutoff := time.Now().Add(-w.opts.Retention).UnixMilli()
 	for {
 		res, err := w.db.Exec(`DELETE FROM requests WHERE id IN (SELECT id FROM requests WHERE ts < ? LIMIT 5000)`, cutoff)
-		if err == nil {
-			_, err = w.db.Exec(`DELETE FROM rollups WHERE minute < ?`, cutoff/60000)
-		}
 		if err != nil {
 			w.opts.Log.Error("request log prune failed", "err", err)
 			return
