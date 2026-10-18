@@ -160,3 +160,11 @@ func (t *Tap) merge(c *counts) {
 	t.u.CacheRead = max(t.u.CacheRead, c.CacheRead)
 	t.u.CacheWrite = max(t.u.CacheWrite, c.CacheWrite)
 }
+
+// Known returns a Tap that reports u; translated responses know their
+// usage from decoding and need no parsing.
+func Known(u Usage) *Tap {
+	t := &Tap{u: u}
+	t.once.Do(func() {})
+	return t
+}

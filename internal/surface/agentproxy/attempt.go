@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/proxy"
+	"github.com/promptgate-ai/promptgate/internal/translate"
 	"github.com/promptgate-ai/promptgate/internal/usage"
 )
 
@@ -27,15 +28,16 @@ func (h *Handler) forward(x *exchange) {
 	)
 	for i, c := range x.cands {
 		last := i == len(x.cands)-1
+		t, sess, rej := x.target(c)
+		if rej != nil { // this provider can't take the request; another may
+			skipped = cmpRejection(skipped, rej)
+			failures = append(failures, c.provider.Name+" refused the request")
+			continue
+		}
 		if rej := h.takeProvider(x, c); rej != nil {
 			skipped = cmpRejection(skipped, rej)
 			failures = append(failures, c.provider.Name+" rate-limited")
 			continue
-		}
-		body, err := x.bodyFor(c)
-		if err != nil {
-			h.reject(x, reject(http.StatusBadRequest, "request body is not valid JSON: "+err.Error()))
-			return
 		}
 		x.sel = c
 		x.ev.Provider, x.ev.Preset, x.ev.Model = c.provider.Name, c.provider.Preset, c.model
@@ -45,14 +47,11 @@ func (h *Handler) forward(x *exchange) {
 		}
 		offset := time.Since(x.start)
 		contacted = true
-		res, err := h.fwd.Forward(x.w, x.r, proxy.Target{
-			Provider: c.provider, Path: x.rt.upstream, RawQuery: x.r.URL.RawQuery, Body: body,
-			APIKey: c.apiKey, Auth: authScheme(x.rt.family, c.provider), Retry: retry,
-			OnResponse: func(hdr http.Header) io.Writer {
-				x.ev.Tap = usage.NewTap(hdr.Get("Content-Type"))
-				return x.ev.Tap
-			},
-		})
+		t.Retry = retry
+		res, err := h.fwd.Forward(x.w, x.r, t)
+		if sess != nil && res.Status != 0 {
+			x.ev.Tap = sess.Tap()
+		}
 		x.ev.Fallback = strings.Join(failures, ", ")
 		switch {
 		case errors.Is(err, proxy.ErrRetryable):
@@ -77,7 +76,7 @@ func (h *Handler) forward(x *exchange) {
 		return
 	}
 	x.ev.Fallback = strings.Join(failures, ", ")
-	if !contacted { // every candidate was at its rate limit
+	if !contacted { // every candidate was at its rate limit or can't translate
 		h.refund(x)
 		h.reject(x, skipped)
 		return
@@ -87,6 +86,32 @@ func (h *Handler) forward(x *exchange) {
 		rej.header = skipped.header // Retry-After of the rate limit
 	}
 	h.reject(x, rej)
+}
+
+// target builds the provider call for one candidate: the client's own
+// bytes (model and alias applied), or a translation when the provider
+// speaks another format.
+func (x *exchange) target(c selection) (proxy.Target, *translate.Session, *rejection) {
+	t := proxy.Target{Provider: c.provider, Path: x.rt.upstream, RawQuery: x.r.URL.RawQuery,
+		APIKey: c.apiKey, Auth: authScheme(x.rt.family, c.provider)}
+	if c.translate {
+		sess, call, rej := x.translation(c)
+		if rej != nil {
+			return t, nil, rej
+		}
+		t.Path, t.RawQuery, t.Body, t.Rewrite = call.Path, call.Query, call.Body, sess.Rewrite
+		return t, sess, nil
+	}
+	body, err := x.bodyFor(c)
+	if err != nil {
+		return t, nil, reject(http.StatusBadRequest, "request body is not valid JSON: "+err.Error())
+	}
+	t.Body = body
+	t.OnResponse = func(hdr http.Header) io.Writer {
+		x.ev.Tap = usage.NewTap(hdr.Get("Content-Type"))
+		return x.ev.Tap
+	}
+	return t, nil, nil
 }
 
 // bodyFor rewrites the request for one candidate. The received body is

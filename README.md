@@ -19,7 +19,7 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## Repository layout
 
@@ -32,6 +32,8 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 | `internal/provider/catalog/` | Provider presets and resolution |
 | `internal/server/` | Listener, live config snapshot, graceful shutdown |
 | `internal/surface/agentproxy/` | OpenAI + Anthropic API paths for SDKs and coding agents |
+| `internal/llm/` | Canonical message model and wire formats (`openai`, `anthropic`, `gemini`, `cohere`) |
+| `internal/translate/` | Request and response translation between formats, streams included |
 | `internal/proxy/` | Upstream forwarding with zero-buffer streaming |
 | `internal/auth/` | Passthrough keys and `pg_` keys |
 | `internal/jsonsniff/` | Zero-allocation scan of top-level JSON fields |

@@ -9,6 +9,7 @@ package catalog
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,8 +22,9 @@ type AuthScheme string
 
 // Supported auth schemes.
 const (
-	AuthBearer  AuthScheme = "bearer"    // Authorization: Bearer <key>
-	AuthXAPIKey AuthScheme = "x-api-key" // x-api-key: <key>
+	AuthBearer  AuthScheme = "bearer"         // Authorization: Bearer <key>
+	AuthXAPIKey AuthScheme = "x-api-key"      // x-api-key: <key>
+	AuthGoogKey AuthScheme = "x-goog-api-key" // x-goog-api-key: <key> (Gemini native)
 	AuthNone    AuthScheme = "none"
 )
 
@@ -36,7 +38,12 @@ type Preset struct {
 	APIKeyEnv   string            `yaml:"api_key_env"`
 	KeyPrefixes []string          `yaml:"key_prefixes"`
 	Headers     map[string]string `yaml:"headers"`
+	// Prices names the price table entry; default is the preset name.
+	Prices string `yaml:"prices"`
 }
+
+// Types are the wire formats a provider can speak.
+var Types = []string{"openai", "anthropic", "openai-compatible", "gemini", "cohere"}
 
 //go:embed presets.yaml
 var builtinYAML []byte
@@ -110,13 +117,11 @@ func (c *Catalog) Names() []string {
 }
 
 func checkPreset(p Preset) error {
-	switch p.Type {
-	case "openai", "anthropic", "openai-compatible":
-	default:
+	if !slices.Contains(Types, p.Type) {
 		return fmt.Errorf("unknown type %q", p.Type)
 	}
 	switch p.Auth {
-	case AuthBearer, AuthXAPIKey, AuthNone:
+	case AuthBearer, AuthXAPIKey, AuthGoogKey, AuthNone:
 	default:
 		return fmt.Errorf("unknown auth %q", p.Auth)
 	}

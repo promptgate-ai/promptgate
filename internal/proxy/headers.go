@@ -20,13 +20,18 @@ var hopHeaders = []string{
 // browser cookies, which providers never need.
 var requestDrop = map[string]bool{
 	"Host": true, "Content-Length": true, "Accept-Encoding": true, "Cookie": true,
-	"Authorization": true, "X-Api-Key": true, "Api-Key": true,
+	"Authorization": true, "X-Api-Key": true, "Api-Key": true, "X-Goog-Api-Key": true,
 }
 
-// copyRequestHeaders copies client headers that are safe to forward.
-func copyRequestHeaders(dst, src http.Header) {
+// vendorPrefixes mark headers of one provider's SDK (anthropic-version,
+// openai-beta, …); they are dropped when a request is translated.
+var vendorPrefixes = []string{"Anthropic-", "Openai-", "X-Stainless-"}
+
+// copyRequestHeaders copies client headers that are safe to forward;
+// translated requests also lose the client SDK's vendor headers.
+func copyRequestHeaders(dst, src http.Header, translated bool) {
 	for k, vv := range src {
-		if requestDrop[k] || isHop(k) || strings.HasPrefix(k, "X-Promptgate-") {
+		if requestDrop[k] || isHop(k) || strings.HasPrefix(k, "X-Promptgate-") || translated && isVendor(k) {
 			continue
 		}
 		dst[k] = append([]string(nil), vv...)
@@ -43,6 +48,15 @@ func copyResponseHeaders(dst, src http.Header) {
 		dst[k] = append(dst[k][:0], vv...)
 	}
 	removeConnectionTokens(dst, src)
+}
+
+func isVendor(k string) bool {
+	for _, p := range vendorPrefixes {
+		if strings.HasPrefix(k, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func isHop(k string) bool {

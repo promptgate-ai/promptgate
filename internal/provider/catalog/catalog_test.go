@@ -27,8 +27,11 @@ func TestBuiltinPresets(t *testing.T) {
 	if a, _ := c.Get("anthropic"); a.Auth != AuthXAPIKey || a.Headers["anthropic-version"] == "" {
 		t.Errorf("anthropic auth/headers wrong: %+v", a)
 	}
-	if names := c.Names(); names[0] != "anthropic" || len(names) != 10 {
+	if names := c.Names(); names[0] != "anthropic" || len(names) != 12 {
 		t.Errorf("names = %v", names)
+	}
+	if g, _ := c.Get("gemini-native"); g.Type != "gemini" || g.Auth != AuthGoogKey || g.Prices != "gemini" {
+		t.Errorf("gemini-native = %+v", g)
 	}
 }
 
@@ -78,7 +81,10 @@ func TestResolveDefaultsAndEnvKeys(t *testing.T) {
 	if o, _ := set.Get("ollama"); !o.HasServerKey() {
 		t.Error("auth:none providers need no key")
 	}
-	if len(set.All()) != 10 || set.All()[0].Name != "anthropic" {
+	if g, _ := set.Get("gemini-native"); g.Preset != "gemini" {
+		t.Errorf("gemini-native must price as gemini: %q", g.Preset)
+	}
+	if len(set.All()) != 12 || set.All()[0].Name != "anthropic" {
 		t.Errorf("All() = %d entries", len(set.All()))
 	}
 	if set.Default.Timeout != 10*time.Minute {
@@ -94,6 +100,7 @@ func TestResolveMergesConfigOverPreset(t *testing.T) {
 		"work":   {Preset: "anthropic", APIKey: "sk-ant-work", Timeout: config.Duration(time.Minute)},
 		"vllm":   {Type: "openai-compatible", BaseURL: "http://gpu:8000/v1"},
 		"claude": {Type: "anthropic", BaseURL: "https://claude.corp/v1"},
+		"vertex": {Type: "gemini", BaseURL: "https://gemini.corp/v1beta"},
 	}
 	set, err := Resolve(cfg, Builtin(), env(map[string]string{"OPENAI_API_KEY": "sk-env"}))
 	if err != nil {
@@ -118,6 +125,9 @@ func TestResolveMergesConfigOverPreset(t *testing.T) {
 	}
 	if c, _ := set.Get("claude"); c.Auth != AuthXAPIKey {
 		t.Errorf("custom anthropic must use x-api-key: %+v", c)
+	}
+	if g, _ := set.Get("vertex"); g.Auth != AuthGoogKey {
+		t.Errorf("custom gemini must use x-goog-api-key: %+v", g)
 	}
 	// Preset itself stays untouched by the override.
 	if p, _ := Builtin().Get("openai"); p.BaseURL != "https://api.openai.com/v1" {

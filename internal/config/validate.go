@@ -83,9 +83,9 @@ func validateListen(addr string) error {
 
 func (p Provider) validate() error {
 	switch p.Type {
-	case "", "openai", "anthropic", "openai-compatible":
+	case "", "openai", "anthropic", "openai-compatible", "gemini", "cohere":
 	default:
-		return fmt.Errorf("type %q is not one of openai, anthropic, openai-compatible", p.Type)
+		return fmt.Errorf("type %q is not one of openai, anthropic, openai-compatible, gemini, cohere", p.Type)
 	}
 	if p.BaseURL != "" {
 		u, err := url.Parse(p.BaseURL)

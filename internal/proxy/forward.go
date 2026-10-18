@@ -42,6 +42,13 @@ type Target struct {
 	// discarded and Forward returns ErrRetryable, so the caller can try
 	// another upstream.
 	Retry func(status int) bool
+	// Rewrite, when set, converts the response for a client that speaks
+	// another format. It gets the status and upstream headers, writes
+	// its own Content-Type and status to w, and returns the writer that
+	// receives the upstream body; Close is called at its end. Vendor
+	// headers of the client's SDK (anthropic-*, openai-*) are not
+	// forwarded, and OnResponse is not called.
+	Rewrite func(status int, h http.Header, w http.ResponseWriter) io.WriteCloser
 }
 
 // Result describes a forwarded exchange, for logging and metrics.
@@ -88,7 +95,7 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 	if err != nil {
 		return Result{}, err
 	}
-	copyRequestHeaders(out.Header, r.Header)
+	copyRequestHeaders(out.Header, r.Header, t.Rewrite != nil)
 	for k, v := range t.Provider.Headers {
 		if out.Header.Get(k) == "" { // client-sent values (e.g. anthropic-version) win
 			out.Header.Set(k, v)
@@ -112,6 +119,10 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 
 	copyResponseHeaders(w.Header(), res.Header)
 	w.Header().Set(ProviderHeader, t.Provider.Name)
+	if t.Rewrite != nil {
+		status, n, err := f.rewrite(w, res, t.Rewrite)
+		return Result{Status: status, Bytes: n, TTFB: ttfb, Duration: time.Since(start)}, err
+	}
 	w.WriteHeader(res.StatusCode)
 	var tap io.Writer
 	if t.OnResponse != nil {
@@ -153,6 +164,52 @@ func (f *Forwarder) copy(w http.ResponseWriter, res *http.Response, tap io.Write
 	}
 }
 
+// rewrite pumps the upstream body through a format converter. Status
+// and byte count are what the client received, which may differ from
+// the provider's (an unreadable answer becomes a 502).
+func (f *Forwarder) rewrite(w http.ResponseWriter, res *http.Response, rewrite func(int, http.Header, http.ResponseWriter) io.WriteCloser) (int, int64, error) {
+	for _, k := range []string{"Content-Length", "Content-Type", "Content-Encoding"} {
+		w.Header().Del(k)
+	}
+	cw := &countingWriter{ResponseWriter: w}
+	dst := rewrite(res.StatusCode, res.Header, cw)
+	bp := f.bufs.Get().(*[]byte)
+	defer f.bufs.Put(bp)
+	_, err := io.CopyBuffer(writerOnly{dst}, res.Body, *bp)
+	err = errors.Join(err, dst.Close())
+	if cw.status == 0 {
+		cw.status = res.StatusCode
+	}
+	return cw.status, cw.n, err
+}
+
+// writerOnly hides ReadFrom so io.CopyBuffer uses the pooled buffer.
+type writerOnly struct{ io.Writer }
+
+// countingWriter records the status and counts response bytes; Unwrap
+// keeps flushing working.
+type countingWriter struct {
+	http.ResponseWriter
+	status int
+	n      int64
+}
+
+func (c *countingWriter) WriteHeader(status int) {
+	if c.status == 0 {
+		c.status = status
+	}
+	c.ResponseWriter.WriteHeader(status)
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.ResponseWriter.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// Unwrap exposes the underlying writer to http.ResponseController.
+func (c *countingWriter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
+
 func setAuth(h http.Header, scheme catalog.AuthScheme, key string) {
 	if key == "" {
 		return
@@ -162,5 +219,7 @@ func setAuth(h http.Header, scheme catalog.AuthScheme, key string) {
 		h.Set("Authorization", "Bearer "+key)
 	case catalog.AuthXAPIKey:
 		h.Set("X-Api-Key", key)
+	case catalog.AuthGoogKey:
+		h.Set("X-Goog-Api-Key", key)
 	}
 }

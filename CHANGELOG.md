@@ -34,6 +34,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (spillover). Passthrough keys never travel to another provider. Failed
   attempts are logged (`after anthropic 529`; `fallback` in
   `logs --json`); the request log schema moves to v2 automatically.
+- **Format translation** — chat requests reach every provider in either
+  format: Anthropic clients (Claude Code) run on OpenAI, every
+  OpenAI-compatible provider, Gemini and Cohere; OpenAI clients on Gemini
+  and Cohere natively. Requests, answers, streams, tool calls, images,
+  JSON output, usage and errors are translated through a canonical
+  message model; content a format can't express is refused with 400.
+  Same-format traffic stays byte for byte. Fallback chains may mix
+  formats.
+- **Native Gemini and Cohere adapters** — provider types `gemini`
+  (`generateContent`, `x-goog-api-key`) and `cohere` (v2 Chat), presets
+  `gemini-native` and `cohere` (`CO_API_KEY`); Cohere prices in the
+  price table. Presets can name their price table entry (`prices`).
 - **Prometheus metrics** — `metrics.listen` (or `start --metrics`,
   `PROMPTGATE_METRICS_LISTEN`) serves `/metrics` on a separate port:
   requests by route, provider, model, key and status; latency and
@@ -48,6 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Anthropic paths no longer refuse non-Anthropic providers; they
+  translate. `count_tokens` and the non-chat OpenAI paths still need a
+  provider of their own format (400 otherwise).
+- Translated requests don't forward the client SDK's vendor headers
+  (`anthropic-*`, `openai-*`, `x-stainless-*`).
 - Rate-limit and budget refusals use the SDK error types
   (`rate_limit_error`, `insufficient_quota` / `billing_error`) instead of a
   generic gateway error.

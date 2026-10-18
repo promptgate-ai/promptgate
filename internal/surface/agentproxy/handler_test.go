@@ -195,8 +195,8 @@ func TestAnthropicRoutes(t *testing.T) {
 	if res.StatusCode != 200 || got.provider != "anthropic" || got.apiKey != "sk-ant-client" || got.auth != "" || got.version == "" {
 		t.Fatalf("messages: %d %+v", res.StatusCode, got)
 	}
-	res, body := f.do("POST", "/v1/messages", "sk-c", `{"model":"groq:llama"}`)
-	if res.StatusCode != 400 || !strings.Contains(body, "does not speak the Anthropic") {
+	res, body := f.do("POST", "/v1/messages/count_tokens", "sk-c", `{"model":"groq:llama"}`)
+	if res.StatusCode != 400 || !strings.Contains(body, "cannot serve /v1/messages/count_tokens") {
 		t.Errorf("incompatible provider: %d %s", res.StatusCode, body)
 	}
 }
@@ -242,7 +242,7 @@ func TestRejectionsAreObserved(t *testing.T) {
 	f.do("POST", "/v1/chat/completions", f.key, `{"model":"groq:x"}`)                     // 403
 	f.do("POST", "/v1/chat/completions", f.open, `{"model":"groq:x"}`)                    // 503
 	f.do("POST", "/v1/chat/completions", "sk-c", `{"model":"mistral:x"}`)                 // 502
-	f.do("POST", "/v1/messages", "sk-c", `{"model":"groq:x"}`)                            // 400 incompatible
+	f.do("POST", "/v1/messages/count_tokens", "sk-c", `{"model":"groq:x"}`)               // 400 incompatible
 	f.do("POST", "/v1/chat/completions", "sk-c", `{}`, ProviderHeader, "nope")            // 400 unknown
 	f.do("POST", "/v1/chat/completions", "sk-c", `{"x":"`+strings.Repeat("a", 2000)+`"}`) // 413
 	f.mu.Lock()

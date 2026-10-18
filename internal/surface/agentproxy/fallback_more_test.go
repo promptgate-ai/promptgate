@@ -4,6 +4,7 @@
 package agentproxy
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -31,14 +32,14 @@ func TestSpilloverOnProviderBudget(t *testing.T) {
 	}
 }
 
-func TestAnthropicRouteSkipsOpenAIFallbacks(t *testing.T) {
+func TestAnthropicRouteFallsBackAcrossFormats(t *testing.T) {
 	c := newChain(t, func(cfg *config.Config) {
 		m := cfg.Models["smart"]
 		m.Fallbacks = []string{"openai:gpt-4o", "anthropic:claude-haiku"}
 		cfg.Models["smart"] = m
 	})
-	c.set(map[string]int{"anthropic": 529})
-	req, _ := http.NewRequest("POST", c.gw.URL+"/v1/messages", strings.NewReader(`{"model":"smart","max_tokens":5,"messages":[]}`))
+	c.set(map[string]int{"anthropic": 529, "openai": 500})
+	req, _ := http.NewRequest("POST", c.gw.URL+"/v1/messages", strings.NewReader(`{"model":"smart","max_tokens":5,"messages":[{"role":"user","content":"hi"}]}`))
 	req.Header.Set("X-Api-Key", c.key)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -48,11 +49,18 @@ func TestAnthropicRouteSkipsOpenAIFallbacks(t *testing.T) {
 	res.Body.Close()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// openai can't speak Messages yet, so the chain is anthropic → anthropic;
-	// both answer 529 and the last answer is passed through.
-	if res.StatusCode != 529 || c.status["openai#hits"] != 0 || c.status["anthropic#hits"] != 2 ||
+	// openai is reached in its own format (translated), fails too, and the
+	// last anthropic answer is passed through.
+	if res.StatusCode != 529 || c.status["openai#hits"] != 1 || c.status["anthropic#hits"] != 2 ||
 		!strings.Contains(c.got["anthropic"], "claude-haiku") {
 		t.Errorf("%d %s hits=%v", res.StatusCode, b, c.status)
+	}
+	var sent map[string]any
+	_ = json.Unmarshal([]byte(c.got["openai"]), &sent)
+	msgs, _ := sent["messages"].([]any)
+	if sent["model"] != "gpt-4o" || sent["max_completion_tokens"] != 5.0 || len(msgs) != 2 ||
+		msgs[0].(map[string]any)["role"] != "system" || msgs[0].(map[string]any)["content"] != "Think." {
+		t.Errorf("openai got %s", c.got["openai"])
 	}
 }
 

@@ -39,10 +39,11 @@ func admit(h *Handler, x *exchange) *rejection {
 
 func (h *Handler) admitOne(x *exchange, c *selection, primary *catalog.Provider) *rejection {
 	p := c.provider
-	if !compatible(x.rt.family, p) {
-		return reject(http.StatusBadRequest, "provider "+p.Name+
-			" does not speak the Anthropic Messages API; cross-format translation is not available yet")
+	translated, ok := serves(x.rt, p)
+	if !ok {
+		return reject(http.StatusBadRequest, "provider "+p.Name+" ("+p.Type+") cannot serve "+x.rt.path)
 	}
+	c.translate = translated
 	c.apiKey = x.dec.PassKey
 	if m := x.dec.Managed; m != nil {
 		if !m.Allows(p.Name) {

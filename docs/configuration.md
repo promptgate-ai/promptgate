@@ -69,10 +69,13 @@ Server-side provider keys are never used without a valid `pg_` key.
 
 ## Providers
 
-Built-in presets: `openai`, `anthropic`, `gemini`, `groq`, `mistral`,
-`together`, `deepseek`, `openrouter`, `xai`, `ollama`. Each reads its
-server-side key from the usual variable (`OPENAI_API_KEY`, …) and can be
-selected with `--provider` without any config.
+Built-in presets: `openai`, `anthropic`, `gemini`, `gemini-native`,
+`cohere`, `groq`, `mistral`, `together`, `deepseek`, `openrouter`, `xai`,
+`ollama`. Each reads its server-side key from the usual variable
+(`OPENAI_API_KEY`, `GEMINI_API_KEY`, `CO_API_KEY`, …) and can be selected
+with `--provider` without any config. `gemini` uses Google's
+OpenAI-compatible endpoint, `gemini-native` the native `generateContent`
+API; both are priced from the same table.
 
 ```yaml
 providers:
@@ -92,7 +95,7 @@ providers:
 | field | description |
 |---|---|
 | `preset` | catalogue entry to inherit from (defaults to the entry's own name) |
-| `type` | `openai`, `anthropic` or `openai-compatible` |
+| `type` | wire format: `openai`, `anthropic`, `openai-compatible`, `gemini` (native) or `cohere` (v2 Chat) — see [formats](formats.md) |
 | `base_url` | API root including the version path |
 | `api_key` | server-side key, usually `${ENV_VAR}` |
 | `headers` | extra headers sent upstream |

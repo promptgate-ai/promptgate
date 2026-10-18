@@ -32,9 +32,11 @@ The first rule that applies wins:
    `default_provider` (default `openai`). Anthropic paths fall back to
    `anthropic` when the default doesn't speak the Messages API.
 
-OpenAI paths work with every provider; requests to an Anthropic provider
-use Anthropic's OpenAI-compatible API. Anthropic paths need an Anthropic
-provider until cross-format translation ships.
+Chat requests reach every provider in either format: when client and
+provider speak different formats, PromptGate translates the request and
+the answer, streams included — so Claude Code can run on GPT, Llama or
+Gemini (`ANTHROPIC_MODEL=openai:gpt-5`, or an alias). Same-format traffic
+is forwarded byte for byte. Details and limits: [formats](formats.md).
 
 ## Model aliases
 

@@ -12,6 +12,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
+	"github.com/promptgate-ai/promptgate/internal/llm"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -33,6 +34,9 @@ type exchange struct {
 	taken  []ratelimit.Key    // rate tokens to refund if nothing is sent
 	// unusable says why admit dropped fallbacks, for failure messages.
 	unusable []string
+	// canon is the decoded request, set on the first translated attempt.
+	canon    *llm.Request
+	canonErr error
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains
 	takenBuf [3]ratelimit.Key

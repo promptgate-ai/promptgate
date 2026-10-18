@@ -5,8 +5,9 @@
 # `--provider <name>` / `default_provider` and overridden field by field in
 # promptgate.yaml. New OpenAI-compatible providers need only an entry here.
 #
-#   type          wire format: openai | anthropic | openai-compatible
-#   auth          how the key is sent: bearer | x-api-key | none
+#   type          wire format: openai | anthropic | openai-compatible | gemini | cohere
+#   auth          how the key is sent: bearer | x-api-key | x-goog-api-key | none
+#   prices        price table entry, when it differs from the preset name
 #   api_key_env   environment variable holding the server-side key
 #   key_prefixes  distinctive key prefixes, used to recognise passthrough keys
 
@@ -35,6 +36,21 @@ gemini:
   auth: bearer
   api_key_env: GEMINI_API_KEY
   key_prefixes: [AIza]
+
+gemini-native:
+  label: Google Gemini (native API)
+  type: gemini
+  base_url: https://generativelanguage.googleapis.com/v1beta
+  auth: x-goog-api-key
+  api_key_env: GEMINI_API_KEY
+  prices: gemini
+
+cohere:
+  label: Cohere
+  type: cohere
+  base_url: https://api.cohere.com/v2
+  auth: bearer
+  api_key_env: CO_API_KEY
 
 groq:
   label: Groq

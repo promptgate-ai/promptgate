@@ -14,6 +14,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/translate"
 )
 
 // Family is the wire format a route speaks.
@@ -25,6 +26,14 @@ const (
 	FamilyAnthropic
 )
 
+// format names the family's wire format in the llm registry.
+func (f Family) format() string {
+	if f == FamilyAnthropic {
+		return "anthropic"
+	}
+	return "openai"
+}
+
 // ProviderHeader lets a client pick the provider explicitly.
 const ProviderHeader = "X-Promptgate-Provider"
 
@@ -34,16 +43,17 @@ type route struct {
 	upstream string // appended to the provider base URL
 	family   Family
 	system   systemSlot // where an alias system prompt goes
+	chat     bool       // a chat route: translatable to other formats
 }
 
 var routes = []route{
-	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI, systemMessages},
-	{"POST", "/v1/completions", "/completions", FamilyOpenAI, systemNone},
-	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI, systemNone},
-	{"POST", "/v1/responses", "/responses", FamilyOpenAI, systemInstructions},
-	{"GET", "/v1/models", "/models", FamilyOpenAI, systemNone},
-	{"POST", "/v1/messages", "/messages", FamilyAnthropic, systemTopLevel},
-	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic, systemTopLevel},
+	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI, systemMessages, true},
+	{"POST", "/v1/completions", "/completions", FamilyOpenAI, systemNone, false},
+	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI, systemNone, false},
+	{"POST", "/v1/responses", "/responses", FamilyOpenAI, systemInstructions, false},
+	{"GET", "/v1/models", "/models", FamilyOpenAI, systemNone, false},
+	{"POST", "/v1/messages", "/messages", FamilyAnthropic, systemTopLevel, true},
+	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic, systemTopLevel, false},
 }
 
 // selection is the routing outcome for one request.
@@ -53,6 +63,8 @@ type selection struct {
 	rewrite  bool            // body must be rewritten (model, alias params)
 	alias    *snapshot.Alias // set when the model named an alias
 	apiKey   string          // credential sent upstream, set by admit
+	// translate is set by admit when the provider speaks another format.
+	translate bool
 }
 
 var (
@@ -112,12 +124,23 @@ func withPrefix(sel selection, set *catalog.Set) selection {
 	return selection{provider: p, model: rest, rewrite: true}
 }
 
-// compatible reports whether the provider can serve the route natively in
-// v0.1. OpenAI routes work everywhere (Anthropic offers an OpenAI-
-// compatible API); Anthropic routes need an Anthropic upstream until
-// cross-format translation lands.
-func compatible(fam Family, p *catalog.Provider) bool {
-	return fam == FamilyOpenAI || p.Type == "anthropic"
+// serves reports how p can serve rt: as is (byte for byte), translated
+// between formats, or not at all. OpenAI routes reach Anthropic through
+// its OpenAI-compatible API; only chat routes translate.
+func serves(rt route, p *catalog.Provider) (translated, ok bool) {
+	switch p.Type {
+	case "anthropic":
+		return false, true
+	case "openai", "openai-compatible":
+		if rt.family == FamilyOpenAI {
+			return false, true
+		}
+	}
+	if !rt.chat {
+		return false, false
+	}
+	_, ok = translate.Lookup(rt.family.format(), p.Type)
+	return true, ok
 }
 
 // authScheme is how the key must be sent for this route and provider.

@@ -24,7 +24,7 @@ import (
 var providers = map[string]string{
 	"openai": "openai", "anthropic": "anthropic", "gemini": "gemini", "groq": "groq",
 	"mistral": "mistral", "together_ai": "together", "deepseek": "deepseek",
-	"openrouter": "openrouter", "xai": "xai",
+	"openrouter": "openrouter", "xai": "xai", "cohere": "cohere", "cohere_chat": "cohere",
 }
 
 var billableModes = map[string]bool{"chat": true, "responses": true, "completion": true, "embedding": true}
