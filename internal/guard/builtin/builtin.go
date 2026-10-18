@@ -17,6 +17,7 @@ const (
 	orderPolicy = 10 * iota
 	orderSize
 	orderKeywords
+	orderSecrets
 )
 
 func init() {
@@ -25,6 +26,8 @@ func init() {
 	guard.Register(guard.Spec{Name: "keywords", Order: orderKeywords,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newKeywords})
+	guard.Register(guard.Spec{Name: "secrets", Order: orderSecrets,
+		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log}, New: newSecrets})
 }
 
 // length limits the characters of content in one request.

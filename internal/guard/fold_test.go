@@ -38,3 +38,19 @@ func TestFold(t *testing.T) {
 		t.Error("İ lowercases to a longer rune; Fold must report it")
 	}
 }
+
+func TestMultiIndex(t *testing.T) {
+	m := NewMultiIndex([]string{"he", "she", "his", "hers", ""})
+	var got []string
+	m.Find([]byte("ushers"), func(id, end int) {
+		got = append(got, []string{"he", "she", "his", "hers"}[id]+"@"+string(rune('0'+end)))
+	})
+	if strings.Join(got, " ") != "she@4 he@4 hers@6" {
+		t.Errorf("Find = %v", got)
+	}
+	n := 0
+	m.Find([]byte("xyz"), func(int, int) { n++ })
+	if n != 0 || m.Len() != 5 {
+		t.Errorf("nothing to find: %d, len %d", n, m.Len())
+	}
+}

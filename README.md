@@ -21,6 +21,24 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
 [routing and keys](docs/routing.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
+## What it does
+
+- **One endpoint, every provider** — OpenAI and Anthropic API paths; route
+  by model alias, `provider:model` prefix or key. Requests are translated
+  between formats, so Claude Code runs on GPT, Gemini or Llama
+  ([formats](docs/formats.md)). Same-format traffic passes byte for byte.
+- **Keys and limits** — your own provider keys pass through; `pg_` keys use
+  server-side keys. Rate limits and daily/monthly budgets per key, model
+  and provider; fallback chains when a provider fails.
+- **Guardrails** — keywords, length and a secret scanner (PromptGate rules
+  plus 221 gitleaks formats) inspect messages, tool results and
+  attachments (text, Office, PDF) before any provider sees them: block,
+  mask or log ([guardrails](docs/guardrails.md)).
+- **Observability** — request log with tokens and cost (`promptgate logs`,
+  `stats`, `budgets`), live console, Prometheus metrics.
+- **Operations** — single binary, YAML config with live reload, guided
+  `setup`, background service, signed self-update.
+
 ## Repository layout
 
 | path | contents |
@@ -48,14 +66,32 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 | `internal/store/` | SQLite request log: batched writer, reader, stats |
 | `internal/console/` | Live request lines in the terminal |
 | `internal/update/` | Signed self-update (`release.pub`) |
-| `tools/` | Price table generator, release signing, bucket layout |
+| `tools/` | Generators (price table, secret rules, third-party notices), release signing, bucket layout |
 | `scripts/` | Install scripts, R2 upload, repository checks |
 | `docs/` | User and maintainer documentation |
 | `bench/` | Mock provider, load generator and recorded benchmark results |
 
+## Acknowledgements
+
+PromptGate builds on open data and tools, each under its own license —
+the full texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+and in every binary (`promptgate licenses`):
+
+- [gitleaks](https://github.com/gitleaks/gitleaks) (MIT) — secret
+  detection rules, converted by `tools/gensecrets`
+- [LiteLLM](https://github.com/BerriAI/litellm) (MIT) — model prices,
+  converted by `tools/genpricing`
+- [ledongthuc/pdf](https://github.com/ledongthuc/pdf) (BSD-3-Clause) — PDF
+  text extraction for attachment inspection
+
+Guardrail recall is measured with
+[pgfuzz](https://github.com/promptgate-ai/pgfuzz), PromptGate's recall
+suite.
+
 ## License
 
 Business Source License 1.1 — see [LICENSE](LICENSE). Converts to the Apache
-License 2.0 four years after each release.
+License 2.0 four years after each release. Third-party components keep
+their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Copyright © 2026 Akyros Labs LLC. All rights reserved.

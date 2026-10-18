@@ -61,6 +61,11 @@ nfpms:
     license: BUSL-1.1
     formats: [deb, rpm, apk]
     bindir: /usr/bin
+    contents:
+      - src: THIRD_PARTY_NOTICES.md
+        dst: /usr/share/doc/promptgate/THIRD_PARTY_NOTICES.md
+      - src: LICENSE
+        dst: /usr/share/doc/promptgate/LICENSE
 
 homebrew_casks:
   - name: promptgate

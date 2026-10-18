@@ -24,11 +24,15 @@ func chatBody(turns, size int) []byte {
 	return b
 }
 
-func benchInspect(b *testing.B, body []byte) {
-	set, err := guard.Build(config.GuardRules{
-		"keywords": {"words": []any{"falcon", "project x", "confidential"}},
-		"length":   {"max_chars": 10_000_000},
-	})
+var benchRules = config.GuardRules{
+	"keywords": {"words": []any{"falcon", "project x", "confidential"}},
+	"length":   {"max_chars": 10_000_000},
+}
+
+func benchInspect(b *testing.B, body []byte) { benchRulesInspect(b, benchRules, body) }
+
+func benchRulesInspect(b *testing.B, rules config.GuardRules, body []byte) {
+	set, err := guard.Build(rules)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -43,3 +47,27 @@ func benchInspect(b *testing.B, body []byte) {
 
 func BenchmarkInspect2KB(b *testing.B)   { benchInspect(b, chatBody(1, 1000)) }
 func BenchmarkInspect200KB(b *testing.B) { benchInspect(b, chatBody(20, 5000)) }
+
+var secretRules = config.GuardRules{"secrets": {}}
+
+func BenchmarkSecrets2KB(b *testing.B)   { benchRulesInspect(b, secretRules, chatBody(1, 1000)) }
+func BenchmarkSecrets200KB(b *testing.B) { benchRulesInspect(b, secretRules, chatBody(20, 5000)) }
+
+// codeBody is agent traffic: source code full of words like token,
+// secret and password, which wake many rules' keyword prefilters.
+func codeBody(kb int) []byte {
+	snippet := `func connect(cfg Config) error {
+	token := os.Getenv("API_TOKEN") // the secret comes from the environment
+	client := github.NewClient(token, aws.Region("eu-central-1"))
+	password := cfg.Password
+	if err := slack.Post(cfg.Webhook, "deploy done"); err != nil { return err }
+	return db.Open("postgres://app@localhost/app?sslmode=disable", password)
+}
+`
+	text := strings.Repeat(snippet, kb*1024/len(snippet)+1)[:kb*1024]
+	b, _ := json.Marshal(map[string]any{"model": "m", "messages": []map[string]string{{"role": "tool", "content": text}}})
+	return b
+}
+
+func BenchmarkSecretsCode2KB(b *testing.B)   { benchRulesInspect(b, secretRules, codeBody(2)) }
+func BenchmarkSecretsCode200KB(b *testing.B) { benchRulesInspect(b, secretRules, codeBody(200)) }

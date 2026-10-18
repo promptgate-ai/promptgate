@@ -37,6 +37,9 @@ jobs:
       - name: File checks (length + headers)
         run: ./scripts/check-files.sh
 
+      - name: Third-party notices up to date
+        run: go run ./tools/gennotices -check
+
       - name: shellcheck
         run: shellcheck -s sh scripts/*.sh
 
