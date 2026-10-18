@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Guardrails** — `guardrails:` inspects every request before a provider
+  sees it, in any API format: messages, system prompts, tool calls and
+  results, Responses and embeddings input. Actions `block` (422 in the
+  SDK's error shape), `mask` (`[KEYWORD]`) and `log`; per-guard `roles`
+  (user, assistant, system, tool); overrides per model alias and `pg_`
+  key, field by field. Findings (never the matched text) appear in the
+  console, the request log (`guard`, schema v3) and the
+  `promptgate_guardrail_findings_total` metric. First guards: `keywords`
+  (whole words, case-insensitive) and `length`. 4 µs for a 2 KB request.
+
 ## [0.2.0] - 2026-10-18
 
 The teams release: one gateway that routes by name, limits and budgets

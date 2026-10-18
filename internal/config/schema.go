@@ -22,6 +22,7 @@ type Config struct {
 	Keys            []Key               `yaml:"keys"`
 	Limits          Limits              `yaml:"limits"`
 	Budgets         Budgets             `yaml:"budgets"`
+	Guardrails      Guardrails          `yaml:"guardrails"`
 	Logging         Logging             `yaml:"logging"`
 	Metrics         Metrics             `yaml:"metrics"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider

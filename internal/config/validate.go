@@ -47,6 +47,7 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Limits.validate()...)
 	errs = append(errs, c.validateBudgets()...)
 	errs = append(errs, c.validateMetrics()...)
+	errs = append(errs, c.Guardrails.validate(c.Models)...)
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
 			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))

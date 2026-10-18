@@ -131,6 +131,7 @@ type jsonRow struct {
 	CostUSD    *float64  `json:"cost_usd"`
 	Error      string    `json:"error,omitempty"`
 	Fallback   string    `json:"fallback,omitempty"`
+	Guard      string    `json:"guard,omitempty"`
 }
 
 func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
@@ -138,7 +139,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
 			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.Stream, r.Status,
-				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback}); err != nil {
+				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}
 		}
@@ -153,6 +154,9 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		note := r.Error
 		if r.Fallback != "" {
 			note = strings.TrimSpace("after " + r.Fallback + "  " + note)
+		}
+		if r.Guard != "" && r.Error == "" { // a block's error already says why
+			note = strings.TrimSpace(note + "  " + r.Guard)
 		}
 		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
 			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, r.Key, note)

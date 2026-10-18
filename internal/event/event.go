@@ -29,6 +29,9 @@ type Event struct {
 	// Fallback lists the attempts that failed before this answer, e.g.
 	// "anthropic 529, openai rate-limited"; empty when the first served.
 	Fallback string
+	// Guard summarises what guardrails found, e.g. "secrets: blocked
+	// aws_access_key; pii: masked email×2"; empty when nothing was.
+	Guard string
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap

@@ -14,8 +14,8 @@ import (
 
 // families are the exported metrics, in exposition order.
 type families struct {
-	requests, duration, ttfb, fallbacks, attempts, tokens, cost     *family
-	inFlight, spendUSD, spendTokens, build, start, goroutines, heap *family
+	requests, duration, ttfb, fallbacks, attempts, tokens, cost, guard *family
+	inFlight, spendUSD, spendTokens, build, start, goroutines, heap    *family
 }
 
 func register(r *registry, buckets []float64) families {
@@ -34,6 +34,8 @@ func register(r *registry, buckets []float64) families {
 			kindCounter, nil, "provider", "model", "key", "type"),
 		cost: r.add("promptgate_cost_usd_total", "Estimated spend in USD from the configured prices.",
 			kindCounter, nil, "provider", "model", "key"),
+		guard: r.add("promptgate_guardrail_findings_total", "Guardrail findings by guard, action (blocked, masked, logged) and kind.",
+			kindCounter, nil, "guard", "action", "kind"),
 		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
 			kindGauge, nil),
 		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",

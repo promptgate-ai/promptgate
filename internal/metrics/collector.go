@@ -123,6 +123,9 @@ func (c *Collector) record(e event.Event) {
 			r.inc(m.attempts, 1, prov, reason)
 		}
 	}
+	if e.Guard != "" {
+		recordGuard(r, m.guard, e.Guard)
+	}
 	for _, t := range [...]struct {
 		kind string
 		n    int64
@@ -149,4 +152,19 @@ func statusText(code int) string {
 		return statuses[code]
 	}
 	return strconv.Itoa(code)
+}
+
+// recordGuard counts findings from an event's guard summary,
+// "secrets: blocked aws_access_key; pii: masked email×2".
+func recordGuard(r *registry, f *family, summary string) {
+	for _, part := range strings.Split(summary, "; ") {
+		name, rest, _ := strings.Cut(part, ": ")
+		action, kind, _ := strings.Cut(rest, " ")
+		kind, count, _ := strings.Cut(kind, "×")
+		n := 1.0
+		if c, err := strconv.Atoi(count); err == nil {
+			n = float64(c)
+		}
+		r.inc(f, n, name, action, kind)
+	}
 }

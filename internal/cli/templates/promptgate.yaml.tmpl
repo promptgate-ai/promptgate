@@ -53,6 +53,13 @@ providers:
 #   keys:
 #     "*": { daily_usd: 5 }
 
+# Guardrails inspect requests before any provider sees them.
+# guardrails:
+#   keywords: { words: ["Project Falcon"] }      # 422 when found
+#   length: { max_chars: 400000 }
+#   keys:
+#     ci: { keywords: { action: log } }
+
 # Prometheus metrics on their own port (off by default).
 # metrics:
 #   listen: 127.0.0.1:9464

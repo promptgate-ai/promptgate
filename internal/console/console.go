@@ -97,6 +97,9 @@ func (p *Printer) format(e event.Event) string {
 	if e.Fallback != "" {
 		b.WriteString("  " + p.paint("33", "after "+e.Fallback))
 	}
+	if e.Guard != "" {
+		b.WriteString("  " + p.paint("35", e.Guard))
+	}
 	if e.Err != nil && e.Status >= 500 {
 		b.WriteString("  " + p.paint("31", e.Err.Error()))
 	}

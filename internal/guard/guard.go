@@ -1,0 +1,132 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package guard inspects requests before they reach a provider. Guards
+// are registered by name; promptgate.yaml enables them per scope and
+// picks an action:
+//
+//	block  refuse the request with 422 (nothing reaches the provider)
+//	mask   replace what was found, e.g. "[EMAIL]", and forward
+//	log    forward unchanged, record the finding
+//
+// Content guards see every content string of the request — messages,
+// system prompts, tool calls and results, Responses input, embeddings
+// input — whatever the API format. Request guards see who sent it.
+package guard
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"net/netip"
+	"sort"
+	"sync"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Action is what happens when a guard finds something.
+type Action string
+
+// Actions.
+const (
+	Block Action = "block"
+	Mask  Action = "mask"
+	Log   Action = "log"
+)
+
+// Match is one finding inside a content string.
+type Match struct {
+	Kind       string // e.g. aws_access_key, email
+	Start, End int    // byte offsets in the string
+}
+
+// Detector finds matches in a content string. It must be safe for
+// concurrent use.
+type Detector interface {
+	Detect(text string, emit func(Match))
+}
+
+// Request is what request guards and size checks see.
+type Request struct {
+	Key   string     // pg_ key name; empty for passthrough
+	Alias string     // model alias, if any
+	IP    netip.Addr // client address
+	Time  time.Time
+	Chars int // total characters of content
+}
+
+// Prechecker judges the request as a whole; a non-empty kind refuses or
+// flags it, with a message for the client.
+type Prechecker interface {
+	Precheck(r *Request) (kind, msg string)
+}
+
+// Spec is a guard type.
+type Spec struct {
+	Name string
+	// Order sorts guards: request checks first, then the cheap ones.
+	Order int
+	// Actions the guard supports; the first is the default.
+	Actions []Action
+	// Roles whose content a Detector reads by default; nil means all.
+	// Settings may override them with `roles`.
+	Roles []string
+	// New builds a guard from its settings (without enabled/action),
+	// decoded with Decode. It returns a Detector, a Prechecker, or both.
+	New func(settings map[string]any) (any, error)
+}
+
+var (
+	mu    sync.RWMutex
+	specs = map[string]Spec{}
+)
+
+// Register adds a guard type — the seam plugins use.
+func Register(s Spec) {
+	mu.Lock()
+	defer mu.Unlock()
+	specs[s.Name] = s
+}
+
+func lookup(name string) (Spec, bool) {
+	mu.RLock()
+	defer mu.RUnlock()
+	s, ok := specs[name]
+	return s, ok
+}
+
+// Names lists the registered guards.
+func Names() []string {
+	mu.RLock()
+	defer mu.RUnlock()
+	out := make([]string, 0, len(specs))
+	for n := range specs {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Decode fills a guard's settings struct strictly: unknown fields are
+// errors, so typos never disable a check silently.
+func Decode(settings map[string]any, into any) error {
+	if len(settings) == 0 {
+		return nil
+	}
+	raw, err := yaml.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(into); err != nil {
+		var te *yaml.TypeError
+		if errors.As(err, &te) && len(te.Errors) > 0 {
+			return fmt.Errorf("%s", te.Errors[0])
+		}
+		return err
+	}
+	return nil
+}

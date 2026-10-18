@@ -89,6 +89,17 @@ func TestRecordsRequests(t *testing.T) {
 	}
 }
 
+func TestRecordsGuardFindings(t *testing.T) {
+	c := newCollector(t, Options{})
+	e := served("m", "", 200, `{}`)
+	e.Guard = "secrets: blocked aws_access_key; pii: masked email×3"
+	c.Observe(e)
+	wantLines(t, text(t, c),
+		`promptgate_guardrail_findings_total{guard="secrets",action="blocked",kind="aws_access_key"} 1`,
+		`promptgate_guardrail_findings_total{guard="pii",action="masked",kind="email"} 3`,
+	)
+}
+
 func TestRecordsFallbacks(t *testing.T) {
 	c := newCollector(t, Options{})
 	e := served("gpt", "", 200, `{}`)

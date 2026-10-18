@@ -22,9 +22,9 @@ func TestFormat(t *testing.T) {
 	now := time.Date(2026, 10, 16, 10, 42, 13, 0, time.UTC)
 	line := p.format(event.Event{
 		Time: now, Tap: tap, Provider: "openai", Model: "gpt-4o-mini", Stream: true, Status: 200, Key: "team",
-		TTFB: 270 * time.Microsecond, Duration: 1200 * time.Millisecond, Bytes: 4200, Fallback: "anthropic 529",
+		TTFB: 270 * time.Microsecond, Duration: 1200 * time.Millisecond, Bytes: 4200, Fallback: "anthropic 529", Guard: "pii: masked email",
 	})
-	for _, want := range []string{"10:42:13", "200", "openai", "gpt-4o-mini", "sse", "ttfb 270µs", "total 1.20s", "4.1KB", "120→30 tok", "$0.000420", "key=team", "after anthropic 529"} {
+	for _, want := range []string{"10:42:13", "200", "openai", "gpt-4o-mini", "sse", "ttfb 270µs", "total 1.20s", "4.1KB", "120→30 tok", "$0.000420", "key=team", "after anthropic 529", "pii: masked email"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("line %q missing %q", line, want)
 		}

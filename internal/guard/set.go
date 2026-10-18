@@ -1,0 +1,152 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package guard
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+)
+
+// SizeChecker judges the total content size, known after the walk.
+type SizeChecker interface {
+	CheckSize(chars int) (kind, msg string)
+}
+
+// Guard is one configured guard.
+type Guard struct {
+	Name   string
+	Action Action
+	order  int
+	det    Detector
+	pre    Prechecker
+	size   SizeChecker
+	roles  map[string]bool // content roles the detector reads
+}
+
+// Set is the guards that apply to one scope, in order. A nil Set
+// checks nothing.
+type Set struct {
+	guards  []Guard
+	content bool // some guard reads content
+	sized   bool // some guard needs the character count
+}
+
+// Build configures the guards named in rules.
+func Build(rules config.GuardRules) (*Set, error) {
+	s := &Set{}
+	names := make([]string, 0, len(rules))
+	for n := range rules {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		g, on, err := build(name, rules[name])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if on {
+			s.guards = append(s.guards, g)
+			s.content = s.content || g.det != nil || g.size != nil
+			s.sized = s.sized || g.size != nil
+		}
+	}
+	sort.SliceStable(s.guards, func(i, j int) bool { return s.guards[i].order < s.guards[j].order })
+	if len(s.guards) == 0 {
+		return nil, nil
+	}
+	return s, nil
+}
+
+func build(name string, rule config.GuardRule) (Guard, bool, error) {
+	spec, ok := lookup(name)
+	if !ok {
+		return Guard{}, false, fmt.Errorf("unknown guardrail (available: %s)", strings.Join(Names(), ", "))
+	}
+	settings := map[string]any{}
+	for k, v := range rule {
+		settings[k] = v
+	}
+	on := true
+	if v, ok := settings["enabled"]; ok {
+		b, isBool := v.(bool)
+		if !isBool {
+			return Guard{}, false, fmt.Errorf("enabled must be true or false")
+		}
+		on = b
+		delete(settings, "enabled")
+	}
+	action := spec.Actions[0]
+	if v, ok := settings["action"]; ok {
+		a, _ := v.(string)
+		if !slices.Contains(spec.Actions, Action(a)) {
+			return Guard{}, false, fmt.Errorf("action %v is not one of %s", v, joinActions(spec.Actions))
+		}
+		action = Action(a)
+		delete(settings, "action")
+	}
+	roles, err := rolesSetting(settings, spec.Roles)
+	if err != nil {
+		return Guard{}, false, err
+	}
+	impl, err := spec.New(settings)
+	if err != nil {
+		return Guard{}, false, err
+	}
+	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles}
+	g.det, _ = impl.(Detector)
+	g.pre, _ = impl.(Prechecker)
+	g.size, _ = impl.(SizeChecker)
+	if g.det == nil && g.pre == nil && g.size == nil {
+		return Guard{}, false, fmt.Errorf("guard implements no check")
+	}
+	return g, on, nil
+}
+
+// rolesSetting reads the common `roles` setting.
+func rolesSetting(settings map[string]any, def []string) (map[string]bool, error) {
+	list := def
+	if v, ok := settings["roles"]; ok {
+		delete(settings, "roles")
+		items, isList := v.([]any)
+		if !isList || len(items) == 0 {
+			return nil, fmt.Errorf("roles must be a list of %s", strings.Join(Roles, ", "))
+		}
+		list = nil
+		for _, it := range items {
+			r, _ := it.(string)
+			if !slices.Contains(Roles, r) {
+				return nil, fmt.Errorf("role %v is not one of %s", it, strings.Join(Roles, ", "))
+			}
+			list = append(list, r)
+		}
+	}
+	if list == nil {
+		list = Roles
+	}
+	out := map[string]bool{}
+	for _, r := range list {
+		out[r] = true
+	}
+	return out, nil
+}
+
+func joinActions(as []Action) string {
+	s := make([]string, len(as))
+	for i, a := range as {
+		s[i] = string(a)
+	}
+	return strings.Join(s, ", ")
+}
+
+// Guards lists the active guards, in the order they run.
+func (s *Set) Guards() []Guard {
+	if s == nil {
+		return nil
+	}
+	return s.guards
+}

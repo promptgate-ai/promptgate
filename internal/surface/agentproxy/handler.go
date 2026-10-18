@@ -38,9 +38,10 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 	h := &Handler{
 		current: current, fwd: fwd, observe: observe, limiter: ratelimit.New(),
 		// Order matters: cheap checks first, body work only for callers
-		// that passed authentication, and rate limits only for requests
-		// that would otherwise be served (a refusal costs no token).
-		stages: []stage{authenticate, readBody, resolve, admit, checkBudget, limit},
+		// that passed authentication, guardrails before any provider is
+		// chosen, and rate limits only for requests that would otherwise
+		// be served (a refusal costs no token).
+		stages: []stage{authenticate, readBody, resolve, inspect, admit, checkBudget, limit},
 	}
 	for _, o := range opts {
 		o(h)

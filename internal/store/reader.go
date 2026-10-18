@@ -36,6 +36,7 @@ type Row struct {
 	Cost     *float64 // nil when unpriced
 	Error    string
 	Fallback string // failed attempts before the answer
+	Guard    string // guardrail findings
 }
 
 // Filter narrows Recent. Zero values match everything.
@@ -70,7 +71,7 @@ func OpenReader(path string) (*Reader, error) {
 func (r *Reader) Close() error { return r.db.Close() }
 
 const rowCols = `id, ts, route, provider, model, key_name, stream, status, bytes, ttfb_us, duration_us,
-	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback`
+	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard`
 
 // Recent returns up to limit rows, newest first — or, with Follow set,
 // the rows after AfterID, oldest first.
@@ -94,7 +95,7 @@ func (r *Reader) Recent(ctx context.Context, f Filter, limit int) ([]Row, error)
 		var row Row
 		var ts, ttfb, dur int64
 		if err := rows.Scan(&row.ID, &ts, &row.Route, &row.Provider, &row.Model, &row.Key, &row.Stream,
-			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback); err != nil {
+			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback, &row.Guard); err != nil {
 			return nil, err
 		}
 		row.Time = time.UnixMilli(ts)
