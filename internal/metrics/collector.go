@@ -1,0 +1,152 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package metrics
+
+import (
+	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/budget"
+	"github.com/promptgate-ai/promptgate/internal/event"
+)
+
+// Options configure a Collector.
+type Options struct {
+	Buckets   []float64 // latency histogram bounds in seconds
+	MaxSeries int       // label combinations per metric
+	// Cost prices an event (the function the request log uses).
+	Cost func(event.Event) (float64, bool)
+	// Budgets, when set, exports the spend of the current day and month.
+	Budgets *budget.Tracker
+	Log     *slog.Logger
+}
+
+// Collector turns request events into metrics. It is safe for
+// concurrent use.
+type Collector struct {
+	reg      *registry
+	cost     func(event.Event) (float64, bool)
+	budgets  *budget.Tracker
+	queue    chan event.Event
+	flush    chan chan struct{}
+	done     chan struct{}
+	once     sync.Once
+	inFlight atomic.Int64
+	start    time.Time
+	now      func() time.Time
+	m        families
+}
+
+// New starts a collector; Close stops it.
+func New(o Options) *Collector {
+	log := o.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	reg := newRegistry(o.MaxSeries, func(name string) {
+		log.Warn("metric has too many label combinations; further ones are counted as _overflow",
+			"metric", name, "max_series", o.MaxSeries)
+	})
+	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets,
+		queue: make(chan event.Event, 8192), flush: make(chan chan struct{}),
+		done: make(chan struct{}), start: time.Now(), now: time.Now, m: register(reg, o.Buckets)}
+	go c.loop()
+	return c
+}
+
+// Observe queues a finished request. When the queue is full it is
+// recorded inline rather than dropped.
+func (c *Collector) Observe(e event.Event) {
+	select {
+	case c.queue <- e:
+	default:
+		c.record(e)
+	}
+}
+
+// Flush waits until everything queued so far is recorded.
+func (c *Collector) Flush() {
+	ack := make(chan struct{})
+	c.flush <- ack
+	<-ack
+}
+
+// Close records what is queued and stops the collector.
+func (c *Collector) Close() {
+	c.once.Do(func() { close(c.queue) })
+	<-c.done
+}
+
+func (c *Collector) loop() {
+	defer close(c.done)
+	for {
+		select {
+		case e, ok := <-c.queue:
+			if !ok {
+				return
+			}
+			c.record(e)
+		case ack := <-c.flush:
+			for n := len(c.queue); n > 0; n-- {
+				c.record(<-c.queue)
+			}
+			close(ack)
+		}
+	}
+}
+
+// record books one event. Usage and cost are computed before the lock.
+func (c *Collector) record(e event.Event) {
+	u := e.Usage()
+	usd, priced := 0.0, false
+	if c.cost != nil {
+		usd, priced = c.cost(e)
+	}
+	status := statusText(e.Status)
+	r, m := c.reg, &c.m
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.inc(m.requests, 1, e.Route, e.Provider, e.Model, e.Key, status)
+	r.observe(m.duration, e.Duration.Seconds(), e.Route, e.Provider)
+	if e.TTFB > 0 {
+		r.observe(m.ttfb, e.TTFB.Seconds(), e.Route, e.Provider)
+	}
+	if e.Fallback != "" {
+		r.inc(m.fallbacks, 1, e.Route, e.Provider)
+		for _, a := range strings.Split(e.Fallback, ", ") {
+			prov, reason, _ := strings.Cut(a, " ")
+			r.inc(m.attempts, 1, prov, reason)
+		}
+	}
+	for _, t := range [...]struct {
+		kind string
+		n    int64
+	}{{"input", u.Input}, {"output", u.Output}, {"cache_read", u.CacheRead}, {"cache_write", u.CacheWrite}} {
+		if t.n > 0 {
+			r.inc(m.tokens, float64(t.n), e.Provider, e.Model, e.Key, t.kind)
+		}
+	}
+	if priced && usd > 0 {
+		r.inc(m.cost, usd, e.Provider, e.Model, e.Key)
+	}
+}
+
+// statuses caches the label text of every HTTP status code.
+var statuses = func() (s [600]string) {
+	for i := range s {
+		s[i] = strconv.Itoa(i)
+	}
+	return s
+}()
+
+func statusText(code int) string {
+	if code >= 0 && code < len(statuses) {
+		return statuses[code]
+	}
+	return strconv.Itoa(code)
+}

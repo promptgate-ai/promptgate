@@ -21,7 +21,7 @@ Global flags (every command):
 | `info` | ✅ | Effective config, paths, providers and which server-side keys are present. `--json` for scripts. |
 | `validate` | ✅ | Check the config; exit code 1 and a list of problems when invalid. |
 | `version` | ✅ | Version, commit, build date, Go version, platform. `--json`. |
-| `start` | ✅ | Run the gateway in the foreground. Prints a banner and, in a terminal, one line per request (time, status, provider, model, TTFB, duration, size, key); `-q, --quiet` hides them. Ctrl-C / SIGTERM drain in-flight requests. Config and keys files are watched and reloaded automatically (also SIGHUP on Linux/macOS); an invalid change keeps the running config. |
+| `start` | ✅ | Run the gateway in the foreground. Prints a banner and, in a terminal, one line per request (time, status, provider, model, TTFB, duration, size, key); `-q, --quiet` hides them. `--metrics host:port` serves [Prometheus metrics](metrics.md) on a separate port. Ctrl-C / SIGTERM drain in-flight requests. Config and keys files are watched and reloaded automatically (also SIGHUP on Linux/macOS); an invalid change keeps the running config. |
 | `install` | ✅ | Register and start a background service running `promptgate start` with the current config — per-user by default (LaunchAgent, `systemctl --user`), `--system` for system-wide (root / admin). `--pass-env NAME` copies an environment variable into the service, which otherwise doesn't see your shell environment. |
 | `uninstall` | ✅ | Stop and remove the service; config, keys and request log stay. |
 | `service` | ✅ | `start`, `stop`, `restart`, `status` of the installed service (`--system` for the system-wide one). |

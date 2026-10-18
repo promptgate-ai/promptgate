@@ -23,6 +23,7 @@ type Config struct {
 	Limits          Limits              `yaml:"limits"`
 	Budgets         Budgets             `yaml:"budgets"`
 	Logging         Logging             `yaml:"logging"`
+	Metrics         Metrics             `yaml:"metrics"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`

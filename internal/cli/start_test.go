@@ -53,9 +53,17 @@ func TestStartServesAndStops(t *testing.T) {
 	}
 }
 
-func runStart(t *testing.T, extra string, args []string, wantLines bool) {
+// runningGateway is a `promptgate start` running in the background.
+type runningGateway struct {
+	addr      string
+	out, errs *syncBuffer
+	stop      func() error // cancels start and waits for it
+}
+
+func startGateway(t *testing.T, extra string, args ...string) *runningGateway {
+	t.Helper()
 	mock := httptest.NewServer(mockllm.New(mockllm.DefaultOptions()))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	h := newHarness(t, nil)
 	out, errs := &syncBuffer{}, &syncBuffer{}
@@ -79,8 +87,24 @@ func runStart(t *testing.T, extra string, args []string, wantLines bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if addr == "" {
-		t.Fatalf("no banner; out=%s err=%s", out, errs)
+		cancel()
+		t.Fatalf("no banner; start=%v out=%s err=%s", <-done, out, errs)
 	}
+	return &runningGateway{addr: addr, out: out, errs: errs, stop: func() error {
+		cancel()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			t.Fatal("start did not stop")
+			return nil
+		}
+	}}
+}
+
+func runStart(t *testing.T, extra string, args []string, wantLines bool) {
+	g := startGateway(t, extra, args...)
+	addr, out, errs := g.addr, g.out, g.errs
 	if !strings.Contains(out.String(), "(all interfaces)") || strings.Contains(out.String(), "[::]") {
 		t.Errorf("wildcard listen must print a usable address:\n%s", out)
 	}
@@ -98,14 +122,8 @@ func runStart(t *testing.T, extra string, args []string, wantLines bool) {
 	if !strings.Contains(errs.String(), "listening beyond localhost") {
 		t.Errorf("missing exposure warning: %s", errs)
 	}
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("start returned %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("start did not stop")
+	if err := g.stop(); err != nil {
+		t.Errorf("start returned %v", err)
 	}
 	// The printer is flushed when start returns.
 	hasLine := strings.Contains(out.String(), "openai     mock-1")

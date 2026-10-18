@@ -46,6 +46,7 @@ type infoReport struct {
 	Loaded    bool           `json:"config_loaded"`
 	DataDir   string         `json:"data_dir"`
 	Listen    string         `json:"listen"`
+	Metrics   string         `json:"metrics"` // URL, empty when off
 	AuthMode  string         `json:"auth_mode"`
 	Provider  string         `json:"default_provider"`
 	Providers []providerInfo `json:"providers"`
@@ -69,6 +70,9 @@ func newInfoCommand(app *App) *cobra.Command {
 			r := infoReport{
 				Version: version.Get(), Config: l.path, Loaded: l.src.Loaded, DataDir: data,
 				Listen: l.cfg.Server.Listen, AuthMode: string(l.cfg.Auth.Mode), Provider: l.providers.Default.Name,
+			}
+			if m := l.cfg.Metrics; m.Enabled() {
+				r.Metrics = "http://" + m.Listen + m.Path
 			}
 			for _, p := range l.providers.All() {
 				r.Providers = append(r.Providers, providerInfo{
@@ -110,6 +114,9 @@ func printInfo(app *App, r infoReport) error {
 	fmt.Fprintf(w, "Config\t%s%s\n", r.Config, cfgNote)
 	fmt.Fprintf(w, "Data\t%s\n", r.DataDir)
 	fmt.Fprintf(w, "Listen\t%s\n", r.Listen)
+	if r.Metrics != "" {
+		fmt.Fprintf(w, "Metrics\t%s\n", r.Metrics)
+	}
 	fmt.Fprintf(w, "Auth\t%s\n", r.AuthMode)
 	fmt.Fprintf(w, "Provider\t%s (default)\n", r.Provider)
 	fmt.Fprintln(w)

@@ -16,6 +16,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
+	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
@@ -45,6 +46,7 @@ func newStartCommand(app *App) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "don't print a line per request (same as logging.console: off)")
+	cmd.Flags().StringVar(&app.flags.Metrics, "metrics", "", "serve Prometheus metrics on host:port (same as metrics.listen)")
 	return cmd
 }
 
@@ -71,7 +73,12 @@ func (a *App) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a.printBanner(ln.Addr().String(), snap, out)
+	metricsAddr, err := a.startMetrics(ctx, l.cfg.Metrics, srv, out, log)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	a.printBanner(ln.Addr().String(), metricsAddr, snap, out)
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
@@ -109,12 +116,42 @@ func (a *App) consoleMode(mode config.ConsoleMode) (live, color bool) {
 	return live, live && tty && a.Getenv("NO_COLOR") == ""
 }
 
-func (a *App) printBanner(addr string, snap *snapshot.Snapshot, out *sinks) {
-	scope := ""
+// startMetrics serves the metrics endpoint on its own listener and
+// returns its address; "" when metrics are off.
+func (a *App) startMetrics(ctx context.Context, m config.Metrics, srv *server.Server, out *sinks, log *slog.Logger) (string, error) {
+	if out.metrics == nil {
+		return "", nil
+	}
+	ln, err := net.Listen("tcp", m.Listen)
+	if err != nil {
+		return "", fmt.Errorf("metrics.listen: %w", err)
+	}
+	srv.Wrap(out.metrics.Track)
+	if host, _, _ := net.SplitHostPort(m.Listen); !isLoopback(host) && m.Token == "" {
+		log.Warn("metrics are reachable beyond localhost without a token — set metrics.token", "listen", m.Listen)
+	}
+	go func() {
+		if err := metrics.Serve(ctx, ln, out.metrics.Handler(m.Path, m.Token), log); err != nil {
+			log.Error("metrics endpoint stopped", "err", err)
+		}
+	}()
+	return displayAddr(ln.Addr().String()) + m.Path, nil
+}
+
+// displayAddr shows a wildcard address as 127.0.0.1, with a scope note.
+func displayAddr(addr string) string {
 	if host, port, err := net.SplitHostPort(addr); err == nil {
 		if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
-			addr, scope = net.JoinHostPort("127.0.0.1", port), " (all interfaces)"
+			return net.JoinHostPort("127.0.0.1", port)
 		}
+	}
+	return addr
+}
+
+func (a *App) printBanner(addr, metricsAddr string, snap *snapshot.Snapshot, out *sinks) {
+	scope := ""
+	if shown := displayAddr(addr); shown != addr {
+		addr, scope = shown, " (all interfaces)"
 	}
 	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s%s\n", version.Version, addr, scope)
 	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
@@ -123,6 +160,9 @@ func (a *App) printBanner(addr string, snap *snapshot.Snapshot, out *sinks) {
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
 	if out.logPath != "" {
 		fmt.Fprintf(a.Out, "  request log       %s\n", out.logPath)
+	}
+	if metricsAddr != "" {
+		fmt.Fprintf(a.Out, "  metrics           http://%s\n", metricsAddr)
 	}
 	if out.live {
 		fmt.Fprintln(a.Out, "\nRequests (--quiet to hide):")

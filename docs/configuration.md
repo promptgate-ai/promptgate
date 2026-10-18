@@ -7,9 +7,11 @@ built-in defaults; `promptgate setup` writes a commented starting point.
 
 Every setting resolves in this order — the first one that is set wins:
 
-1. command-line flag (`--listen`, `--provider`, `--auth-mode`, `--config`)
+1. command-line flag (`--listen`, `--provider`, `--auth-mode`, `--config`,
+   `start --metrics`)
 2. environment variable (`PROMPTGATE_LISTEN`, `PROMPTGATE_PROVIDER`,
-   `PROMPTGATE_AUTH_MODE`, `PROMPTGATE_CONFIG`, `PROMPTGATE_DATA_DIR`)
+   `PROMPTGATE_AUTH_MODE`, `PROMPTGATE_CONFIG`, `PROMPTGATE_DATA_DIR`,
+   `PROMPTGATE_METRICS_LISTEN`)
 3. the config file
 4. the built-in default
 
@@ -46,6 +48,11 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `logging.retention` | `7d` | how long individual request rows are kept |
 | `logging.stats_retention` | `90d` | how long per-minute aggregates are kept (`promptgate stats`, budget history); at least `31d` with monthly budgets |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
+| `metrics.listen` | off | Prometheus endpoint on its own `host:port`; empty or `off` disables it; env `PROMPTGATE_METRICS_LISTEN`, flag `start --metrics` — see [metrics](metrics.md) |
+| `metrics.path` | `/metrics` | path the metrics are served on |
+| `metrics.token` | — | when set, scrapers must send `Authorization: Bearer <token>` |
+| `metrics.max_series` | `10000` | label combinations per metric; more are counted as `_overflow` |
+| `metrics.buckets` | 5 ms … 300 s | latency histogram bounds in seconds, strictly increasing |
 | `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 
 Durations accept Go notation (`250ms`, `30s`, `2h`) and whole days (`7d`).

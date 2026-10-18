@@ -1,0 +1,146 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package metrics
+
+import (
+	"bytes"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/budget"
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/usage"
+)
+
+func served(model, key string, status int, body string) event.Event {
+	tap := usage.NewTap("application/json")
+	_, _ = tap.Write([]byte(body))
+	return event.Event{Time: time.Now(), Route: "/v1/messages", Provider: "anthropic", Preset: "anthropic",
+		Model: model, Key: key, Status: status, TTFB: 200 * time.Millisecond, Duration: 2 * time.Second, Tap: tap}
+}
+
+func newCollector(t *testing.T, o Options) *Collector {
+	t.Helper()
+	if o.Buckets == nil {
+		o.Buckets = config.DefaultBuckets
+	}
+	if o.MaxSeries == 0 {
+		o.MaxSeries = 100
+	}
+	c := New(o)
+	t.Cleanup(c.Close)
+	return c
+}
+
+func text(t *testing.T, c *Collector) string {
+	t.Helper()
+	c.Flush()
+	var b bytes.Buffer
+	if err := c.WriteTo(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func wantLines(t *testing.T, got string, lines ...string) {
+	t.Helper()
+	for _, l := range lines {
+		if !strings.Contains(got, l+"\n") {
+			t.Errorf("missing %q in\n%s", l, got)
+		}
+	}
+}
+
+func TestRecordsRequests(t *testing.T) {
+	cost := func(e event.Event) (float64, bool) { return float64(e.Usage().Total()) / 1000, e.Model != "free" }
+	c := newCollector(t, Options{Cost: cost})
+	usageBody := `{"usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":5}}`
+	c.Observe(served("claude", "ci", 200, usageBody))
+	c.Observe(served("claude", "ci", 200, usageBody))
+	c.Observe(served("free", "", 200, usageBody))
+	refused := event.Event{Route: "/v1/messages", Status: 429, Duration: time.Millisecond, Err: errors.New("rate limit")}
+	c.Observe(refused)
+	got := text(t, c)
+	wantLines(t, got,
+		`promptgate_requests_total{route="/v1/messages",provider="anthropic",model="claude",key="ci",status="200"} 2`,
+		`promptgate_requests_total{route="/v1/messages",provider="",model="",key="",status="429"} 1`,
+		`promptgate_tokens_total{provider="anthropic",model="claude",key="ci",type="input"} 200`,
+		`promptgate_tokens_total{provider="anthropic",model="claude",key="ci",type="cache_read"} 10`,
+		`promptgate_cost_usd_total{provider="anthropic",model="claude",key="ci"} 0.25`,
+		`promptgate_request_duration_seconds_bucket{route="/v1/messages",provider="anthropic",le="2.5"} 3`,
+		`promptgate_request_duration_seconds_bucket{route="/v1/messages",provider="anthropic",le="1"} 0`,
+		`promptgate_time_to_first_byte_seconds_count{route="/v1/messages",provider="anthropic"} 3`,
+	)
+	if !strings.Contains(got, `promptgate_build_info{version="`) {
+		t.Error("build info missing")
+	}
+	if strings.Contains(got, `type="cache_write"`) || strings.Contains(got, `model="free",key=""} 0`) {
+		t.Errorf("zero values must not create series:\n%s", got)
+	}
+	if strings.Contains(got, `promptgate_time_to_first_byte_seconds_count{route="/v1/messages",provider=""}`) {
+		t.Error("refused requests have no TTFB")
+	}
+	if strings.Contains(got, "promptgate_spend_usd") {
+		t.Error("spend is only exported with a tracker")
+	}
+}
+
+func TestRecordsFallbacks(t *testing.T) {
+	c := newCollector(t, Options{})
+	e := served("gpt", "", 200, `{}`)
+	e.Provider, e.Fallback = "openai", "anthropic 529, groq rate-limited, mistral unreachable"
+	c.Observe(e)
+	wantLines(t, text(t, c),
+		`promptgate_fallback_requests_total{route="/v1/messages",provider="openai"} 1`,
+		`promptgate_fallback_attempts_total{provider="anthropic",reason="529"} 1`,
+		`promptgate_fallback_attempts_total{provider="groq",reason="rate-limited"} 1`,
+		`promptgate_fallback_attempts_total{provider="mistral",reason="unreachable"} 1`,
+	)
+}
+
+func TestSpendGauges(t *testing.T) {
+	tr := budget.New(time.UTC, func(event.Event) (float64, bool) { return 0, false })
+	defer tr.Close()
+	now := time.Now()
+	tr.Seed(budget.ScopeKey, "ci", budget.Spend{DayUSD: 1.5, MonthUSD: 4, DayTokens: 10, MonthTokens: 40}, now)
+	tr.Seed(budget.ScopeTotal, "", budget.Spend{MonthUSD: 9}, now)
+	c := newCollector(t, Options{Budgets: tr})
+	wantLines(t, text(t, c),
+		`promptgate_spend_usd{scope="key",name="ci",period="day"} 1.5`,
+		`promptgate_spend_usd{scope="key",name="ci",period="month"} 4`,
+		`promptgate_spend_tokens{scope="key",name="ci",period="month"} 40`,
+		`promptgate_spend_usd{scope="total",name="",period="month"} 9`,
+	)
+	// The next day the daily gauge drops to zero.
+	c.now = func() time.Time { return now.Add(24 * time.Hour) }
+	if got := text(t, c); !strings.Contains(got, `{scope="key",name="ci",period="day"} 0`) {
+		t.Errorf("day did not roll over:\n%s", got)
+	}
+}
+
+func TestFullQueueRecordsInline(t *testing.T) {
+	// No loop goroutine and an unbuffered queue: Observe must not block.
+	reg := newRegistry(10, nil)
+	c := &Collector{reg: reg, queue: make(chan event.Event), m: register(reg, []float64{1})}
+	c.Observe(served("m", "", 200, `{}`))
+	var b bytes.Buffer
+	_ = c.WriteTo(&b)
+	if !strings.Contains(b.String(), `model="m",key="",status="200"} 1`) {
+		t.Errorf("inline record missing:\n%s", b.String())
+	}
+}
+
+func TestOverflowIsLogged(t *testing.T) {
+	var logged bytes.Buffer
+	c := newCollector(t, Options{MaxSeries: 1, Log: testLogger(&logged)})
+	c.Observe(served("a", "", 200, `{}`))
+	c.Observe(served("b", "", 200, `{}`))
+	got := text(t, c)
+	if !strings.Contains(got, `model="_overflow"`) || !strings.Contains(logged.String(), "promptgate_requests_total") {
+		t.Errorf("overflow:\n%s\nlog: %s", got, logged.String())
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"reflect"
 	"sync/atomic"
 	"time"
 
@@ -27,6 +28,7 @@ type Server struct {
 	snap atomic.Pointer[snapshot.Snapshot]
 	pool *proxy.Pool
 	mux  *http.ServeMux
+	h    http.Handler // mux, possibly wrapped
 	log  *slog.Logger
 }
 
@@ -38,8 +40,13 @@ func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, o
 	agentproxy.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...).Register(s.mux, "/")
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("/", notFound)
+	s.h = s.mux
 	return s
 }
+
+// Wrap puts middleware around every route, e.g. request tracking. Call
+// it before Serve.
+func (s *Server) Wrap(mw func(http.Handler) http.Handler) { s.h = mw(s.h) }
 
 // Current returns the live snapshot.
 func (s *Server) Current() *snapshot.Snapshot { return s.snap.Load() }
@@ -51,6 +58,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	if prev.Config.Server.Listen != next.Config.Server.Listen {
 		s.log.Warn("server.listen changed — restart to apply", "old", prev.Config.Server.Listen, "new", next.Config.Server.Listen)
 	}
+	if !reflect.DeepEqual(prev.Config.Metrics, next.Config.Metrics) {
+		s.log.Warn("metrics settings changed — restart to apply")
+	}
 	if prev.Config.Budgets.Timezone != next.Config.Budgets.Timezone {
 		s.log.Warn("budgets.timezone changed — restart to apply", "old", prev.Config.Budgets.Timezone, "new", next.Config.Budgets.Timezone)
 	}
@@ -58,14 +68,14 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 }
 
 // Handler returns the root HTTP handler.
-func (s *Server) Handler() http.Handler { return s.mux }
+func (s *Server) Handler() http.Handler { return s.h }
 
 // Serve accepts connections on ln until ctx is done, then drains
 // in-flight requests for up to server.shutdown_timeout.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	cfg := s.Current().Config.Server
 	srv := &http.Server{
-		Handler:           s.mux,
+		Handler:           s.h,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout.Std(),
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    1 << 20,

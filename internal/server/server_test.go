@@ -57,6 +57,28 @@ func TestReloadSwapsSnapshot(t *testing.T) {
 	if !strings.Contains(logs.String(), "restart to apply") || !strings.Contains(logs.String(), "config reloaded") {
 		t.Errorf("logs = %s", logs.String())
 	}
+	logs.Reset()
+	srv.Reload(build(t, func(c *config.Config) {
+		c.DefaultProvider, c.Server.Listen, c.Metrics.Listen = "groq", "127.0.0.1:9999", "127.0.0.1:9464"
+	}))
+	if !strings.Contains(logs.String(), "metrics settings changed") {
+		t.Errorf("metrics change not flagged: %s", logs.String())
+	}
+}
+
+func TestWrap(t *testing.T) {
+	srv := New(build(t, nil), slog.New(slog.DiscardHandler), nil)
+	srv.Wrap(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-Wrapped", "1")
+			next.ServeHTTP(w, r)
+		})
+	})
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	if rec.Code != 200 || rec.Header().Get("X-Wrapped") != "1" {
+		t.Errorf("wrap: %d %v", rec.Code, rec.Header())
+	}
 }
 
 func TestServeAndGracefulShutdown(t *testing.T) {

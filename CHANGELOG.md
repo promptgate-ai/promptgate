@@ -34,6 +34,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (spillover). Passthrough keys never travel to another provider. Failed
   attempts are logged (`after anthropic 529`; `fallback` in
   `logs --json`); the request log schema moves to v2 automatically.
+- **Prometheus metrics** — `metrics.listen` (or `start --metrics`,
+  `PROMPTGATE_METRICS_LISTEN`) serves `/metrics` on a separate port:
+  requests by route, provider, model, key and status; latency and
+  time-to-first-byte histograms; tokens and estimated cost; fallback
+  requests and failed attempts by reason; in-flight requests; budget spend
+  per day and month. Optional bearer `token`, `max_series` against
+  client-driven label growth, configurable `buckets`. No dependencies,
+  no allocations and no measurable overhead per request.
 - **`promptgate budgets`** — spend against each budget, with % used; `--json`.
 - **`logging.stats_retention`** (default `90d`) — the per-minute aggregates
   behind `stats` and budget history are kept separately from request rows.

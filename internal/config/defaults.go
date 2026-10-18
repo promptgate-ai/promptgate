@@ -77,4 +77,5 @@ func (c *Config) applyDefaults() {
 	if c.Logging.StatsRetention == 0 {
 		c.Logging.StatsRetention = defaultStatsRetention
 	}
+	c.Metrics.applyDefaults()
 }

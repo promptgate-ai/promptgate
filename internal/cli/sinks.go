@@ -11,6 +11,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -42,8 +43,9 @@ func (a *App) logPath(cfg *config.Config) (string, error) {
 type sinks struct {
 	observe event.Observer
 	budgets *budget.Tracker
-	live    bool   // request lines are printed
-	logPath string // empty when the request log is off
+	metrics *metrics.Collector // nil when metrics.listen is off
+	live    bool               // request lines are printed
+	logPath string             // empty when the request log is off
 	closers []func()
 }
 
@@ -85,7 +87,14 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		return nil, err
 	}
 	s.closers = append(s.closers, s.budgets.Close)
-	s.observe = event.Fanout(printer, writer, s.budgets.Observe)
+	var collect event.Observer
+	if m := cfg.Metrics; m.Enabled() {
+		s.metrics = metrics.New(metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries,
+			Cost: cost, Budgets: s.budgets, Log: log})
+		s.closers = append(s.closers, s.metrics.Close)
+		collect = s.metrics.Observe
+	}
+	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect)
 	return s, nil
 }
 

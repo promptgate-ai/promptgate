@@ -123,8 +123,12 @@ func TestInfoTextAndJSON(t *testing.T) {
 	if err := json.Unmarshal(h.out.Bytes(), &r); err != nil {
 		t.Fatal(err)
 	}
-	if r.Provider != "ollama" || r.Listen != "0.0.0.0:1" || r.Loaded || len(r.Providers) != 10 {
+	if r.Provider != "ollama" || r.Listen != "0.0.0.0:1" || r.Loaded || len(r.Providers) != 10 || r.Metrics != "" {
 		t.Errorf("report = %+v", r)
+	}
+	h = newHarness(t, map[string]string{"PROMPTGATE_METRICS_LISTEN": "127.0.0.1:9464"})
+	if code := h.run("info"); code != 0 || !strings.Contains(h.out.String(), "http://127.0.0.1:9464/metrics") {
+		t.Errorf("info lacks metrics URL: %s", h.out)
 	}
 }
 

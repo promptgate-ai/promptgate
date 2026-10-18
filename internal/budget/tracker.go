@@ -28,6 +28,16 @@ const (
 	ScopeProvider
 )
 
+func (s Scope) String() string {
+	switch s {
+	case ScopeKey:
+		return "key"
+	case ScopeProvider:
+		return "provider"
+	}
+	return "total"
+}
+
 // Spend is usage within the current day and month.
 type Spend struct {
 	DayUSD, MonthUSD       float64
@@ -189,4 +199,20 @@ func (t *Tracker) Spent(scope Scope, name string, now time.Time) Spend {
 		s.DayUSD, s.DayTokens = c.s.DayUSD, c.s.DayTokens
 	}
 	return s
+}
+
+// Each calls fn with the spend of every counter in the periods
+// containing now; counters with nothing spent in them are skipped.
+func (t *Tracker) Each(now time.Time, fn func(scope Scope, name string, s Spend)) {
+	t.mu.RLock()
+	keys := make([]counterKey, 0, len(t.m))
+	for k := range t.m {
+		keys = append(keys, k)
+	}
+	t.mu.RUnlock()
+	for _, k := range keys {
+		if s := t.Spent(k.scope, k.name, now); s != (Spend{}) {
+			fn(k.scope, k.name, s)
+		}
+	}
 }

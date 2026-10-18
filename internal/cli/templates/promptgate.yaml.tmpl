@@ -53,6 +53,11 @@ providers:
 #   keys:
 #     "*": { daily_usd: 5 }
 
+# Prometheus metrics on their own port (off by default).
+# metrics:
+#   listen: 127.0.0.1:9464
+#   token: ${PROMPTGATE_METRICS_TOKEN}
+
 logging:
   store: default     # SQLite file in the OS data directory
   bodies: false      # also store request and response bodies

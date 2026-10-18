@@ -1,0 +1,78 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package metrics
+
+import (
+	"runtime"
+	"runtime/metrics"
+
+	"github.com/promptgate-ai/promptgate/internal/budget"
+
+	"github.com/promptgate-ai/promptgate/internal/version"
+)
+
+// families are the exported metrics, in exposition order.
+type families struct {
+	requests, duration, ttfb, fallbacks, attempts, tokens, cost     *family
+	inFlight, spendUSD, spendTokens, build, start, goroutines, heap *family
+}
+
+func register(r *registry, buckets []float64) families {
+	return families{
+		requests: r.add("promptgate_requests_total", "Requests handled, by final status.",
+			kindCounter, nil, "route", "provider", "model", "key", "status"),
+		duration: r.add("promptgate_request_duration_seconds", "Time from request to the last response byte.",
+			kindHistogram, buckets, "route", "provider"),
+		ttfb: r.add("promptgate_time_to_first_byte_seconds", "Time from request to the first response byte.",
+			kindHistogram, buckets, "route", "provider"),
+		fallbacks: r.add("promptgate_fallback_requests_total", "Requests served after at least one fallback, by the provider that served.",
+			kindCounter, nil, "route", "provider"),
+		attempts: r.add("promptgate_fallback_attempts_total", "Failed attempts that triggered a fallback, by provider and reason.",
+			kindCounter, nil, "provider", "reason"),
+		tokens: r.add("promptgate_tokens_total", "Tokens reported by providers.",
+			kindCounter, nil, "provider", "model", "key", "type"),
+		cost: r.add("promptgate_cost_usd_total", "Estimated spend in USD from the configured prices.",
+			kindCounter, nil, "provider", "model", "key"),
+		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
+			kindGauge, nil),
+		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",
+			kindGauge, nil, "scope", "name", "period"),
+		spendTokens: r.add("promptgate_spend_tokens", "Tokens in the current budget period.",
+			kindGauge, nil, "scope", "name", "period"),
+		build: r.add("promptgate_build_info", "Build information; the value is always 1.",
+			kindGauge, nil, "version", "goversion"),
+		start: r.add("process_start_time_seconds", "Start time of the process since the Unix epoch.",
+			kindGauge, nil),
+		goroutines: r.add("go_goroutines", "Number of goroutines.",
+			kindGauge, nil),
+		heap: r.add("go_memstats_heap_alloc_bytes", "Bytes of allocated heap objects.",
+			kindGauge, nil),
+	}
+}
+
+// refreshGauges recomputes the scrape-time values; the caller holds r.mu.
+func (c *Collector) refreshGauges() {
+	r, m := c.reg, &c.m
+	r.set(m.inFlight, float64(c.inFlight.Load()))
+	r.set(m.build, 1, version.Version, runtime.Version())
+	r.set(m.start, float64(c.start.UnixNano())/1e9)
+	r.set(m.goroutines, float64(runtime.NumGoroutine()))
+	sample := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(sample)
+	if sample[0].Value.Kind() == metrics.KindUint64 {
+		r.set(m.heap, float64(sample[0].Value.Uint64()))
+	}
+	if c.budgets == nil {
+		return
+	}
+	m.spendUSD.reset()
+	m.spendTokens.reset()
+	c.budgets.Each(c.now(), func(scope budget.Scope, name string, s budget.Spend) {
+		sc := scope.String()
+		r.set(m.spendUSD, s.DayUSD, sc, name, "day")
+		r.set(m.spendUSD, s.MonthUSD, sc, name, "month")
+		r.set(m.spendTokens, float64(s.DayTokens), sc, name, "day")
+		r.set(m.spendTokens, float64(s.MonthTokens), sc, name, "month")
+	})
+}

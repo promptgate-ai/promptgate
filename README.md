@@ -19,7 +19,7 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## Repository layout
 
@@ -39,6 +39,9 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 | `internal/event/` | Per-request event and observer fan-out |
 | `internal/usage/` | Token usage read from responses while they stream |
 | `internal/pricing/` | Embedded price table (`prices.json`) and cost maths |
+| `internal/ratelimit/` | Sharded in-memory token buckets |
+| `internal/budget/` | Day and month spend counters per key and provider |
+| `internal/metrics/` | Prometheus exporter on its own port |
 | `internal/store/` | SQLite request log: batched writer, reader, stats |
 | `internal/console/` | Live request lines in the terminal |
 | `internal/update/` | Signed self-update (`release.pub`) |
