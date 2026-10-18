@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-18
+
+The teams release: one gateway that routes by name, limits and budgets
+traffic per key, falls back when a provider fails, translates between
+API formats, and exports Prometheus metrics. Every feature is configured
+in `promptgate.yaml` and reloads without a restart, except the metrics
+listener and the budget time zone.
+
 ### Added
 
 - **Model aliases** — `models:` in YAML maps a name (`fast`, or explicitly
@@ -82,6 +90,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read body, resolve, admit, budget, rate limit, forward). Provider rate
   limits and budgets are checked per candidate, so a fallback can take
   over.
+
+### Known limitations
+
+- The native Gemini and Cohere adapters are tested against their
+  documented request, response and stream shapes, not yet against the
+  live APIs. The OpenAI-compatible `gemini` preset is unchanged.
+- Translation covers chat routes only; embeddings, completions, the
+  Responses API and `count_tokens` need a provider of their own format.
+- Rate-limit and budget counters live in one process; shared counters
+  for several nodes are planned.
+
+### Performance
+
+Every v0.2 feature on at once — alias with fallback chain, rate limits,
+budgets, request log, metrics scraped every second — measured with the
+v0.1 matrix (`bench/results/2026-10-18-go-v0.2.0-release.md`):
+
+- Gateway overhead at p50: **0.15 ms** buffered, **0.13 ms** streamed
+  (v0.1.0: 0.14 / 0.12 ms).
+- Throughput with 16 concurrent clients: **≈ 33,000 req/s**, 0 errors.
+- Rate-limit check 85 ns, metrics recording 160 ns, both without
+  allocations; budget checks and fallbacks cost nothing measurable while
+  providers are healthy.
+- Translating a streamed event between formats: ≈ 1 µs.
+- 15.4 MB binary (6.2 MB gzip), ready in ≈ 60 ms, ≈ 32 MB RAM at idle.
 
 ## [0.1.0] - 2026-10-16
 
@@ -163,5 +196,6 @@ Measured against the Laravel v1.0.0 baseline on the same machine (see
   ≈ 190,000 rows/s and `stats` answers in ≈ 70 ms over one million requests.
 - 14 MB binary (5.6 MB download), ready in ≈ 50 ms, ≈ 24 MB RAM at idle.
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/promptgate-ai/promptgate/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/promptgate-ai/promptgate/releases/tag/v0.1.0
