@@ -28,6 +28,7 @@ func newUpdateCommand(app *App) *cobra.Command {
 			"or a system package manager must be updated there.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			app.banner()
 			pub, err := update.ReleaseKey()
 			if err != nil {
 				return err

@@ -153,6 +153,7 @@ func (a *App) printBanner(addr, metricsAddr string, snap *snapshot.Snapshot, out
 	if shown := displayAddr(addr); shown != addr {
 		addr, scope = shown, " (all interfaces)"
 	}
+	a.banner()
 	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s%s\n", version.Version, addr, scope)
 	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())

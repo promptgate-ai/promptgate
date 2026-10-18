@@ -53,7 +53,7 @@ all URLs.
 ## Run it as a service
 
 ```bash
-promptgate setup      # config + first pg_ key
+promptgate setup      # asks for provider, API key, address; creates a first pg_ key
 promptgate install    # LaunchAgent / systemd --user / Windows service
 promptgate service status
 ```

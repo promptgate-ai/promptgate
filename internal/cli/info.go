@@ -24,6 +24,7 @@ func newVersionCommand(app *App) *cobra.Command {
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(info)
 			}
+			app.banner()
 			_, err := fmt.Fprintln(app.Out, info)
 			return err
 		},
@@ -83,6 +84,7 @@ func newInfoCommand(app *App) *cobra.Command {
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(r)
 			}
+			app.banner()
 			return printInfo(app, r)
 		},
 	}

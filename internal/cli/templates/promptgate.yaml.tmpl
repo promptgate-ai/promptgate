@@ -24,10 +24,10 @@ default_provider: {{.Provider}}
 # Any built-in provider can be overridden here; custom OpenAI-compatible
 # upstreams need `type: openai-compatible` and `base_url`.
 providers:
-  openai:
-    api_key: ${OPENAI_API_KEY}
-  anthropic:
-    api_key: ${ANTHROPIC_API_KEY}
+{{- range .Providers}}
+  {{.Name}}:
+    api_key: {{.Key}}{{if .Note}}   # {{.Note}}{{end}}
+{{- end}}
 
 # Model aliases: clients send "model": "fast" (or "promptgate:fast").
 # models:

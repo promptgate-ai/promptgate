@@ -46,6 +46,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`generateContent`, `x-goog-api-key`) and `cohere` (v2 Chat), presets
   `gemini-native` and `cohere` (`CO_API_KEY`); Cohere prices in the
   price table. Presets can name their price table entry (`prices`).
+- **Guided `setup`** — in a terminal, setup asks for the default provider
+  (keys found in the environment are marked), its API key (from the
+  environment, or typed hidden and stored in the config), the listen
+  address and a first `pg_` key with its name; it confirms before
+  overwriting. `--yes` and non-terminal runs ask nothing, as before.
+- **Logo and version** on `start`, `info`, `setup`, `update`, `install`
+  and `version` — only in a terminal, never in `--json`, pipes or services;
+  `NO_COLOR` respected.
 - **Prometheus metrics** — `metrics.listen` (or `start --metrics`,
   `PROMPTGATE_METRICS_LISTEN`) serves `/metrics` on a separate port:
   requests by route, provider, model, key and status; latency and

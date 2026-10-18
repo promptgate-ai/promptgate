@@ -84,6 +84,7 @@ func newInstallCommand(app *App) *cobra.Command {
 			"--user); --system installs system-wide and needs root / administrator.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
+			app.banner()
 			l, err := app.load() // refuse to install a broken config
 			if err != nil {
 				return err

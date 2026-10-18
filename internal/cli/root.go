@@ -25,6 +25,13 @@ type App struct {
 	Catalog *catalog.Catalog
 	// Executable locates the running binary; nil uses os.Executable.
 	Executable func() (string, error)
+	// In is read by interactive prompts; nil uses os.Stdin.
+	In io.Reader
+	// Terminal reports whether Out is a terminal; nil checks Out.
+	Terminal func() bool
+	// ReadSecret reads a line without echo; nil reads In, hidden when it
+	// is a terminal.
+	ReadSecret func() (string, error)
 
 	configPath string
 	flags      config.Overrides

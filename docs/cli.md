@@ -15,9 +15,13 @@ Global flags (every command):
 
 ## Commands
 
+In a terminal, `start`, `info`, `setup`, `update`, `install` and `version`
+open with the PromptGate logo and version. Output to pipes, files and
+services, and every `--json`, stays plain; `NO_COLOR` turns colours off.
+
 | command | status | description |
 |---|---|---|
-| `setup` | ✅ | Write a commented `promptgate.yaml`. Picks `--provider`, else the first provider whose key is in the environment, else `openai`. When a provider key is found, also creates a first `pg_` key named `default` (`--no-key` skips it). `--force` overwrites. |
+| `setup` | ✅ | Write a commented `promptgate.yaml`. In a terminal it asks step by step: default provider (keys found in the environment are marked), its API key (use the environment variable, or paste it hidden — stored quoted in the config, readable only by you), listen address, and a first `pg_` key with a name of your choice. `-y, --yes` (or no terminal) asks nothing: `--provider`, else the first provider whose key is in the environment, else `openai`; a `pg_` key named `default` is created when that key is found (`--no-key` skips it). `--force` overwrites; in a terminal setup asks instead. |
 | `info` | ✅ | Effective config, paths, providers and which server-side keys are present. `--json` for scripts. |
 | `validate` | ✅ | Check the config; exit code 1 and a list of problems when invalid. |
 | `version` | ✅ | Version, commit, build date, Go version, platform. `--json`. |
