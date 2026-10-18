@@ -26,6 +26,7 @@ type Guard struct {
 	pre    Prechecker
 	size   SizeChecker
 	roles  map[string]bool // content roles the detector reads
+	attach *attachPolicy   // the attachments rule
 }
 
 // Set is the guards that apply to one scope, in order. A nil Set
@@ -34,6 +35,10 @@ type Set struct {
 	guards  []Guard
 	content bool // some guard reads content
 	sized   bool // some guard needs the character count
+
+	attach      *attachPolicy // nil: attachments are skipped
+	attachGuard Guard         // reports attachment findings
+	attachRoles map[string]bool
 }
 
 // Build configures the guards named in rules.
@@ -49,6 +54,15 @@ func Build(rules config.GuardRules) (*Set, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
+		if g.attach != nil {
+			if on {
+				s.attach, s.attachGuard, s.attachRoles = g.attach, g, g.roles
+				s.attach.block = g.Action == Block
+			} else {
+				s.attach = &attachPolicy{} // explicitly off
+			}
+			continue
+		}
 		if on {
 			s.guards = append(s.guards, g)
 			s.content = s.content || g.det != nil || g.size != nil
@@ -56,7 +70,19 @@ func Build(rules config.GuardRules) (*Set, error) {
 		}
 	}
 	sort.SliceStable(s.guards, func(i, j int) bool { return s.guards[i].order < s.guards[j].order })
-	if len(s.guards) == 0 {
+	switch {
+	case s.attach != nil && s.attach.maxBytes == 0: // enabled: false
+		s.attach = nil
+	case s.attach == nil && s.content:
+		// Content guards read attachments too unless told otherwise.
+		s.attach = defaultAttachments()
+		s.attachGuard = Guard{Name: AttachmentsGuard, Action: Log}
+		s.attachRoles = allRoles()
+	}
+	if s.attach != nil {
+		s.content = true
+	}
+	if len(s.guards) == 0 && s.attach == nil {
 		return nil, nil
 	}
 	return s, nil
@@ -98,6 +124,10 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 		return Guard{}, false, err
 	}
 	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles}
+	if ap, ok := impl.(*attachPolicy); ok {
+		g.attach = ap
+		return g, on, nil
+	}
 	g.det, _ = impl.(Detector)
 	g.pre, _ = impl.(Prechecker)
 	g.size, _ = impl.(SizeChecker)
@@ -105,6 +135,14 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 		return Guard{}, false, fmt.Errorf("guard implements no check")
 	}
 	return g, on, nil
+}
+
+func allRoles() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range Roles {
+		out[r] = true
+	}
+	return out
 }
 
 // rolesSetting reads the common `roles` setting.

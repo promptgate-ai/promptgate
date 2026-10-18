@@ -155,9 +155,12 @@ func statusText(code int) string {
 }
 
 // recordGuard counts findings from an event's guard summary,
-// "secrets: blocked aws_access_key; pii: masked email×2".
+// "secrets: blocked aws_access_key; pii: masked email×2 [pdf]".
 func recordGuard(r *registry, f *family, summary string) {
 	for _, part := range strings.Split(summary, "; ") {
+		if i := strings.LastIndex(part, " ["); i > 0 && strings.HasSuffix(part, "]") {
+			part = part[:i] // attachment format; not a label
+		}
 		name, rest, _ := strings.Cut(part, ": ")
 		action, kind, _ := strings.Cut(rest, " ")
 		kind, count, _ := strings.Cut(kind, "×")

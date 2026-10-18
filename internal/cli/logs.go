@@ -102,6 +102,9 @@ func followLog(ctx context.Context, r *store.Reader, f store.Filter, seen []stor
 		case <-t.C:
 		}
 		rows, err := r.Recent(ctx, f, 500)
+		if ctx.Err() != nil {
+			return nil // Ctrl-C while a query ran: a normal end, not an error
+		}
 		if err != nil {
 			return err
 		}

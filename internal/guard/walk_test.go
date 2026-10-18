@@ -15,7 +15,7 @@ func seen(t *testing.T, doc string) []string {
 	out, err := walk([]byte(doc), func(s, role string) (string, bool) {
 		got = append(got, role+":"+s)
 		return "", false
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("walk(%s): %v", doc, err)
 	}
@@ -78,14 +78,14 @@ func TestWalkReplace(t *testing.T) {
 			return "new \"quoted\"\nline ü", true
 		}
 		return "", false
-	})
+	}, nil)
 	want := `{"model":"m","messages":[{"role":"user","content":"keep"},{"role":"user","content":"new \"quoted\"\nline ü"}],"z":1}`
 	if err != nil || string(out) != want {
 		t.Fatalf("%s %v", out, err)
 	}
 	// An unchanged document is returned as is, not copied.
 	in := []byte(doc)
-	out, _ = walk(in, func(string, string) (string, bool) { return "", false })
+	out, _ = walk(in, func(string, string) (string, bool) { return "", false }, nil)
 	if &out[0] != &in[0] {
 		t.Error("unchanged document was copied")
 	}
@@ -97,7 +97,7 @@ func TestWalkSyntaxErrors(t *testing.T) {
 	same(t, seen(t, `{"role":"bad\escape","content":"x"}`), "user:x")
 	for _, doc := range []string{`{"type":"unterminated`, ``, `{`, `{"a":"x"`, `{"a":"x",}`, `{"a":}`, `{"a" "x"}`, `{"a":"\x"}`,
 		`{"a":1} x`, `{"a":"unterminated}`, `["a",]`, `[1 2]`, `{1:2}`, `{"a":1 "b":2}`, `{"\q":1}`} {
-		if _, err := walk([]byte(doc), func(string, string) (string, bool) { return "", false }); err == nil {
+		if _, err := walk([]byte(doc), func(string, string) (string, bool) { return "", false }, nil); err == nil {
 			t.Errorf("walk(%q): want syntax error", doc)
 		}
 	}

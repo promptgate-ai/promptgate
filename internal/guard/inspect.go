@@ -16,6 +16,7 @@ type Finding struct {
 	Action Action
 	Kind   string
 	Count  int
+	Where  string // attachment format, e.g. pdf; empty for message content
 }
 
 // Result is the outcome of inspecting one request.
@@ -42,12 +43,16 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 		if g.pre == nil {
 			continue
 		}
-		if kind, msg := g.pre.Precheck(r); kind != "" && res.flag(g, kind, 1, msg) {
+		if kind, msg := g.pre.Precheck(r); kind != "" && res.flag(g, kind, 1, msg, "") {
 			return res, nil
 		}
 	}
 	if !s.content || len(body) == 0 {
 		return res, nil
+	}
+	var att func(Attachment) (string, bool)
+	if s.attach != nil {
+		att = func(a Attachment) (string, bool) { return s.attachment(a, r, &res) }
 	}
 	out, err := walk(body, func(text, role string) (string, bool) {
 		if res.Blocked != nil {
@@ -56,8 +61,8 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 		if s.sized {
 			r.Chars += utf8.RuneCountInString(text)
 		}
-		return s.scan(text, role, &res)
-	})
+		return s.scan(text, role, "", &res)
+	}, att)
 	if err != nil || res.Blocked != nil {
 		return res, err
 	}
@@ -66,7 +71,7 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 		if g.size == nil {
 			continue
 		}
-		if kind, msg := g.size.CheckSize(r.Chars); kind != "" && res.flag(g, kind, 1, msg) {
+		if kind, msg := g.size.CheckSize(r.Chars); kind != "" && res.flag(g, kind, 1, msg, "") {
 			res.Body, res.Rewritten = body, false
 			return res, nil
 		}
@@ -76,7 +81,7 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 
 // scan runs the content guards over one string and masks what they ask
 // to. Earlier guards win where matches overlap.
-func (s *Set) scan(text, role string, res *Result) (string, bool) {
+func (s *Set) scan(text, role, where string, res *Result) (string, bool) {
 	var masks []Match
 	for _, g := range s.guards {
 		if g.det == nil || !g.roles[role] {
@@ -90,7 +95,7 @@ func (s *Set) scan(text, role string, res *Result) (string, bool) {
 			}
 		})
 		for _, kind := range sortedKinds(counts) {
-			if res.flag(g, kind, counts[kind], "") {
+			if res.flag(g, kind, counts[kind], "", where) {
 				return "", false
 			}
 		}
@@ -103,22 +108,26 @@ func (s *Set) scan(text, role string, res *Result) (string, bool) {
 }
 
 // flag records a finding; it reports whether the request is blocked.
-func (res *Result) flag(g Guard, kind string, n int, msg string) bool {
+func (res *Result) flag(g Guard, kind string, n int, msg, where string) bool {
 	for i := range res.Findings {
 		f := &res.Findings[i]
-		if f.Guard == g.Name && f.Kind == kind {
+		if f.Guard == g.Name && f.Kind == kind && f.Where == where && f.Action == g.Action {
 			f.Count += n
 			return false
 		}
 	}
-	res.Findings = append(res.Findings, Finding{Guard: g.Name, Action: g.Action, Kind: kind, Count: n})
+	res.Findings = append(res.Findings, Finding{Guard: g.Name, Action: g.Action, Kind: kind, Count: n, Where: where})
 	if g.Action != Block {
 		return false
 	}
 	f := res.Findings[len(res.Findings)-1]
 	res.Blocked = &f
 	if msg == "" {
-		msg = "Request blocked by guardrail " + g.Name + ": " + strings.ReplaceAll(kind, "_", " ") + " detected."
+		msg = "Request blocked by guardrail " + g.Name + ": " + strings.ReplaceAll(kind, "_", " ") + " detected"
+		if where != "" {
+			msg += " in a " + where + " attachment"
+		}
+		msg += "."
 	}
 	res.Message = msg
 	return true
@@ -161,6 +170,9 @@ func (res Result) Summary() string {
 		p := f.Guard + ": " + past(f.Action) + " " + f.Kind
 		if f.Count > 1 {
 			p += "×" + strconv.Itoa(f.Count)
+		}
+		if f.Where != "" {
+			p += " [" + f.Where + "]"
 		}
 		parts = append(parts, p)
 	}

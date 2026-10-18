@@ -28,42 +28,19 @@ var skipKeys = map[string]bool{
 
 var errSyntax = errors.New("request body is not valid JSON")
 
-// Roles of content strings. The walker infers them from the document:
-// a message's "role", top-level "system" / "instructions", and tool
-// result blocks. Everything else (embeddings input, prompts) is user.
-const (
-	RoleUser      = "user"
-	RoleAssistant = "assistant"
-	RoleSystem    = "system"
-	RoleTool      = "tool"
-)
-
-// Roles lists the valid roles.
-var Roles = []string{RoleUser, RoleAssistant, RoleSystem, RoleTool}
-
-// roleOf maps a message role to a content role.
-func roleOf(r string) string {
-	switch r {
-	case "assistant", "model":
-		return RoleAssistant
-	case "system", "developer":
-		return RoleSystem
-	case "tool", "function":
-		return RoleTool
-	}
-	return RoleUser
-}
-
 // walk calls fn for every content string of a JSON document, in order,
 // with the role that wrote it. fn returns a replacement and whether to
 // use it; the document is copied only when something is replaced.
 //
 // A message's role is known once its "role" field has been read, which
 // every SDK sends before the content.
-func walk(doc []byte, fn func(s, role string) (string, bool)) ([]byte, error) {
-	w := walker{doc: doc, fn: fn}
+//
+// att, when set, receives attachments instead of skipping them; it too
+// may return a replacement.
+func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachment) (string, bool)) ([]byte, error) {
+	w := walker{doc: doc, fn: fn, att: att}
 	w.skipSpace()
-	if err := w.value(false, RoleUser); err != nil {
+	if err := w.value(false, RoleUser, ""); err != nil {
 		return nil, err
 	}
 	if w.skipSpace(); w.i != len(doc) {
@@ -79,6 +56,7 @@ type walker struct {
 	doc   []byte
 	i     int
 	fn    func(string, string) (string, bool)
+	att   func(Attachment) (string, bool)
 	out   []byte // nil until the first replacement
 	last  int    // doc offset copied to out so far
 	depth int    // object nesting
@@ -96,15 +74,16 @@ func (w *walker) skipSpace() {
 }
 
 // value parses one value; skip suppresses inspection of its strings.
-func (w *walker) value(skip bool, role string) error {
+// key is the key the value belongs to (the array's key for elements).
+func (w *walker) value(skip bool, role, key string) error {
 	if w.i >= len(w.doc) {
 		return errSyntax
 	}
 	switch c := w.doc[w.i]; {
 	case c == '{':
-		return w.object(skip, role)
+		return w.object(skip, role, key)
 	case c == '[':
-		return w.array(skip, role)
+		return w.array(skip, role, key)
 	case c == '"':
 		start := w.i
 		end, err := w.stringEnd()
@@ -127,8 +106,9 @@ func (w *walker) value(skip bool, role string) error {
 	}
 }
 
-func (w *walker) object(skip bool, role string) error {
+func (w *walker) object(skip bool, role, parent string) error {
 	w.i++ // {
+	objType := ""
 	w.depth++
 	defer func() { w.depth-- }()
 	top := w.depth == 1
@@ -162,7 +142,9 @@ func (w *walker) object(skip bool, role string) error {
 				case key == "role":
 					role = roleOf(v)
 				case v == "tool_result" || v == "function_call_output":
-					role = RoleTool
+					role, objType = RoleTool, v
+				default:
+					objType = v
 				}
 			}
 		}
@@ -170,7 +152,14 @@ func (w *walker) object(skip bool, role string) error {
 		if top && (key == "system" || key == "instructions") {
 			vrole = RoleSystem
 		}
-		if err := w.value(skip || skipKeys[key], vrole); err != nil {
+		if w.att != nil && !skip && isAttachment(key, objType, parent) && w.i < len(w.doc) && w.doc[w.i] == '"' {
+			err = w.attachment(key, objType, vrole)
+		} else {
+			// image_url's object form holds the attachment in "url".
+			skipThis := skipKeys[key] && !(key == "image_url" && w.att != nil)
+			err = w.value(skip || skipThis, vrole, key)
+		}
+		if err != nil {
 			return err
 		}
 		w.skipSpace()
@@ -186,7 +175,7 @@ func (w *walker) object(skip bool, role string) error {
 	}
 }
 
-func (w *walker) array(skip bool, role string) error {
+func (w *walker) array(skip bool, role, key string) error {
 	w.i++ // [
 	for first := true; ; first = false {
 		w.skipSpace()
@@ -194,7 +183,7 @@ func (w *walker) array(skip bool, role string) error {
 			w.i++
 			return nil
 		}
-		if err := w.value(skip, role); err != nil {
+		if err := w.value(skip, role, key); err != nil {
 			return err
 		}
 		w.skipSpace()
@@ -251,17 +240,36 @@ func (w *walker) inspect(start, end int, role string) error {
 	if err != nil {
 		return err
 	}
-	repl, ok := w.fn(s, role)
-	if !ok {
-		return nil
+	if repl, ok := w.fn(s, role); ok {
+		w.replace(start, end, repl)
 	}
+	return nil
+}
+
+func (w *walker) attachment(key, objType, role string) error {
+	start := w.i
+	end, err := w.stringEnd()
+	if err != nil {
+		return err
+	}
+	s, err := unquote(w.doc[start:end])
+	if err != nil {
+		return err
+	}
+	if repl, ok := w.att(Attachment{Key: key, Value: s, Type: objType, Role: role}); ok {
+		w.replace(start, end, repl)
+	}
+	return nil
+}
+
+// replace swaps the string literal at doc[start:end] for repl.
+func (w *walker) replace(start, end int, repl string) {
 	if w.out == nil {
 		w.out = make([]byte, 0, len(w.doc)+64)
 	}
 	w.out = append(w.out, w.doc[w.last:start]...)
 	w.out = llm.AppendJSONString(w.out, repl)
 	w.last = end
-	return nil
 }
 
 // unquote decodes a string literal. Most have no escapes; those are

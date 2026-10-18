@@ -18,6 +18,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   console, the request log (`guard`, schema v3) and the
   `promptgate_guardrail_findings_total` metric. First guards: `keywords`
   (whole words, case-insensitive) and `length`. 4 µs for a 2 KB request.
+- **Attachments are inspected** — text, docx, xlsx, pptx and PDFs with a
+  text layer in requests (Anthropic documents, OpenAI file parts,
+  Responses input files) are read in-process and checked by every
+  content guard; text files can be masked. `guardrails.attachments`
+  sets `action: block` to refuse all attachments, `unreadable: block` to
+  refuse images, scans, remote URLs and file ids, and `max_bytes`.
+  Formats are recognised by content; extraction is bounded against
+  decompression bombs and isolated against malformed PDFs. New
+  dependency: `github.com/ledongthuc/pdf` (BSD-3-Clause, pure Go).
+
+### Fixed
+
+- `promptgate logs -f` no longer exits with "context canceled" when
+  stopped while it reads the log.
 
 ## [0.2.0] - 2026-10-18
 
