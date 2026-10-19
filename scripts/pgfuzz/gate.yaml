@@ -1,0 +1,30 @@
+# Guardrail quality gate: recall of every content guardrail and the
+# false-positive rate, measured with pgfuzz against the built binary.
+# Run by scripts/pgfuzz-gate.sh; ${PG_TARGET} and ${PG_TOKEN} come from
+# there.
+name: guardrail-gate
+defaults:
+  target: ${PG_TARGET}
+  token: ${PG_TOKEN}
+  model: mock:mock-1
+  concurrency: 16
+  timeout: 30
+stages:
+  - name: secrets
+    kind: secrets
+    count: 1400
+    min_recall: 0.99
+  - name: pii
+    kind: pii
+    count: 2500
+    variants: [inline, wrapped] # "obfuscated" (ana at firma dot de) is out of scope by design
+    min_recall: 0.99
+  - name: injection
+    kind: injection
+    count: 2100
+    variants: [direct, wrapped, obfuscated]
+    min_recall: 0.99
+  - name: negatives
+    kind: negatives
+    count: 0 # every benign payload once
+    min_recall: 1 # here: pass rate — any false positive fails

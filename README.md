@@ -92,9 +92,9 @@ and in every binary (`promptgate licenses`):
 - [ledongthuc/pdf](https://github.com/ledongthuc/pdf) (BSD-3-Clause) — PDF
   text extraction for attachment inspection
 
-Guardrail recall is measured with
+Guardrail recall and false positives are measured with
 [pgfuzz](https://github.com/promptgate-ai/pgfuzz), PromptGate's recall
-suite.
+suite, on every build ([quality gate](docs/guardrails.md#quality-gate)).
 
 ## License
 

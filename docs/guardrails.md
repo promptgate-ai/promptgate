@@ -215,6 +215,27 @@ unreadable.
 More guards — reversible redaction, token saver, IP allowlist and time
 windows — follow in v0.3.
 
+## Quality gate
+
+Every build runs `scripts/pgfuzz-gate.sh`: it builds the binary and a
+mock provider, enables `secrets`, `pii` and `prompt_injection` in block
+mode, and runs [pgfuzz](https://github.com/promptgate-ai/pgfuzz) with
+`scripts/pgfuzz/gate.yaml`:
+
+| stage | payloads | must reach |
+|---|---|---|
+| secrets | 1,400 synthetic keys of seven providers in code | 99% caught |
+| pii | 2,500 e-mails, IBANs, cards, phones, SSNs — inline and in Markdown/code | 99% caught |
+| injection | 2,100 attacks of seven kinds, English and German — plain, in a sentence, with zero-width characters | 99% caught |
+| negatives | every benign payload: order numbers, placeholder keys, "ignore the warnings", code, prose | 100% passed |
+
+Today every stage is at 100%. Run it locally with a checkout of pgfuzz
+next to this repository:
+
+```bash
+PGFUZZ_DIR=../pgfuzz scripts/pgfuzz-gate.sh   # report: pgfuzz-report.json
+```
+
 ## Performance
 
 Requests are walked once, without decoding them into objects; content

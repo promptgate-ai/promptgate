@@ -19,3 +19,7 @@ coverage.*
 CLAUDE.md
 PLAN.md
 /plan/
+
+# pgfuzz gate (scripts/pgfuzz-gate.sh)
+pgfuzz-report.json
+/.pgfuzz/

@@ -147,3 +147,21 @@ func TestSecretsUnfoldableAndAllowTargets(t *testing.T) {
 		t.Errorf("entropy(abcd) = %v", e)
 	}
 }
+
+func TestSecretsPlaceholders(t *testing.T) {
+	for _, text := range []string{
+		"OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxx",
+		"token: ghp_YOUR_TOKEN_HERE_0000000000000000000000",
+		"sk-proj-example-key-1234567890abcdefghijkl",
+		"export ANTHROPIC_API_KEY=sk-ant-api03-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"npm_ababababababababababababababababab12",
+	} {
+		if got := detect(t, map[string]any{"gitleaks": false}, text); len(got) > 0 {
+			t.Errorf("%q: placeholder reported as %q", text, got)
+		}
+	}
+	// Real-looking keys still count.
+	if got := detect(t, map[string]any{"gitleaks": false}, "sk-proj-"+pick(48)); len(got) != 1 {
+		t.Errorf("random key missed: %q", got)
+	}
+}

@@ -84,6 +84,32 @@ var curated = []struct {
 	}},
 }
 
+// placeholder reports token-shaped strings in documentation and
+// examples: "sk-xxxxxxxxxxxxxxxxxxxx", "ghp_YOUR_TOKEN_HERE…",
+// "sk-proj-example-key-1234…". A random key has six equal characters in
+// a row, a handful of distinct ones or such a word with negligible
+// probability.
+func placeholder(s string) bool {
+	low := strings.ToLower(s)
+	for _, w := range []string{"your", "example", "placeholder", "dummy", "redacted", "xxxx"} {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	run, distinct := 1, map[byte]bool{}
+	for i := 0; i < len(s); i++ {
+		distinct[s[i]] = true
+		if i > 0 && s[i] == s[i-1] {
+			if run++; run >= 6 {
+				return true
+			}
+		} else {
+			run = 1
+		}
+	}
+	return len(s) >= 20 && len(distinct) < 10
+}
+
 // placeholderRe matches passwords that are clearly not secrets.
 var placeholderRe = regexp.MustCompile(`(?i)^(?:\*+|x+|\.+|<[^>]*>|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|password|passwd|pass|secret|changeme|example)$`)
 
@@ -116,8 +142,13 @@ type gitleaksAllow struct {
 func loadRules() (curatedRules, gitleaksRules []secretRule, global secretAllow) {
 	for _, c := range curated {
 		expr, wb := strings.CutPrefix(c.re, `\b`)
+		reject := c.reject
+		if c.kind != "private_key" && c.kind != "url_credentials" {
+			own := c.reject
+			reject = func(s string) bool { return placeholder(s) || own != nil && own(s) }
+		}
 		curatedRules = append(curatedRules, secretRule{kind: c.kind, re: regexp.MustCompile(expr),
-			keywords: c.keywords, group: c.group, reject: c.reject, wordStart: wb, anchored: c.kind != "private_key"})
+			keywords: c.keywords, group: c.group, reject: reject, wordStart: wb, anchored: c.kind != "private_key"})
 	}
 	var t gitleaksTable
 	if err := json.Unmarshal(gitleaksJSON, &t); err != nil {
