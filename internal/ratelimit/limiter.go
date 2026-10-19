@@ -26,7 +26,13 @@ const (
 	ScopeKey Scope = iota
 	ScopeModel
 	ScopeProvider
+	// ScopeUser buckets are named by UserName, per key and end user.
+	ScopeUser
 )
+
+// UserName names the bucket of user under key: the same id sent with
+// two keys is two users.
+func UserName(key, user string) string { return key + "\x00" + user }
 
 // Rule is one limit: Rate tokens per second, at most Burst saved up.
 type Rule struct {
@@ -43,7 +49,8 @@ type Key struct {
 const (
 	shardCount = 64
 	// pruneAt is the shard size from which idle buckets are dropped when
-	// a new one is added. Configured names keep shards far below it.
+	// a new one is added. Configured names keep shards far below it; end
+	// users can pass it.
 	pruneAt = 4096
 )
 
@@ -56,7 +63,11 @@ type bucket struct {
 type shard struct {
 	mu sync.Mutex
 	m  map[Key]*bucket
-	_  [40]byte // keep shards on separate cache lines
+	// nextPrune is the size that triggers the next prune: twice what a
+	// prune left, so many active buckets don't make every insert scan
+	// the shard.
+	nextPrune int
+	_         [32]byte // keep shards on separate cache lines
 }
 
 // Limiter holds the buckets. The zero value is not usable; call New.
@@ -87,8 +98,9 @@ func (l *Limiter) Take(k Key, r Rule, now time.Time) (bool, time.Duration) {
 	defer s.mu.Unlock()
 	b := s.m[k]
 	if b == nil {
-		if len(s.m) >= pruneAt {
+		if len(s.m) >= max(pruneAt, s.nextPrune) {
 			s.prune(ns)
+			s.nextPrune = 2 * len(s.m)
 		}
 		b = &bucket{tokens: r.Burst, last: ns}
 		s.m[k] = b

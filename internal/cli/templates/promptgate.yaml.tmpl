@@ -38,11 +38,13 @@ providers:
 #     params: { temperature: 0.2 }
 #     fallbacks: [openai:gpt-4o-mini]   # on 429, 5xx or unreachable
 
-# Rate limits (429 + Retry-After): per pg_ key, model alias or provider.
-# "*" applies to every name in a scope.
+# Rate limits (429 + Retry-After): per pg_ key, end user, model alias or
+# provider. "*" applies to every name in a scope.
 # limits:
 #   keys:
 #     "*": 60/m
+#   users:
+#     "*": 30/m
 #   providers:
 #     openai: { requests: 50/s, burst: 20 }
 

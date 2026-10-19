@@ -118,6 +118,8 @@ type Limits struct {
 	Keys      map[string]Limit `yaml:"keys"`
 	Models    map[string]Limit `yaml:"models"`
 	Providers map[string]Limit `yaml:"providers"`
+	// Users limits each end user, counted per key and user.
+	Users map[string]Limit `yaml:"users"`
 }
 
 // AnyLimit is the "every name" entry of a scope.
@@ -128,9 +130,12 @@ func (ls Limits) validate() []error {
 	for _, s := range []struct {
 		name string
 		m    map[string]Limit
-	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}} {
+	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}, {"users", ls.Users}} {
 		for _, name := range sortedKeys(s.m) {
 			l := s.m[name]
+			if s.name == "users" && name != AnyLimit && !ValidUserID(name, maxUserMaxLength) {
+				errs = append(errs, fmt.Errorf("limits.users.%s: not a valid user id", name))
+			}
 			if l.Requests.N <= 0 {
 				errs = append(errs, fmt.Errorf("limits.%s.%s: requests is required (e.g. 60/m)", s.name, name))
 			}

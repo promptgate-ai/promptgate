@@ -44,6 +44,9 @@ func TestLimitsYAML(t *testing.T) {
     ci: {requests: 600/m, burst: 50}
   providers:
     openai: {requests: 50/s}
+  users:
+    "*": 30/m
+    "auth0|vip": {requests: 300/m, burst: 50}
 `)
 	cfg, _, err := Load(Options{Path: path, Getenv: env(nil)})
 	if err != nil {
@@ -56,6 +59,9 @@ func TestLimitsYAML(t *testing.T) {
 	if ci := l.Keys["ci"]; ci.Requests.N != 600 || ci.Capacity() != 50 {
 		t.Errorf("long form: %+v", ci)
 	}
+	if l.Users["*"].Requests.N != 30 || l.Users["auth0|vip"].Capacity() != 50 {
+		t.Errorf("users: %+v", l.Users)
+	}
 	if l.Providers["openai"].Requests.Per != time.Second {
 		t.Errorf("providers: %+v", l.Providers)
 	}
@@ -66,6 +72,8 @@ func TestLimitsYAML(t *testing.T) {
 		"burst must not":       "limits:\n  keys:\n    a: {requests: 1/s, burst: -1}\n",
 		"whole number":         "limits:\n  keys:\n    a: {requests: 1/s, burst: x}\n",
 		"must be":              "limits:\n  keys:\n    a: [1/s]\n",
+		"limits.users.has space: not a valid user id": "limits:\n  users:\n    has space: 1/s\n",
+		"limits.users.u: requests is required":        "limits:\n  users:\n    u: {burst: 1}\n",
 	}
 	for want, body := range bad {
 		_, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)})

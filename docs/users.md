@@ -107,6 +107,20 @@ users:
   passthrough: optional     # the same policy for requests with a provider key
 ```
 
+## Limits per user
+
+```yaml
+limits:
+  users:
+    "*": 30/m                    # each user of each key
+    vip-4711: { requests: 300/m, burst: 50 }
+```
+
+Every user gets their own allowance, and one user at the limit doesn't slow
+down anyone else. Counters are kept per key and user, so two customers'
+backends can both have a user `42`. Key limits still cap the key's total.
+See [rate limits](limits.md).
+
 ## Seeing who used what
 
 ```bash

@@ -13,8 +13,8 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
-// limit enforces the rates of the caller's pg_ key and the model alias.
-// A request takes one token from each or from none. Provider rates are
+// limit enforces the rates of the caller's pg_ key, its end user and the
+// model alias. A request takes one token from each or from none. Provider rates are
 // taken per attempt (takeProvider), so a fallback can step in for a
 // provider that is at its limit.
 func limit(h *Handler, x *exchange) *rejection {
@@ -24,6 +24,12 @@ func limit(h *Handler, x *exchange) *rejection {
 	}
 	if m := x.dec.Managed; m != nil {
 		if rej := h.take(x, ratelimit.ScopeKey, ls.Keys, m.Name, "key"); rej != nil {
+			return rej
+		}
+	}
+	if u := x.user.ID; u != "" {
+		if rej := h.takeUser(x, ls.Users, u); rej != nil {
+			h.refund(x)
 			return rej
 		}
 	}
@@ -59,6 +65,23 @@ func (h *Handler) take(x *exchange, scope ratelimit.Scope, rs snapshot.RuleSet, 
 		return nil
 	}
 	return tooMany("rate limit exceeded for "+kind+" "+name+" ("+r.Text+")", wait)
+}
+
+// takeUser spends a token of the end user's rate, counted per key. The
+// refusal names no id: it is logged, and with users.log: hashed the log
+// must not hold ids in clear.
+func (h *Handler) takeUser(x *exchange, rs snapshot.RuleSet, user string) *rejection {
+	r, ok := rs.For(user)
+	if !ok {
+		return nil
+	}
+	k := ratelimit.Key{Scope: ratelimit.ScopeUser, Name: ratelimit.UserName(x.ev.Key, user)}
+	granted, wait := h.limiter.Take(k, r.Rule, x.start)
+	if granted {
+		x.taken = append(x.taken, k)
+		return nil
+	}
+	return tooMany("rate limit exceeded for this user ("+r.Text+")", wait)
 }
 
 // refund returns the key and model tokens of a request that never reached

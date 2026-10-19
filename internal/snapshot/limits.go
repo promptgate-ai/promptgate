@@ -77,15 +77,19 @@ func hasProvider(set *catalog.Set) func(string) bool {
 
 // Limits are the resolved rate limits of a snapshot.
 type Limits struct {
-	Keys, Models, Providers RuleSet
-	Empty                   bool // nothing configured: skip the stage
+	Keys, Models, Providers, Users RuleSet
+	Empty                          bool // nothing configured: skip the stage
 }
 
 func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
 	ls := cfg.Limits
-	out := Limits{Empty: len(ls.Keys)+len(ls.Models)+len(ls.Providers) == 0}
+	out := Limits{Empty: len(ls.Keys)+len(ls.Models)+len(ls.Providers)+len(ls.Users) == 0}
 	var err error
 	if out.Keys, err = scoped("limits.keys", ls.Keys, anyName, toRule); err != nil {
+		return out, err
+	}
+	// User ids are checked by config validation; any valid one may come.
+	if out.Users, err = scoped("limits.users", ls.Users, anyName, toRule); err != nil {
 		return out, err
 	}
 	hasModel := func(n string) bool { _, ok := cfg.Models[n]; return ok }

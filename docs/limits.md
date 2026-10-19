@@ -1,7 +1,7 @@
 # Rate limits
 
-PromptGate caps request rates per `pg_` key, per model alias and per
-provider. A request over a limit gets **429** with a `Retry-After` header
+PromptGate caps request rates per `pg_` key, per [end user](users.md), per
+model alias and per provider. A request over a limit gets **429** with a `Retry-After` header
 (seconds until the next request would pass) and an error in the shape your
 SDK expects. It is never sent upstream, but it is logged like every other
 request.
@@ -15,6 +15,8 @@ limits:
     smart: 100/h                       # alias from `models:`
   providers:
     openai: 50/s                       # all traffic to openai, any caller
+  users:
+    "*": 30/m                          # every end user, each on their own counter
 ```
 
 ## Rates
@@ -33,6 +35,7 @@ allows five at once, then one per second.
 | scope | applies to | notes |
 |---|---|---|
 | `keys.<name>` | requests with that `pg_` key | names may refer to keys created later; passthrough requests (own provider key) have no `pg_` key and are not key-limited |
+| `users.<id>` | requests naming that [end user](users.md) | counted per key and user: the id `42` under two keys is two users; requests without an id, and keys with `users: ignore`, aren't user-limited |
 | `models.<alias>` | requests for that [alias](routing.md#model-aliases) | must name an alias in `models:` |
 | `providers.<name>` | every request routed to that provider | shared by all callers — protects the provider account's own quota |
 
@@ -40,14 +43,18 @@ allows five at once, then one per second.
 each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
 *per key*, not 60 shared).
 
-A request is checked against its key, its alias and its provider, in that
-order, and must pass all of them. If a later check refuses it, the earlier
+A request is checked against its key, its user, its alias and its
+provider, in that order, and must pass all of them. If a later check refuses it, the earlier
 ones are not charged.
 
 ## Behaviour
 
 - Limits are enforced in memory with token buckets; checking one costs
   well under a microsecond (see the [benchmark](../bench/results/2026-10-17-go-v0.2-ratelimit.md)).
+- Per-user limits stay as cheap with many users: about 0.1 µs per check
+  with 100,000 active users, and about 130 bytes of memory per user who
+  sent a request recently. Users whose allowance has refilled completely
+  are forgotten.
 - Editing `limits:` takes effect on the next request without a restart, and
   allowances already used stay used — a reload doesn't reset anyone.
 - Counters live in the process: a restart starts everyone fresh, and
@@ -55,4 +62,6 @@ ones are not charged.
   counters for multi-node setups are planned.
 - A provider's own 429 is passed through unchanged; PromptGate's 429 says
   `rate limit exceeded for key ci-bot (600/m)` so the two are easy to tell
-  apart.
+  apart. For a user it says `rate limit exceeded for this user (30/m)`:
+  the message is also logged, and it must not reveal ids that
+  `users.log: hashed` keeps out of the log.

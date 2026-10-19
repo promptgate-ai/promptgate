@@ -4,6 +4,7 @@
 package ratelimit
 
 import (
+	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -114,4 +115,73 @@ func BenchmarkTake(b *testing.B) {
 			i++
 		}
 	})
+}
+
+func TestUserBucketsPerKey(t *testing.T) {
+	l := New()
+	r := Rule{Rate: 0.001, Burst: 1}
+	a, b := Key{ScopeUser, UserName("shop", "42")}, Key{ScopeUser, UserName("app", "42")}
+	if ok, _ := l.Take(a, r, t0); !ok {
+		t.Fatal("first take")
+	}
+	if ok, _ := l.Take(b, r, t0); !ok {
+		t.Error("the same id under another key is another user")
+	}
+	if ok, _ := l.Take(a, r, t0); ok {
+		t.Error("user 42 of shop is used up")
+	}
+	// "a\x00b" can't be confused with key "a" + user "b" spelled differently:
+	// user ids never contain a NUL byte.
+	if UserName("a", "b") == UserName("a\x00", "b") || UserName("", "x") == UserName("x", "") {
+		t.Error("names must be unambiguous")
+	}
+}
+
+// Many active users: a prune that frees nothing must not repeat on every
+// new bucket, or each insert scans the whole shard.
+func TestPruneIsAmortised(t *testing.T) {
+	l := New()
+	r := Rule{Rate: 0.001, Burst: 2} // nothing refills: every bucket stays active
+	n := shardCount * pruneAt * 3
+	start := time.Now()
+	for i := range n {
+		l.Take(Key{ScopeUser, UserName("k", strconv.Itoa(i))}, r, t0)
+	}
+	if l.Len() != n {
+		t.Fatalf("active buckets must survive pruning: %d of %d", l.Len(), n)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("%d inserts took %s: pruning is not amortised", n, d)
+	}
+}
+
+// BenchmarkTakeManyUsers: one check per request over 100,000 users, and
+// the memory their buckets hold.
+func BenchmarkTakeManyUsers(b *testing.B) {
+	const users = 100000
+	names := make([]Key, users)
+	for i := range names {
+		names[i] = Key{ScopeUser, UserName("shop", "customer-"+strconv.Itoa(i))}
+	}
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	l := New()
+	r := Rule{Rate: 0.5, Burst: 30}
+	for _, k := range names {
+		l.Take(k, r, t0)
+	}
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	perUser := float64(after.HeapAlloc-before.HeapAlloc) / users
+	b.ResetTimer() // also drops reported metrics: report afterwards
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		i, now := 0, t0
+		for pb.Next() {
+			l.Take(names[i%users], r, now)
+			i += 7919
+		}
+	})
+	b.ReportMetric(perUser, "B/user")
 }

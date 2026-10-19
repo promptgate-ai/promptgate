@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `metrics.user_label: true` adds a `user` label to the request, token
   and cost counters (off by default: every user is a series). `stats`
   also gains `--top n`.
+- **Rate limits per end user** — `limits.users` with `"*"` for every user
+  and named ids for exceptions, counted per key and user, checked after
+  the key's own limit. About 0.1 µs per check and ≈ 130 bytes per active
+  user at 100,000 users. The 429 names no id, so hashed logs stay free of
+  ids.
 
 ### Changed
 
@@ -33,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   body now skips long strings 8 bytes at a time: 2.6 GB/s instead of
   0.36 GB/s, so a 26 KB agent request spends about 10 µs instead of
   70 µs before it is forwarded.
+
+### Fixed
+
+- The rate limiter's cleanup of idle counters no longer rescans a full
+  shard on every new counter when none of them is idle — with very many
+  active callers, every new one paid a scan of thousands of entries.
 
 ## [0.3.0] - 2026-10-19
 
