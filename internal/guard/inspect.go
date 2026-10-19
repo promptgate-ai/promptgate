@@ -58,6 +58,11 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 	if !s.content || len(body) == 0 {
 		return res, nil
 	}
+	if s.prepared {
+		if blocked, err := s.prepare(body, r, &res); blocked || err != nil {
+			return res, err
+		}
+	}
 	var att func(Attachment) (string, bool)
 	if s.attach != nil {
 		att = func(a Attachment) (string, bool) { return s.attachment(a, r, &res) }
@@ -106,11 +111,15 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 	}
 	var masks []Match
 	for _, g := range s.guards {
-		if g.det == nil || !g.roles[role] {
+		det := g.det
+		if g.prep != nil {
+			det = r.prepared[g.Name] // nil when preparing failed
+		}
+		if det == nil || !g.roles[role] {
 			continue
 		}
 		counts := map[string]int{}
-		g.det.Detect(text, func(m Match) {
+		det.Detect(text, func(m Match) {
 			counts[m.Kind]++
 			switch g.Action {
 			case Mask:

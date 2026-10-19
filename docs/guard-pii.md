@@ -44,7 +44,7 @@ blocks): 100% caught. Over 2.6 MB of real source code and docs, every
 finding was real data — author addresses, test card numbers,
 documentation examples — and none a false positive. Spelled-out
 addresses (`ana at firma dot de`) are not detected; names and street
-addresses need the contextual check planned for v0.3.
+addresses are found by [`pii_contextual`](guard-pii-contextual.md).
 
 Common settings (`enabled`, `action`, `roles`) and scopes are described in
 [guardrails](guardrails.md).

@@ -58,6 +58,7 @@ providers:
 #   secrets: {}                                 # API keys, tokens, private keys: 422
 #   pii: {}                                     # e-mail, phone, IBAN, card, SSN, IP → [EMAIL] …
 #                                               # action: redact → [[EMAIL_001]], restored in answers
+#   pii_contextual: { provider: openai, model: gpt-4o-mini }   # names, addresses — asks a model
 #   prompt_injection: {}                        # "ignore previous instructions" … : 422
 #   token_saver: {}                             # trim tool results: escape codes, repeats, …
 #   keywords: { words: ["Project Falcon"] }      # 422 when found

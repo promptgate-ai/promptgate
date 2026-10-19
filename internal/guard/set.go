@@ -27,6 +27,7 @@ type Guard struct {
 	size   SizeChecker
 	roles  map[string]bool // content roles the detector reads
 	tr     Transformer
+	prep   Preparer
 	status int           // block status; 0: the default
 	attach *attachPolicy // the attachments rule
 }
@@ -34,9 +35,10 @@ type Guard struct {
 // Set is the guards that apply to one scope, in order. A nil Set
 // checks nothing.
 type Set struct {
-	guards  []Guard
-	content bool // some guard reads content
-	sized   bool // some guard needs the character count
+	guards   []Guard
+	content  bool // some guard reads content
+	sized    bool // some guard needs the character count
+	prepared bool // some guard prepares per request
 
 	attach      *attachPolicy // nil: attachments are skipped
 	attachGuard Guard         // reports attachment findings
@@ -67,7 +69,8 @@ func Build(rules config.GuardRules) (*Set, error) {
 		}
 		if on {
 			s.guards = append(s.guards, g)
-			s.content = s.content || g.det != nil || g.size != nil || g.tr != nil
+			s.content = s.content || g.det != nil || g.size != nil || g.tr != nil || g.prep != nil
+			s.prepared = s.prepared || g.prep != nil
 			s.sized = s.sized || g.size != nil
 		}
 	}
@@ -134,7 +137,8 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	g.pre, _ = impl.(Prechecker)
 	g.size, _ = impl.(SizeChecker)
 	g.tr, _ = impl.(Transformer)
-	if g.det == nil && g.pre == nil && g.size == nil && g.tr == nil {
+	g.prep, _ = impl.(Preparer)
+	if g.det == nil && g.pre == nil && g.size == nil && g.tr == nil && g.prep == nil {
 		return Guard{}, false, fmt.Errorf("guard implements no check")
 	}
 	return g, on, nil

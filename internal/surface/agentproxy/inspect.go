@@ -18,7 +18,7 @@ const StatusGuardBlocked = http.StatusUnprocessableEntity
 // inspect runs the guardrails of the request's scope (global, alias,
 // key). A block refuses the request before any provider is chosen; a
 // mask rewrites the body every candidate starts from.
-func inspect(_ *Handler, x *exchange) *rejection {
+func inspect(h *Handler, x *exchange) *rejection {
 	g := x.snap.Guards
 	if g.Empty() {
 		return nil
@@ -34,7 +34,8 @@ func inspect(_ *Handler, x *exchange) *rejection {
 	if set == nil {
 		return nil
 	}
-	req := &guard.Request{Key: x.ev.Key, Alias: alias, Time: x.start, IP: clientip.From(x.r, x.snap.TrustedProxies)}
+	req := &guard.Request{Key: x.ev.Key, Alias: alias, Time: x.start, IP: clientip.From(x.r, x.snap.TrustedProxies),
+		Ctx: x.r.Context(), LLM: guardLLM{h.fwd, x.snap.Providers}}
 	res, err := set.Inspect(x.body, req)
 	if err != nil {
 		return reject(http.StatusBadRequest, err.Error())

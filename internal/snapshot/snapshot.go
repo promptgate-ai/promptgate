@@ -57,7 +57,7 @@ func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string)
 	if err != nil {
 		return nil, err
 	}
-	guards, err := buildGuards(cfg.Guardrails)
+	guards, err := buildGuards(cfg.Guardrails, providers)
 	if err != nil {
 		return nil, err
 	}

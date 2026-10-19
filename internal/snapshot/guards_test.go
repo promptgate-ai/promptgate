@@ -108,3 +108,30 @@ func TestGuardsForLazyError(t *testing.T) {
 		t.Errorf("combination error: %v", err)
 	}
 }
+
+// Guards that call a model need a provider they can use.
+func TestGuardsCallableProviders(t *testing.T) {
+	build := func(provider string, providers map[string]config.Provider) error {
+		cfg := config.Default()
+		cfg.Providers = providers
+		cfg.Guardrails = config.Guardrails{Keys: map[string]config.GuardRules{
+			"ci": {"pii_contextual": {"provider": provider, "model": "m"}}}}
+		_, err := Build(cfg, catalog.Builtin(), func(string) string { return "" })
+		return err
+	}
+	for want, c := range map[string]struct {
+		provider  string
+		providers map[string]config.Provider
+	}{
+		`guardrails.keys.ci.guard calls provider "nope", which isn't configured`: {"nope", nil},
+		`guard calls provider "openai", which has no server-side api_key`:        {"openai", map[string]config.Provider{"openai": {}}},
+		`guard calls provider "odd", whose type nonsense PromptGate can't call`:  {"odd", map[string]config.Provider{"odd": {Type: "nonsense", BaseURL: "http://x", APIKey: "k"}}},
+	} {
+		if err := build(c.provider, c.providers); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", want, err)
+		}
+	}
+	if err := build("openai", map[string]config.Provider{"openai": {APIKey: "sk-x"}}); err != nil {
+		t.Errorf("usable provider: %v", err)
+	}
+}

@@ -20,6 +20,7 @@ package guard
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -79,8 +80,13 @@ type Request struct {
 	IP    netip.Addr // client address
 	Time  time.Time
 	Chars int // total characters of content, after transformers
+	// Ctx ends when the client goes away; LLM lets guards ask a model.
+	// Both may be nil outside the gateway.
+	Ctx context.Context
+	LLM LLM
 
-	memo map[string]any
+	memo     map[string]any
+	prepared map[string]Detector // per guard, from its Preparer
 }
 
 // Memo returns state a guard keeps for the rest of this request, made by

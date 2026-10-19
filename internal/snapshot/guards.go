@@ -9,8 +9,15 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/guard"
+	"github.com/promptgate-ai/promptgate/internal/llm"
+	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 
 	_ "github.com/promptgate-ai/promptgate/internal/guard/builtin" // built-in guards
+	// Formats guards may call providers in.
+	_ "github.com/promptgate-ai/promptgate/internal/llm/anthropic"
+	_ "github.com/promptgate-ai/promptgate/internal/llm/cohere"
+	_ "github.com/promptgate-ai/promptgate/internal/llm/gemini"
+	_ "github.com/promptgate-ai/promptgate/internal/llm/openai"
 )
 
 // Guards resolves the guardrails of a request's scope: the global rules,
@@ -24,25 +31,53 @@ type Guards struct {
 // Empty reports whether no guardrail is configured: the stage is skipped.
 func (g *Guards) Empty() bool { return g == nil || g.cfg.IsZero() }
 
-func buildGuards(cfg config.Guardrails) (*Guards, error) {
+func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error) {
 	g := &Guards{cfg: cfg}
+	build := func(rules config.GuardRules) (*guard.Set, error) {
+		s, err := guard.Build(rules)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range s.Providers() {
+			if err := callable(providers, name); err != nil {
+				return nil, err
+			}
+		}
+		return s, nil
+	}
 	var err error
-	if g.global, err = guard.Build(cfg.Rules); err != nil {
+	if g.global, err = build(cfg.Rules); err != nil {
 		return nil, fmt.Errorf("guardrails.%w", err)
 	}
 	// Validate every override once, so a broken one fails the reload
 	// instead of the first request that hits it.
 	for name, rules := range cfg.Models {
-		if _, err := guard.Build(config.Merge(cfg.Rules, rules)); err != nil {
+		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
 			return nil, fmt.Errorf("guardrails.models.%s.%w", name, err)
 		}
 	}
 	for name, rules := range cfg.Keys {
-		if _, err := guard.Build(config.Merge(cfg.Rules, rules)); err != nil {
+		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
 			return nil, fmt.Errorf("guardrails.keys.%s.%w", name, err)
 		}
 	}
 	return g, nil
+}
+
+// callable checks a provider a guard calls: it exists, has a
+// server-side key and speaks a format PromptGate can write.
+func callable(providers *catalog.Set, name string) error {
+	p, ok := providers.Get(name)
+	switch {
+	case !ok:
+		return fmt.Errorf("guard calls provider %q, which isn't configured", name)
+	case !p.HasServerKey():
+		return fmt.Errorf("guard calls provider %q, which has no server-side api_key", name)
+	}
+	if _, ok := llm.UpstreamFormat(p.Type); !ok {
+		return fmt.Errorf("guard calls provider %q, whose type %s PromptGate can't call", name, p.Type)
+	}
+	return nil
 }
 
 // For returns the guards for a model alias and a pg_ key (either may be

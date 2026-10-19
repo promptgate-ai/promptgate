@@ -32,10 +32,11 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   and provider; fallback chains when a provider fails.
 - **Guardrails** — keywords, length, a secret scanner (PromptGate rules
   plus 221 gitleaks formats), a PII filter (e-mail, phone, IBAN, card,
-  SSN, IP with checksums) and prompt-injection detection (English and
-  German) inspect messages, tool results and
-  attachments (text, Office, PDF) before any provider sees them: block,
-  mask, redact reversibly or log ([guardrails](docs/guardrails.md)).
+  SSN, IP with checksums; names and addresses via a model you choose)
+  and prompt-injection detection (English and German) inspect messages,
+  tool results and attachments (text, Office, PDF) before any provider
+  sees them: block, mask, redact reversibly or log
+  ([guardrails](docs/guardrails.md)).
   Keys can be limited to networks and office hours
   ([access rules](docs/guard-access.md)).
 - **Token saver** — trims agent tool results (escape codes, repeated
