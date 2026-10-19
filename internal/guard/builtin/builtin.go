@@ -16,6 +16,7 @@ import (
 const (
 	orderPolicy = 10 * iota
 	orderSize
+	orderTransform
 	orderKeywords
 	orderInjection
 	orderSecrets
@@ -25,6 +26,9 @@ const (
 func init() {
 	guard.Register(guard.Spec{Name: "length", Order: orderSize,
 		Actions: []guard.Action{guard.Block, guard.Log}, New: newLength})
+	guard.Register(guard.Spec{Name: "token_saver", Order: orderTransform,
+		Actions: []guard.Action{guard.Apply, guard.Log},
+		Roles:   []string{guard.RoleTool}, New: newTokenSaver})
 	guard.Register(guard.Spec{Name: "keywords", Order: orderKeywords,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newKeywords})

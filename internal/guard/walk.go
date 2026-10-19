@@ -5,10 +5,8 @@ package guard
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"strings"
-	"unsafe"
 
 	"github.com/promptgate-ai/promptgate/internal/llm"
 )
@@ -112,7 +110,10 @@ func (w *walker) object(skip bool, role, parent string) error {
 	w.depth++
 	defer func() { w.depth-- }()
 	top := w.depth == 1
-	if w.depth == 2 && !skip { // a message or an input item
+	// Messages, input items and content blocks need their role or type
+	// before their content. SDKs send those first; clients that sort
+	// keys don't, and only they pay for a look ahead.
+	if w.depth >= 2 && !skip && !w.firstKeyIs("role", "type") {
 		r, t := w.lookahead()
 		switch {
 		case r != "":
@@ -279,18 +280,4 @@ func (w *walker) replace(start, end int, repl string) {
 	w.out = append(w.out, w.doc[w.last:start]...)
 	w.out = llm.AppendJSONString(w.out, repl)
 	w.last = end
-}
-
-// unquote decodes a string literal. Most have no escapes; those are
-// returned as a view of the document, which is never modified.
-func unquote(lit []byte) (string, error) {
-	inner := lit[1 : len(lit)-1]
-	if bytes.IndexByte(inner, '\\') >= 0 {
-		var s string
-		if err := json.Unmarshal(lit, &s); err != nil {
-			return "", errSyntax
-		}
-		return s, nil
-	}
-	return unsafe.String(unsafe.SliceData(inner), len(inner)), nil
 }

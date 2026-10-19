@@ -43,6 +43,7 @@ func inspect(_ *Handler, x *exchange) *rejection {
 		return reject(http.StatusBadRequest, err.Error())
 	}
 	x.ev.Guard, x.vault = res.Summary(), res.Vault
+	x.ev.Saved, x.ev.DrySaved = int64(res.Saved), int64(res.DrySaved)
 	if res.Blocked != nil {
 		return reject(StatusGuardBlocked, res.Message)
 	}

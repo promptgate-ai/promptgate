@@ -30,7 +30,8 @@ guardrails:
 | `block` | refuse with **422** in the client SDK's error shape — `Request blocked by guardrail keywords: keyword detected.` Nothing reaches a provider; no rate-limit token or budget is used. |
 | `mask` | replace each finding with its label (`[KEYWORD]`, `[EMAIL]`, …) and forward the request |
 | `redact` | like `mask`, with a numbered token per value (`[[EMAIL_001]]`) that the answer gets back as the original — see [reversible redaction](#reversible-redaction) |
-| `log` | forward unchanged and record the finding |
+| `log` | forward unchanged and record the finding; for transformers, a dry run |
+| `apply` | transformers only: rewrite content to save tokens |
 
 Each guard lists the actions it supports; the first is its default.
 Every guard that can `mask` can also `redact`.
@@ -147,6 +148,12 @@ long (412000 characters, max 400000).`
 | `prompt_injection` | "ignore previous instructions", role assumption, system-prompt leaks, chat-template tokens — English and German | `block`, user content | [details](guard-injection.md) |
 | `secrets` | API keys, tokens, private keys, connection-string passwords (PromptGate rules + 221 gitleaks formats) | `block`, all roles | [details](guard-secrets.md) |
 | `pii` | e-mail, phone, IBAN, credit card, SSN, IP address — with checksums | `mask`, all roles | [details](guard-pii.md) |
+
+### Transformers
+
+| guard | does | default | |
+|---|---|---|---|
+| `token_saver` | trims tool results — escape codes, whitespace, repeated output, optional size cap — before content guards and the provider see them | `apply` (`log` = dry run), tool results | [details](guard-token-saver.md) |
 
 ### `attachments`
 

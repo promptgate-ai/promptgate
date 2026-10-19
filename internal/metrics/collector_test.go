@@ -101,6 +101,20 @@ func TestRecordsGuardFindings(t *testing.T) {
 	)
 }
 
+func TestRecordsTokenSaver(t *testing.T) {
+	c := newCollector(t, Options{})
+	e := served("m", "", 200, `{}`)
+	e.Key, e.Guard = "ci", "token_saver: trimmed truncate×2 (47.1 KB); token_saver: logged duplicate (2.0 KB)"
+	e.Saved, e.DrySaved = 47_100, 2_000
+	c.Observe(e)
+	wantLines(t, text(t, c),
+		`promptgate_guardrail_findings_total{guard="token_saver",action="trimmed",kind="truncate"} 2`,
+		`promptgate_guardrail_findings_total{guard="token_saver",action="logged",kind="duplicate"} 1`,
+		`promptgate_token_saver_bytes_total{key="ci",mode="applied"} 47100`,
+		`promptgate_token_saver_bytes_total{key="ci",mode="dry_run"} 2000`,
+	)
+}
+
 func TestRecordsFallbacks(t *testing.T) {
 	c := newCollector(t, Options{})
 	e := served("gpt", "", 200, `{}`)

@@ -26,7 +26,8 @@ type Guard struct {
 	pre    Prechecker
 	size   SizeChecker
 	roles  map[string]bool // content roles the detector reads
-	attach *attachPolicy   // the attachments rule
+	tr     Transformer
+	attach *attachPolicy // the attachments rule
 }
 
 // Set is the guards that apply to one scope, in order. A nil Set
@@ -65,7 +66,7 @@ func Build(rules config.GuardRules) (*Set, error) {
 		}
 		if on {
 			s.guards = append(s.guards, g)
-			s.content = s.content || g.det != nil || g.size != nil
+			s.content = s.content || g.det != nil || g.size != nil || g.tr != nil
 			s.sized = s.sized || g.size != nil
 		}
 	}
@@ -131,7 +132,8 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	g.det, _ = impl.(Detector)
 	g.pre, _ = impl.(Prechecker)
 	g.size, _ = impl.(SizeChecker)
-	if g.det == nil && g.pre == nil && g.size == nil {
+	g.tr, _ = impl.(Transformer)
+	if g.det == nil && g.pre == nil && g.size == nil && g.tr == nil {
 		return Guard{}, false, fmt.Errorf("guard implements no check")
 	}
 	return g, on, nil

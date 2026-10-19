@@ -10,6 +10,8 @@
 //	redact replace it with a token, e.g. "[[EMAIL_001]]", and put the
 //	       original back where the answer repeats the token
 //	log    forward unchanged, record the finding
+//	apply  (transformers) rewrite content to save tokens; log is their
+//	       dry run
 //
 // Content guards see every content string of the request — messages,
 // system prompts, tool calls and results, Responses input, embeddings
@@ -38,6 +40,8 @@ const (
 	Log   Action = "log"
 	// Redact is available to every guard that can mask.
 	Redact Action = "redact"
+	// Apply is the action of transformers.
+	Apply Action = "apply"
 )
 
 // Match is one finding inside a content string.
@@ -53,13 +57,45 @@ type Detector interface {
 	Detect(text string, emit func(Match))
 }
 
+// Transformer rewrites content before detectors read it, to save
+// tokens: it returns the new text and what each of its rules removed.
+// It runs on message content, not attachments, and must be
+// deterministic — the same history must give the same request every
+// turn, or provider prompt caches miss.
+type Transformer interface {
+	Transform(text string, r *Request) (string, []Cut)
+}
+
+// Cut is what one rule of a Transformer removed from a string.
+type Cut struct {
+	Kind  string // e.g. truncate, ansi
+	Bytes int
+}
+
 // Request is what request guards and size checks see.
 type Request struct {
 	Key   string     // pg_ key name; empty for passthrough
 	Alias string     // model alias, if any
 	IP    netip.Addr // client address
 	Time  time.Time
-	Chars int // total characters of content
+	Chars int // total characters of content, after transformers
+
+	memo map[string]any
+}
+
+// Memo returns state a guard keeps for the rest of this request, made by
+// init on first use — e.g. what a transformer has seen in earlier
+// messages.
+func (r *Request) Memo(key string, init func() any) any {
+	if v, ok := r.memo[key]; ok {
+		return v
+	}
+	if r.memo == nil {
+		r.memo = map[string]any{}
+	}
+	v := init()
+	r.memo[key] = v
+	return v
 }
 
 // Prechecker judges the request as a whole; a non-empty kind refuses or

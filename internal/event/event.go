@@ -32,6 +32,9 @@ type Event struct {
 	// Guard summarises what guardrails found, e.g. "secrets: blocked
 	// aws_access_key; pii: masked email×2"; empty when nothing was.
 	Guard string
+	// Saved is what the token saver removed from the request, in bytes;
+	// DrySaved what it would have removed in log (dry-run) mode.
+	Saved, DrySaved int64
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap

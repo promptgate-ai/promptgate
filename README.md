@@ -35,7 +35,10 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   SSN, IP with checksums) and prompt-injection detection (English and
   German) inspect messages, tool results and
   attachments (text, Office, PDF) before any provider sees them: block,
-  mask or log ([guardrails](docs/guardrails.md)).
+  mask, redact reversibly or log ([guardrails](docs/guardrails.md)).
+- **Token saver** — trims agent tool results (escape codes, repeated
+  output, oversized logs) before they are billed, without breaking
+  prompt caching ([token saver](docs/guard-token-saver.md)).
 - **Observability** — request log with tokens and cost (`promptgate logs`,
   `stats`, `budgets`), live console, Prometheus metrics.
 - **Operations** — single binary, YAML config with live reload, guided

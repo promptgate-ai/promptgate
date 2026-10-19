@@ -42,7 +42,8 @@ Metrics settings are read at start; a reload logs that a restart is needed.
 | `promptgate_cost_usd_total` | counter | `provider`, `model`, `key` | estimated spend from the [price table](configuration.md#request-log-and-pricing) |
 | `promptgate_fallback_requests_total` | counter | `route`, `provider` | requests served after at least one [fallback](routing.md#fallbacks); `provider` is the one that served |
 | `promptgate_fallback_attempts_total` | counter | `provider`, `reason` | failed attempts that triggered a fallback; `reason` = status code, `rate-limited` or `unreachable` |
-| `promptgate_guardrail_findings_total` | counter | `guard`, `action`, `kind` | what guardrails found; `action` = `blocked`, `masked`, `logged` |
+| `promptgate_guardrail_findings_total` | counter | `guard`, `action`, `kind` | what guardrails found; `action` = `blocked`, `masked`, `redacted`, `trimmed`, `logged` |
+| `promptgate_token_saver_bytes_total` | counter | `key`, `mode` | bytes the [token saver](guard-token-saver.md) removed (`applied`) or would have (`dry_run`) |
 | `promptgate_requests_in_flight` | gauge | — | requests being served right now |
 | `promptgate_spend_usd` | gauge | `scope`, `name`, `period` | spend in the current day / month (`period`), per `scope` `total`, `key`, `provider` — the counters [budgets](budgets.md) check against, in `budgets.timezone` |
 | `promptgate_spend_tokens` | gauge | `scope`, `name`, `period` | tokens in the current day / month |

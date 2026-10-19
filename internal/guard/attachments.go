@@ -122,7 +122,7 @@ func (s *Set) attachment(a Attachment, r *Request, res *Result) (string, bool) {
 		r.Chars += len([]rune(text))
 	}
 	where := string(format)
-	masked, changed := s.scan(text, a.Role, where, res)
+	masked, changed := s.scan(text, a.Role, where, res, r)
 	switch {
 	case res.Blocked != nil || !changed:
 		return "", false

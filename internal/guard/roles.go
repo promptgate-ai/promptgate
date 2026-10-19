@@ -96,3 +96,25 @@ func (w *walker) lookahead() (role, typ string) {
 		w.i++
 	}
 }
+
+// firstKeyIs reports whether the object body at w.i starts with one of
+// keys, without moving.
+func (w *walker) firstKeyIs(keys ...string) bool {
+	save := w.i
+	defer func() { w.i = save }()
+	w.skipSpace()
+	if w.i >= len(w.doc) || w.doc[w.i] != '"' {
+		return true // empty or broken: nothing to look ahead for
+	}
+	s := w.i
+	e, err := w.stringEnd()
+	if err != nil {
+		return true
+	}
+	for _, k := range keys {
+		if string(w.doc[s+1:e-1]) == k {
+			return true
+		}
+	}
+	return false
+}

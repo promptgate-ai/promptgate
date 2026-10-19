@@ -126,6 +126,12 @@ func (c *Collector) record(e event.Event) {
 	if e.Guard != "" {
 		recordGuard(r, m.guard, e.Guard)
 	}
+	if e.Saved > 0 {
+		r.inc(m.saved, float64(e.Saved), e.Key, "applied")
+	}
+	if e.DrySaved > 0 {
+		r.inc(m.saved, float64(e.DrySaved), e.Key, "dry_run")
+	}
 	for _, t := range [...]struct {
 		kind string
 		n    int64
@@ -158,6 +164,9 @@ func statusText(code int) string {
 // "secrets: blocked aws_access_key; pii: masked email×2 [pdf]".
 func recordGuard(r *registry, f *family, summary string) {
 	for _, part := range strings.Split(summary, "; ") {
+		if i := strings.LastIndex(part, " ("); i > 0 && strings.HasSuffix(part, ")") {
+			part = part[:i] // bytes saved; counted from the event
+		}
 		if i := strings.LastIndex(part, " ["); i > 0 && strings.HasSuffix(part, "]") {
 			part = part[:i] // attachment format; not a label
 		}

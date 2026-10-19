@@ -17,6 +17,7 @@ type Finding struct {
 	Kind   string
 	Count  int
 	Where  string // attachment format, e.g. pdf; empty for message content
+	Saved  int    // bytes a transformer removed (or would have, with log)
 }
 
 // Result is the outcome of inspecting one request.
@@ -33,6 +34,9 @@ type Result struct {
 	// Vault holds the originals of redacted content; nil when nothing
 	// was redacted.
 	Vault *Vault
+	// Saved is what transformers removed; DrySaved what those in log
+	// mode would have removed. Bytes.
+	Saved, DrySaved int
 }
 
 // Inspect runs the guards over a request. Request guards run first; a
@@ -61,10 +65,7 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 		if res.Blocked != nil {
 			return "", false
 		}
-		if s.sized {
-			r.Chars += utf8.RuneCountInString(text)
-		}
-		return s.scan(text, role, "", &res)
+		return s.scan(text, role, "", &res, r)
 	}, att)
 	if err != nil || res.Blocked != nil {
 		return res, err
@@ -82,9 +83,26 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 	return res, nil
 }
 
-// scan runs the content guards over one string and masks what they ask
-// to. Earlier guards win where matches overlap.
-func (s *Set) scan(text, role, where string, res *Result) (string, bool) {
+// scan runs the content guards over one string: transformers first,
+// then detectors over what they left, masking what they ask to. Earlier
+// detectors win where matches overlap.
+func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, bool) {
+	changed := false
+	for _, g := range s.guards {
+		if g.tr == nil || !g.roles[role] || where != "" {
+			continue
+		}
+		out, cuts := g.tr.Transform(text, r)
+		for _, c := range cuts {
+			res.cut(g, c)
+		}
+		if g.Action != Log && out != text {
+			text, changed = out, true
+		}
+	}
+	if s.sized && where == "" { // what reaches the model, before masks
+		r.Chars += utf8.RuneCountInString(text)
+	}
 	var masks []Match
 	for _, g := range s.guards {
 		if g.det == nil || !g.roles[role] {
@@ -113,10 +131,29 @@ func (s *Set) scan(text, role, where string, res *Result) (string, bool) {
 		}
 	}
 	if len(masks) == 0 {
-		return "", false
+		res.Rewritten = res.Rewritten || changed
+		return text, changed
 	}
 	res.Rewritten = true
 	return mask(text, masks), true
+}
+
+// cut books what a transformer removed.
+func (res *Result) cut(g Guard, c Cut) {
+	if g.Action == Log {
+		res.DrySaved += c.Bytes
+	} else {
+		res.Saved += c.Bytes
+	}
+	for i := range res.Findings {
+		f := &res.Findings[i]
+		if f.Guard == g.Name && f.Kind == c.Kind && f.Action == g.Action {
+			f.Count++
+			f.Saved += c.Bytes
+			return
+		}
+	}
+	res.Findings = append(res.Findings, Finding{Guard: g.Name, Action: g.Action, Kind: c.Kind, Count: 1, Saved: c.Bytes})
 }
 
 // flag records a finding; it reports whether the request is blocked.
@@ -191,6 +228,9 @@ func (res Result) Summary() string {
 		if f.Where != "" {
 			p += " [" + f.Where + "]"
 		}
+		if f.Saved > 0 {
+			p += " (" + sizeText(f.Saved) + ")"
+		}
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, "; ")
@@ -204,6 +244,19 @@ func past(a Action) string {
 		return "masked"
 	case Redact:
 		return "redacted"
+	case Apply:
+		return "trimmed"
 	}
 	return "logged"
+}
+
+// sizeText renders a byte count for the log: 812 B, 47.1 KB, 3.2 MB.
+func sizeText(n int) string {
+	switch {
+	case n < 1000:
+		return strconv.Itoa(n) + " B"
+	case n < 1_000_000:
+		return strconv.FormatFloat(float64(n)/1000, 'f', 1, 64) + " KB"
+	}
+	return strconv.FormatFloat(float64(n)/1_000_000, 'f', 1, 64) + " MB"
 }
