@@ -21,8 +21,16 @@ func stripANSI(text string) string {
 	}
 	out := make([]byte, 0, len(text))
 	for i := 0; i < len(text); i++ {
-		c := text[i]
-		switch {
+		// Copy the run up to the next control byte in one go.
+		j := i
+		for j < len(text) && text[j] >= 0x20 && text[j] != 0x7f {
+			j++
+		}
+		out = append(out, text[i:j]...)
+		if i = j; i == len(text) {
+			break
+		}
+		switch c := text[i]; {
 		case c == 0x1b:
 			i = escapeEnd(text, i) - 1
 		case c == '\r' && i+1 < len(text) && text[i+1] == '\n', c == '\t', c == '\n':
@@ -36,9 +44,6 @@ func stripANSI(text string) string {
 				_, n := utf8.DecodeLastRune(out)
 				out = out[:len(out)-n]
 			}
-		case c < 0x20 || c == 0x7f:
-		default:
-			out = append(out, c)
 		}
 	}
 	return view(out)

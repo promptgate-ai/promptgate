@@ -9,16 +9,26 @@ import (
 
 const hexDigits = "0123456789abcdef"
 
+// plain marks the ASCII bytes a JSON string holds as they are.
+var plain = func() (t [utf8.RuneSelf]bool) {
+	for c := 0x20; c < utf8.RuneSelf; c++ {
+		t[c] = c != '"' && c != '\\'
+	}
+	return t
+}()
+
 // AppendJSONString appends s as a quoted JSON string, escaped like
 // encoding/json minus its HTML escaping: stream writers use it on the
-// per-event hot path, where json.Marshal would allocate.
+// per-event hot path, where json.Marshal would allocate. Like
+// encoding/json it writes U+2028 and U+2029 as \u2028 and \u2029, and
+// invalid UTF-8 as U+FFFD.
 func AppendJSONString(dst []byte, s string) []byte {
 	dst = append(dst, '"')
 	start := 0
 	for i := 0; i < len(s); {
 		c := s[i]
 		if c < utf8.RuneSelf {
-			if c >= 0x20 && c != '"' && c != '\\' {
+			if plain[c] {
 				i++
 				continue
 			}
@@ -32,6 +42,10 @@ func AppendJSONString(dst []byte, s string) []byte {
 				dst = append(dst, '\\', 'r')
 			case '\t':
 				dst = append(dst, '\\', 't')
+			case '\b':
+				dst = append(dst, '\\', 'b')
+			case '\f':
+				dst = append(dst, '\\', 'f')
 			default:
 				dst = append(dst, '\\', 'u', '0', '0', hexDigits[c>>4], hexDigits[c&0xF])
 			}
@@ -40,15 +54,15 @@ func AppendJSONString(dst []byte, s string) []byte {
 			continue
 		}
 		r, size := utf8.DecodeRuneInString(s[i:])
-		if r == utf8.RuneError && size == 1 || r == ' ' || r == ' ' {
+		if r == utf8.RuneError && size == 1 || r == '\u2028' || r == '\u2029' {
 			dst = append(dst, s[start:i]...)
 			switch r {
 			case utf8.RuneError:
-				dst = append(dst, `�`...)
-			case ' ':
-				dst = append(dst, ` `...)
+				dst = utf8.AppendRune(dst, utf8.RuneError)
+			case '\u2028':
+				dst = append(dst, `\u2028`...)
 			default:
-				dst = append(dst, ` `...)
+				dst = append(dst, `\u2029`...)
 			}
 			start = i + size
 		}
