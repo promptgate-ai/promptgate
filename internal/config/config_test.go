@@ -207,6 +207,7 @@ func TestKeyValidationAndBadKeysFile(t *testing.T) {
 		"bad hash":  "keys:\n  - {name: a, hash: md5:abc}\n",
 		"not hex":   "keys:\n  - {name: a, hash: sha256:" + strings.Repeat("z", 64) + "}\n",
 		"tiny body": "server:\n  max_body_bytes: 10\n",
+		"bad proxy": "server:\n  trusted_proxies: [office]\n",
 		"console":   "logging:\n  console: loud\n",
 		"price key": "pricing:\n  gpt: {input: 1}\n",
 		"price neg": "pricing:\n  openai/gpt: {input: -1}\n",

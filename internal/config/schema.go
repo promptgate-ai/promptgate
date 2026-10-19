@@ -67,6 +67,9 @@ type Server struct {
 	ShutdownTimeout Duration `yaml:"shutdown_timeout"`
 	// MaxBodyBytes caps the size of a request body.
 	MaxBodyBytes int64 `yaml:"max_body_bytes"`
+	// TrustedProxies are the reverse proxies (IPs or CIDRs) whose
+	// X-Forwarded-For names the client; empty trusts none.
+	TrustedProxies []string `yaml:"trusted_proxies"`
 }
 
 // AuthMode selects how inbound requests are authenticated.

@@ -30,6 +30,7 @@ type Result struct {
 	// Blocked is set when the request must be refused with Message.
 	Blocked  *Finding
 	Message  string
+	Status   int // HTTP status for a block; 0 means the default
 	Findings []Finding
 	// Vault holds the originals of redacted content; nil when nothing
 	// was redacted.
@@ -170,7 +171,7 @@ func (res *Result) flag(g Guard, kind string, n int, msg, where string) bool {
 		return false
 	}
 	f := res.Findings[len(res.Findings)-1]
-	res.Blocked = &f
+	res.Blocked, res.Status = &f, g.status
 	if msg == "" {
 		msg = "Request blocked by guardrail " + g.Name + ": " + strings.ReplaceAll(kind, "_", " ") + " detected"
 		if where != "" {

@@ -5,8 +5,8 @@ package agentproxy
 
 import (
 	"net/http"
-	"net/netip"
 
+	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 )
@@ -34,10 +34,7 @@ func inspect(_ *Handler, x *exchange) *rejection {
 	if set == nil {
 		return nil
 	}
-	req := &guard.Request{Key: x.ev.Key, Alias: alias, Time: x.start}
-	if ap, err := netip.ParseAddrPort(x.r.RemoteAddr); err == nil {
-		req.IP = ap.Addr().Unmap()
-	}
+	req := &guard.Request{Key: x.ev.Key, Alias: alias, Time: x.start, IP: clientip.From(x.r, x.snap.TrustedProxies)}
 	res, err := set.Inspect(x.body, req)
 	if err != nil {
 		return reject(http.StatusBadRequest, err.Error())
@@ -45,7 +42,11 @@ func inspect(_ *Handler, x *exchange) *rejection {
 	x.ev.Guard, x.vault = res.Summary(), res.Vault
 	x.ev.Saved, x.ev.DrySaved = int64(res.Saved), int64(res.DrySaved)
 	if res.Blocked != nil {
-		return reject(StatusGuardBlocked, res.Message)
+		status := StatusGuardBlocked
+		if res.Status != 0 {
+			status = res.Status
+		}
+		return reject(status, res.Message)
 	}
 	if res.Rewritten {
 		// Masked: offsets of model and stream moved.

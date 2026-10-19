@@ -34,6 +34,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.read_header_timeout` | `10s` | max time for a client to send request headers |
 | `server.shutdown_timeout` | `30s` | grace period for in-flight requests on shutdown |
 | `server.max_body_bytes` | `33554432` (32 MiB) | maximum request body size |
+| `server.trusted_proxies` | — | reverse proxies (IPs, CIDRs) whose `X-Forwarded-For` names the client — see [access rules](guard-access.md#behind-a-reverse-proxy) |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
 | `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
 | `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
@@ -42,7 +43,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
-| `guardrails.<guard>` | — | request inspection: `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `attachments`; overrides per `models.<alias>` and `keys.<key>` — see [guardrails](guardrails.md) |
+| `guardrails.<guard>` | — | request inspection: `ip_allowlist`, `time_window`, `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `attachments`; overrides per `models.<alias>` and `keys.<key>` — see [guardrails](guardrails.md) |
 | `limits.keys/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name — see [rate limits](limits.md) |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |

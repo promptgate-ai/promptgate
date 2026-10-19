@@ -27,6 +27,7 @@ type Guard struct {
 	size   SizeChecker
 	roles  map[string]bool // content roles the detector reads
 	tr     Transformer
+	status int           // block status; 0: the default
 	attach *attachPolicy // the attachments rule
 }
 
@@ -124,7 +125,7 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	if err != nil {
 		return Guard{}, false, err
 	}
-	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles}
+	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, status: spec.Status}
 	if ap, ok := impl.(*attachPolicy); ok {
 		g.attach = ap
 		return g, on, nil

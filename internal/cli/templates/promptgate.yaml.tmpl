@@ -64,7 +64,8 @@ providers:
 #   length: { max_chars: 400000 }
 #   attachments: { unreadable: block }          # or action: block for no files at all
 #   keys:
-#     ci: { keywords: { action: log } }
+#     ci: { keywords: { action: log }, ip_allowlist: { allow: [10.20.0.0/16] } }
+#     engineering: { time_window: { timezone: Europe/Berlin, windows: [{ days: mon-fri, from: "07:00", to: "20:00" }] } }
 
 # Prometheus metrics on their own port (off by default).
 # metrics:

@@ -111,6 +111,9 @@ type Spec struct {
 	Order int
 	// Actions the guard supports; the first is the default.
 	Actions []Action
+	// Status answers a block; 0 means 422. Request guards that judge
+	// who or when rather than what use 403.
+	Status int
 	// Roles whose content a Detector reads by default; nil means all.
 	// Settings may override them with `roles`.
 	Roles []string

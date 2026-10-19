@@ -8,6 +8,7 @@ package builtin
 import (
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/promptgate-ai/promptgate/internal/guard"
 )
@@ -24,6 +25,11 @@ const (
 )
 
 func init() {
+	// Who and when, not what: refused with 403, like v1.
+	guard.Register(guard.Spec{Name: "ip_allowlist", Order: orderPolicy, Status: http.StatusForbidden,
+		Actions: []guard.Action{guard.Block, guard.Log}, New: newIPAllowlist})
+	guard.Register(guard.Spec{Name: "time_window", Order: orderPolicy + 1, Status: http.StatusForbidden,
+		Actions: []guard.Action{guard.Block, guard.Log}, New: newTimeWindow})
 	guard.Register(guard.Spec{Name: "length", Order: orderSize,
 		Actions: []guard.Action{guard.Block, guard.Log}, New: newLength})
 	guard.Register(guard.Spec{Name: "token_saver", Order: orderTransform,

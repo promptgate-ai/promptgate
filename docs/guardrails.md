@@ -116,6 +116,13 @@ rule keeps the running config and names its path
 
 ## Guards
 
+### Access rules
+
+| guard | admits | | |
+|---|---|---|---|
+| `ip_allowlist` | requests from listed IPs and CIDRs, behind trusted reverse proxies too | 403 | [details](guard-access.md#ip_allowlist) |
+| `time_window` | requests during set hours, per weekday and time zone | 403 | [details](guard-access.md#time_window) |
+
 ### `keywords`
 
 Words or phrases that must not be sent.

@@ -2,6 +2,12 @@
 
 Releases are cut by pushing a tag; nothing is uploaded on ordinary pushes.
 
+Before tagging, rename `## [Unreleased]` in `CHANGELOG.md` to the version
+and date. `CHANGELOG.md` keeps the unreleased changes and the latest
+release; when a release is cut, the one before moves to
+`docs/changelog/<minor>.md`, so the file stays short. (GoReleaser's own
+release notes come from the commit log.)
+
 ```bash
 git tag -a v0.1.0 -m "v0.1.0"
 git push origin v0.1.0

@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/promptgate-ai/promptgate/internal/clientip"
 )
 
 // Validate checks the structural rules of a config. Provider names are
@@ -58,6 +60,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Server.MaxBodyBytes < 1024 {
 		errs = append(errs, errors.New("server.max_body_bytes: must be at least 1024"))
+	}
+	if _, err := clientip.ParsePrefixes(c.Server.TrustedProxies); err != nil {
+		errs = append(errs, fmt.Errorf("server.trusted_proxies: %w", err))
 	}
 	switch c.Logging.Console {
 	case ConsoleAuto, ConsoleOn, ConsoleOff:

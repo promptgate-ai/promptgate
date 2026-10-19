@@ -36,6 +36,8 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   German) inspect messages, tool results and
   attachments (text, Office, PDF) before any provider sees them: block,
   mask, redact reversibly or log ([guardrails](docs/guardrails.md)).
+  Keys can be limited to networks and office hours
+  ([access rules](docs/guard-access.md)).
 - **Token saver** — trims agent tool results (escape codes, repeated
   output, oversized logs) before they are billed, without breaking
   prompt caching ([token saver](docs/guard-token-saver.md)).
