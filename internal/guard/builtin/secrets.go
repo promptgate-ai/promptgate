@@ -116,12 +116,24 @@ func (s *secrets) buildIndex() {
 	s.index = guard.NewMultiIndex(words)
 }
 
-// compile accepts RE2 syntax, or /pattern/flags as PromptGate v1 did.
 func (c customSecret) compile() (secretRule, error) {
 	if c.Kind == "" || c.Pattern == "" {
 		return secretRule{}, errors.New("kind and pattern are required")
 	}
-	expr := c.Pattern
+	re, err := compilePattern(c.Pattern)
+	if err != nil {
+		return secretRule{}, err
+	}
+	kw := make([]string, len(c.Keywords))
+	for i, k := range c.Keywords {
+		kw[i] = strings.ToLower(k)
+	}
+	return secretRule{kind: c.Kind, re: re, keywords: kw}, nil
+}
+
+// compilePattern accepts RE2 syntax, or /pattern/flags as PromptGate v1
+// did.
+func compilePattern(expr string) (*regexp.Regexp, error) {
 	if strings.HasPrefix(expr, "/") {
 		if i := strings.LastIndex(expr, "/"); i > 0 {
 			flags := strings.Map(func(r rune) rune {
@@ -136,15 +148,7 @@ func (c customSecret) compile() (secretRule, error) {
 			}
 		}
 	}
-	re, err := regexp.Compile(expr)
-	if err != nil {
-		return secretRule{}, err
-	}
-	kw := make([]string, len(c.Keywords))
-	for i, k := range c.Keywords {
-		kw[i] = strings.ToLower(k)
-	}
-	return secretRule{kind: c.Kind, re: re, keywords: kw}, nil
+	return regexp.Compile(expr)
 }
 
 func (r secretRule) allowed(secret, match, line string) bool {

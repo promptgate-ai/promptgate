@@ -56,6 +56,7 @@ providers:
 # Guardrails inspect requests before any provider sees them.
 # guardrails:
 #   secrets: {}                                 # API keys, tokens, private keys: 422
+#   pii: {}                                     # e-mail, phone, IBAN, card, SSN, IP → [EMAIL] …
 #   keywords: { words: ["Project Falcon"] }      # 422 when found
 #   length: { max_chars: 400000 }
 #   attachments: { unreadable: block }          # or action: block for no files at all

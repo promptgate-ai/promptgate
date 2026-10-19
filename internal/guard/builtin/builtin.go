@@ -18,6 +18,7 @@ const (
 	orderSize
 	orderKeywords
 	orderSecrets
+	orderPII
 )
 
 func init() {
@@ -28,6 +29,8 @@ func init() {
 		Roles:   []string{guard.RoleUser}, New: newKeywords})
 	guard.Register(guard.Spec{Name: "secrets", Order: orderSecrets,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log}, New: newSecrets})
+	guard.Register(guard.Spec{Name: "pii", Order: orderPII,
+		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log}, New: newPII})
 }
 
 // length limits the characters of content in one request.

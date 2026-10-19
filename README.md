@@ -30,8 +30,9 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 - **Keys and limits** — your own provider keys pass through; `pg_` keys use
   server-side keys. Rate limits and daily/monthly budgets per key, model
   and provider; fallback chains when a provider fails.
-- **Guardrails** — keywords, length and a secret scanner (PromptGate rules
-  plus 221 gitleaks formats) inspect messages, tool results and
+- **Guardrails** — keywords, length, a secret scanner (PromptGate rules
+  plus 221 gitleaks formats) and a PII filter (e-mail, phone, IBAN, card,
+  SSN, IP with checksums) inspect messages, tool results and
   attachments (text, Office, PDF) before any provider sees them: block,
   mask or log ([guardrails](docs/guardrails.md)).
 - **Observability** — request log with tokens and cost (`promptgate logs`,

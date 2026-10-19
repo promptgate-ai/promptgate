@@ -42,7 +42,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
-| `guardrails.<guard>` | — | request inspection: `keywords`, `length`, …; overrides per `models.<alias>` and `keys.<key>` — see [guardrails](guardrails.md) |
+| `guardrails.<guard>` | — | request inspection: `keywords`, `length`, `secrets`, `pii`, `attachments`; overrides per `models.<alias>` and `keys.<key>` — see [guardrails](guardrails.md) |
 | `limits.keys/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name — see [rate limits](limits.md) |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |

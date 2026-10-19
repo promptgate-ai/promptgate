@@ -71,3 +71,9 @@ func codeBody(kb int) []byte {
 
 func BenchmarkSecretsCode2KB(b *testing.B)   { benchRulesInspect(b, secretRules, codeBody(2)) }
 func BenchmarkSecretsCode200KB(b *testing.B) { benchRulesInspect(b, secretRules, codeBody(200)) }
+
+var piiRules = config.GuardRules{"pii": {}}
+
+func BenchmarkPII2KB(b *testing.B)       { benchRulesInspect(b, piiRules, chatBody(1, 1000)) }
+func BenchmarkPII200KB(b *testing.B)     { benchRulesInspect(b, piiRules, chatBody(20, 5000)) }
+func BenchmarkPIICode200KB(b *testing.B) { benchRulesInspect(b, piiRules, codeBody(200)) }
