@@ -35,18 +35,31 @@ var dataSources = []struct{ name, use, license, url string }{
 
 type module struct{ path, dir, version string }
 
-// modules lists the non-main modules the binary links, with their
-// source directory in the module cache.
+// targets are the platforms releases are built for (.goreleaser.yaml).
+// Dependencies differ between them — mousetrap on Windows only, isatty
+// not on Linux — and the notices cover every binary we ship.
+var targets = [][2]string{
+	{"linux", "amd64"}, {"linux", "arm64"},
+	{"darwin", "amd64"}, {"darwin", "arm64"},
+	{"windows", "amd64"}, {"windows", "arm64"},
+}
+
+// modules lists the non-main modules the binary links on any target,
+// with their source directory in the module cache.
 func modules(pkg string) ([]module, error) {
-	out, err := exec.Command("go", "list", "-deps", "-f",
-		"{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}", pkg).Output()
-	if err != nil {
-		return nil, err
-	}
 	seen := map[string]module{}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if f := strings.SplitN(line, " ", 3); len(f) == 3 {
-			seen[f[0]] = module{path: f[0], version: f[1], dir: f[2]}
+	for _, t := range targets {
+		cmd := exec.Command("go", "list", "-deps", "-f",
+			"{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}", pkg)
+		cmd.Env = append(os.Environ(), "GOOS="+t[0], "GOARCH="+t[1], "CGO_ENABLED=0")
+		out, err := cmd.Output()
+		if err != nil {
+			return nil, fmt.Errorf("go list for %s/%s: %w", t[0], t[1], err)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if f := strings.SplitN(line, " ", 3); len(f) == 3 {
+				seen[f[0]] = module{path: f[0], version: f[1], dir: f[2]}
+			}
 		}
 	}
 	list := make([]module, 0, len(seen))

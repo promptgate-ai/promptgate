@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `THIRD_PARTY_NOTICES.md` covers the modules of every release target
+  (it missed `mousetrap`, linked into Windows builds only).
 - Guardrails read a message's role even when `content` comes before
   `role` (clients that sort keys); such messages were treated as user
   content, so `roles` settings didn't apply to them.

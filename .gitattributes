@@ -1,0 +1,5 @@
+# Generated files are compared byte for byte (gennotices -check), so
+# checkouts must not turn their line endings into CRLF on Windows.
+THIRD_PARTY_NOTICES.md text eol=lf
+internal/notices/THIRD_PARTY_NOTICES.md text eol=lf
+internal/guard/builtin/secrets.json text eol=lf

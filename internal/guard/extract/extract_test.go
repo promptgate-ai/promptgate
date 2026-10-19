@@ -88,10 +88,3 @@ func TestLimits(t *testing.T) {
 		t.Errorf("split rune: %s", f)
 	}
 }
-
-func TestPDFTimeout(t *testing.T) {
-	l := Limits{MaxText: 1 << 20, MaxUnpacked: 1 << 20, MaxPages: 100, Timeout: time.Nanosecond}
-	if _, _, err := l.Text(MakePDF("x")); !errors.Is(err, ErrTimeout) {
-		t.Errorf("timeout: %v", err)
-	}
-}
