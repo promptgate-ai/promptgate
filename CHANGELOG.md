@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per-user totals. `promptgate budgets` lists the users closest to their
   limits (`--top n`), and with `metrics.user_label` the spend gauges
   include users.
+- **User passed on to the provider** — `users.forward: hashed | plain`
+  sets OpenAI's `safety_identifier` (Embeddings, Completions: `user`) or
+  Anthropic's `metadata.user_id`, so the provider's abuse detection can
+  act on one user instead of the whole API key; also after translation.
+  A value the client set is kept; OpenAI-compatible providers get
+  nothing.
 
 ### Changed
 

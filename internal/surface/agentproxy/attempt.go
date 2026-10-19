@@ -106,14 +106,15 @@ func (x *exchange) target(c selection) (proxy.Target, *translate.Session, *rejec
 		if rej != nil {
 			return t, nil, rej
 		}
-		t.Path, t.RawQuery, t.Body, t.Rewrite = call.Path, call.Query, call.Body, sess.Rewrite
+		t.Path, t.RawQuery, t.Rewrite = call.Path, call.Query, sess.Rewrite
+		t.Body = forwardUser(call.Body, c.provider, t.Path, x.snap.Users.Forwarded(x.user))
 		return t, sess, nil
 	}
 	body, err := x.bodyFor(c)
 	if err != nil {
 		return t, nil, reject(http.StatusBadRequest, "request body is not valid JSON: "+err.Error())
 	}
-	t.Body = body
+	t.Body = forwardUser(body, c.provider, t.Path, x.snap.Users.Forwarded(x.user))
 	t.OnResponse = func(hdr http.Header) io.Writer {
 		x.ev.Tap = usage.NewTap(hdr.Get("Content-Type"))
 		return x.ev.Tap

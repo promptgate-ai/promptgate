@@ -135,6 +135,39 @@ other users and the key carry on. Spend is restored after a restart from
 the daily per-user totals. `promptgate budgets` lists the users closest to
 their limits. See [budgets](budgets.md).
 
+## Passing the user on to the provider
+
+OpenAI and Anthropic watch for abuse. If they can't tell your users
+apart, they act on your whole API key. With `users.forward`, PromptGate
+sets each provider's own end-user field, so they can single out one user:
+
+| provider | field |
+|---|---|
+| OpenAI (Chat, Responses) | `safety_identifier` |
+| OpenAI (Embeddings, legacy Completions) | `user` |
+| Anthropic (Messages) | `metadata.user_id` |
+
+```yaml
+users:
+  forward: hashed                        # off (default) | hashed | plain
+  hash_key: ${PROMPTGATE_USER_HASH_KEY}
+```
+
+`hashed` sends the keyed hash (`u_…`), so the provider never learns your
+ids, and it stays the same across requests and restarts. This mode is
+recommended. `plain` sends the id itself.
+
+- A value the client set itself is kept: an OpenAI `user` or
+  `safety_identifier`, or an Anthropic `metadata` object.
+- Translated requests get the target provider's field, e.g. an Anthropic
+  client on an OpenAI model gets `safety_identifier`.
+- OpenAI-compatible providers (Groq, Mistral, OpenRouter, …) and Gemini or
+  Cohere get nothing: their fields differ, and some reject fields they
+  don't know.
+- The field is added after guardrails have run. With `plain`, an id shaped
+  like an e-mail address reaches the provider even if the PII guard masks
+  e-mail addresses. Use opaque ids or `hashed`.
+
 ## Seeing who used what
 
 ```bash
@@ -169,6 +202,7 @@ users:
   max_length: 128
   log: plain                             # plain | hashed
   hash_key: ${PROMPTGATE_USER_HASH_KEY}  # ≥ 16 characters, needed for hashed
+  forward: off                           # off | hashed | plain
   passthrough: optional                  # optional | required | ignore
 ```
 

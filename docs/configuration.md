@@ -50,6 +50,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `users.max_length` | `128` | longest accepted id |
 | `users.log` | `plain` | `hashed` logs a keyed hash (`u_…`) instead of the id |
 | `users.hash_key` | — | HMAC key for hashed ids, at least 16 characters |
+| `users.forward` | `off` | `hashed` or `plain` sets the provider's own user field (OpenAI `safety_identifier` / `user`, Anthropic `metadata.user_id`) — see [end users](users.md#passing-the-user-on-to-the-provider) |
 | `users.passthrough` | `optional` | user policy for requests with a provider key |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |
