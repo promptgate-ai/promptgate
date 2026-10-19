@@ -16,6 +16,7 @@ var groupColumns = map[string]string{"": "''", "provider": "provider", "model": 
 // Stat aggregates the requests of one group.
 type Stat struct {
 	Group    string
+	Key      string // pg_ key of a user group (UserStats)
 	Requests int64
 	Errors   int64 // status >= 400
 	P50, P95 time.Duration

@@ -18,10 +18,19 @@ type families struct {
 	inFlight, spendUSD, spendTokens, build, start, goroutines, heap           *family
 }
 
-func register(r *registry, buckets []float64) families {
+// register adds every family. With users, requests, tokens and cost get
+// a user label after key.
+func register(r *registry, buckets []float64, users bool) families {
+	owner := []string{"key"}
+	if users {
+		owner = append(owner, "user")
+	}
+	labels := func(head []string, tail ...string) []string {
+		return append(append(append([]string(nil), head...), owner...), tail...)
+	}
 	return families{
 		requests: r.add("promptgate_requests_total", "Requests handled, by final status.",
-			kindCounter, nil, "route", "provider", "model", "key", "status"),
+			kindCounter, nil, labels([]string{"route", "provider", "model"}, "status")...),
 		duration: r.add("promptgate_request_duration_seconds", "Time from request to the last response byte.",
 			kindHistogram, buckets, "route", "provider"),
 		ttfb: r.add("promptgate_time_to_first_byte_seconds", "Time from request to the first response byte.",
@@ -31,9 +40,9 @@ func register(r *registry, buckets []float64) families {
 		attempts: r.add("promptgate_fallback_attempts_total", "Failed attempts that triggered a fallback, by provider and reason.",
 			kindCounter, nil, "provider", "reason"),
 		tokens: r.add("promptgate_tokens_total", "Tokens reported by providers.",
-			kindCounter, nil, "provider", "model", "key", "type"),
+			kindCounter, nil, labels([]string{"provider", "model"}, "type")...),
 		cost: r.add("promptgate_cost_usd_total", "Estimated spend in USD from the configured prices.",
-			kindCounter, nil, "provider", "model", "key"),
+			kindCounter, nil, labels([]string{"provider", "model"})...),
 		guard: r.add("promptgate_guardrail_findings_total", "Guardrail findings by guard, action (blocked, masked, redacted, trimmed, logged) and kind.",
 			kindCounter, nil, "guard", "action", "kind"),
 		saved: r.add("promptgate_token_saver_bytes_total", "Bytes the token saver removed from requests (mode applied), or would have (mode dry_run).",

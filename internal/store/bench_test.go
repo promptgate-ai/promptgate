@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -13,8 +14,14 @@ import (
 )
 
 // BenchmarkWriterThroughput measures sustained rows/s through the queue,
-// usage parsing, pricing and batched inserts.
+// usage parsing, pricing and batched inserts — without end users, and
+// with 10,000 of them (every row also updates user_daily).
 func BenchmarkWriterThroughput(b *testing.B) {
+	b.Run("no-users", func(b *testing.B) { writerThroughput(b, 0) })
+	b.Run("10k-users", func(b *testing.B) { writerThroughput(b, 10000) })
+}
+
+func writerThroughput(b *testing.B, users int) {
 	w, err := Open(filepath.Join(b.TempDir(), "bench.db"), Options{
 		QueueSize: 1 << 20,
 		Cost:      func(e event.Event) (float64, bool) { u := e.Usage(); return float64(u.Total()) * 1e-6, true },
@@ -25,6 +32,9 @@ func BenchmarkWriterThroughput(b *testing.B) {
 	events := make([]event.Event, b.N)
 	for i := range events {
 		events[i] = ev("openai", "gpt-4o-mini", 200, time.Millisecond, 12, 20) // fresh tap each
+		if users > 0 {
+			events[i].User = "user-" + strconv.Itoa(i%users)
+		}
 	}
 	b.ResetTimer()
 	start := time.Now()

@@ -16,25 +16,36 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
 // followInterval is how often `logs --follow` polls for new rows.
 var followInterval = 500 * time.Millisecond
 
-func (a *App) openLog() (*store.Reader, error) {
+// openLog opens the request log of the effective config, which it also
+// returns.
+func (a *App) openLog() (*store.Reader, *config.Config, error) {
 	l, err := a.load()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	path, err := a.logPath(l.cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if path == "" {
-		return nil, errors.New("the request log is disabled (logging.store: off)")
+		return nil, nil, errors.New("the request log is disabled (logging.store: off)")
 	}
-	return store.OpenReader(path)
+	r, err := store.OpenReader(path)
+	return r, l.cfg, err
+}
+
+// loggedUser is how the log stores id: as is, or hashed with
+// users.log: hashed — so --user takes the id clients send either way.
+func loggedUser(cfg *config.Config, id string) string {
+	return identity.New(cfg.Users).Logged(identity.User{ID: id})
 }
 
 func newLogsCommand(app *App) *cobra.Command {
@@ -50,11 +61,14 @@ func newLogsCommand(app *App) *cobra.Command {
 		Short: "Show recent requests from the request log",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			r, err := app.openLog()
+			r, cfg, err := app.openLog()
 			if err != nil {
 				return err
 			}
 			defer r.Close()
+			if f.User != "" {
+				f.User = loggedUser(cfg, f.User)
+			}
 			if since > 0 {
 				f.Since = time.Now().Add(-since)
 			}
@@ -78,6 +92,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.Provider, "provider", "", "filter by provider")
 	fl.StringVar(&f.Model, "model", "", "filter by model")
 	fl.StringVar(&f.Key, "key", "", "filter by pg_ key name")
+	fl.StringVar(&f.User, "user", "", "filter by end user id")
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
@@ -123,6 +138,7 @@ type jsonRow struct {
 	Provider   string    `json:"provider"`
 	Model      string    `json:"model"`
 	Key        string    `json:"key,omitempty"`
+	User       string    `json:"user,omitempty"`
 	Stream     bool      `json:"stream"`
 	Status     int       `json:"status"`
 	TTFBMs     float64   `json:"ttfb_ms"`
@@ -141,7 +157,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.Stream, r.Status,
+			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Stream, r.Status,
 				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}
@@ -161,8 +177,12 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		if r.Guard != "" && r.Error == "" { // a block's error already says why
 			note = strings.TrimSpace(note + "  " + r.Guard)
 		}
+		who := r.Key
+		if r.User != "" {
+			who = strings.TrimSpace(r.Key + " user=" + r.User)
+		}
 		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
-			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, r.Key, note)
+			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, who, note)
 	}
 	return w.Flush()
 }

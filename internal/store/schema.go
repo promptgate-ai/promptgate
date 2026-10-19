@@ -67,6 +67,24 @@ var migrations = []string{
 	// v3: what guardrails found ("pii: masked email×2"); kinds and
 	// counts only, never the matched text.
 	`ALTER TABLE requests ADD COLUMN guard TEXT NOT NULL DEFAULT '';`,
+
+	// v4: the end user a request is for, and per-user daily totals —
+	// stats and budget restore per user without scanning requests, and
+	// without multiplying the per-minute rollups by the number of users.
+	`ALTER TABLE requests ADD COLUMN user_id TEXT NOT NULL DEFAULT '';
+	CREATE TABLE user_daily (
+		day           TEXT    NOT NULL,          -- YYYY-MM-DD in the budget time zone
+		key_name      TEXT    NOT NULL,
+		user_id       TEXT    NOT NULL,
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		PRIMARY KEY (day, key_name, user_id)
+	) WITHOUT ROWID;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

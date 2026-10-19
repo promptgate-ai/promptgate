@@ -2,8 +2,8 @@
 
 One key usually serves many people: a SaaS backend with thousands of
 customers, a team behind one agent. PromptGate can tell them apart. Each
-request names the end user it is for, and the console shows it next to
-the key.
+request names the end user it is for. The console, the request log and
+`promptgate stats` show it next to the key.
 
 ```text
 10:42:13 200 openai gpt-4o-mini  sse ttfb 270µs total 1.20s 4.1KB  120→30 tok  $0.000420  key=shop  user=customer-4711
@@ -106,6 +106,31 @@ keys:
 users:
   passthrough: optional     # the same policy for requests with a provider key
 ```
+
+## Seeing who used what
+
+```bash
+promptgate logs --user customer-4711          # that user's requests
+promptgate stats --by user --since 168h       # requests, tokens and cost per user
+promptgate stats --by user --key shop --top 10
+```
+
+```text
+       USER  KEY  REQUESTS  ERRORS  TOKENS IN  TOKENS OUT     COST
+     ana-17  shop       412       3      98214       21007  $1.8420
+customer-42  shop       118       0      30551        6120  $0.5530
+```
+
+`stats --by user` reads daily totals kept per key and user, so it stays
+fast with many users. It counts whole days in `budgets.timezone` and keeps
+them for `logging.stats_retention`. `logs --user` takes the id clients
+send, even when the log stores hashes. The log writer keeps up with
+about 65,000 requests per second spread over 10,000 users (155,000 without
+users), well above what one gateway serves.
+
+For Prometheus, `metrics.user_label: true` adds a `user` label to the
+request, token and cost counters. That label is off by default because
+every user becomes a new series ([metrics](metrics.md#cardinality)).
 
 ## Configuration
 

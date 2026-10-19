@@ -151,7 +151,7 @@ func TestSpendGauges(t *testing.T) {
 func TestFullQueueRecordsInline(t *testing.T) {
 	// No loop goroutine and an unbuffered queue: Observe must not block.
 	reg := newRegistry(10, nil)
-	c := &Collector{reg: reg, queue: make(chan event.Event), m: register(reg, []float64{1})}
+	c := &Collector{reg: reg, queue: make(chan event.Event), m: register(reg, []float64{1}, false)}
 	c.Observe(served("m", "", 200, `{}`))
 	var b bytes.Buffer
 	_ = c.WriteTo(&b)
@@ -168,5 +168,25 @@ func TestOverflowIsLogged(t *testing.T) {
 	got := text(t, c)
 	if !strings.Contains(got, `model="_overflow"`) || !strings.Contains(logged.String(), "promptgate_requests_total") {
 		t.Errorf("overflow:\n%s\nlog: %s", got, logged.String())
+	}
+}
+
+func TestUserLabel(t *testing.T) {
+	cost := func(event.Event) (float64, bool) { return 0.5, true }
+	usageBody := `{"usage":{"input_tokens":10,"output_tokens":2}}`
+	e := served("claude", "shop", 200, usageBody)
+	e.User = "alice"
+	c := newCollector(t, Options{Cost: cost, UserLabel: true})
+	c.Observe(e)
+	wantLines(t, text(t, c),
+		`promptgate_requests_total{route="/v1/messages",provider="anthropic",model="claude",key="shop",user="alice",status="200"} 1`,
+		`promptgate_tokens_total{provider="anthropic",model="claude",key="shop",user="alice",type="input"} 10`,
+		`promptgate_cost_usd_total{provider="anthropic",model="claude",key="shop",user="alice"} 0.5`,
+	)
+	// Off by default: no user label anywhere.
+	c = newCollector(t, Options{Cost: cost})
+	c.Observe(e)
+	if got := text(t, c); strings.Contains(got, "user=") {
+		t.Errorf("user label without user_label:\n%s", got)
 	}
 }

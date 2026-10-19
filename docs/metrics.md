@@ -58,6 +58,10 @@ Label values:
   resolution, so an alias `fast` shows up as e.g. `groq` /
   `llama-3.3-70b`. Both are empty for requests refused before routing.
 - `key` is the `pg_` key name; empty for passthrough keys.
+- `user` (only with `metrics.user_label: true`) follows `key` on
+  `promptgate_requests_total`, `promptgate_tokens_total` and
+  `promptgate_cost_usd_total`: the [end user](users.md), hashed with
+  `users.log: hashed`, empty when none was named.
 
 ## Cardinality
 
@@ -65,6 +69,11 @@ Label values:
 unbounded label combinations. `max_series` caps each metric: once
 reached, further new combinations are counted in one series whose labels
 are all `_overflow`, and a warning is logged once. Totals stay correct.
+
+The user label is off by default for the same reason: every end user is a
+new series. Turn it on for tens or hundreds of users. With thousands, use
+`promptgate stats --by user` instead, which reads daily totals from the
+request log.
 
 ## Example queries
 

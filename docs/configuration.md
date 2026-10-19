@@ -60,6 +60,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `metrics.path` | `/metrics` | path the metrics are served on |
 | `metrics.token` | — | when set, scrapers must send `Authorization: Bearer <token>` |
 | `metrics.max_series` | `10000` | label combinations per metric; more are counted as `_overflow` |
+| `metrics.user_label` | `false` | add the [end user](users.md) as a label to request, token and cost counters; mind cardinality |
 | `metrics.buckets` | 5 ms … 300 s | latency histogram bounds in seconds, strictly increasing |
 | `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 

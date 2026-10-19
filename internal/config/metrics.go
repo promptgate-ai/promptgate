@@ -23,6 +23,9 @@ type Metrics struct {
 	// are folded into a single "_overflow" series. Model names come from
 	// clients, so this bounds memory.
 	MaxSeries int `yaml:"max_series"`
+	// UserLabel adds the end user to the request, token and cost
+	// counters. Off by default: every user is a new series.
+	UserLabel bool `yaml:"user_label"`
 	// Buckets are the latency histogram bounds in seconds.
 	Buckets []float64 `yaml:"buckets"`
 }

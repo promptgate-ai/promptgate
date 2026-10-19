@@ -5,15 +5,20 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
 type statJSON struct {
 	Group    string  `json:"group,omitempty"`
+	Key      string  `json:"key,omitempty"`
 	Requests int64   `json:"requests"`
 	Errors   int64   `json:"errors"`
 	P50Ms    float64 `json:"p50_ms"`
@@ -29,6 +34,8 @@ func newStatsCommand(app *App) *cobra.Command {
 	var (
 		since  time.Duration
 		by     string
+		key    string
+		top    int
 		asJSON bool
 	)
 	cmd := &cobra.Command{
@@ -36,19 +43,28 @@ func newStatsCommand(app *App) *cobra.Command {
 		Short: "Summarise requests, latency, tokens and cost",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			r, err := app.openLog()
+			if key != "" && by != "user" {
+				return errors.New("--key works with --by user")
+			}
+			r, cfg, err := app.openLog()
 			if err != nil {
 				return err
 			}
 			defer r.Close()
-			stats, err := r.Stats(cmd.Context(), time.Now().Add(-since), by)
+			var stats []store.Stat
+			if by == "user" {
+				loc, _ := cfg.Budgets.Location() // validated on load
+				stats, err = r.UserStats(cmd.Context(), time.Now().Add(-since), loc, key, top)
+			} else if stats, err = r.Stats(cmd.Context(), time.Now().Add(-since), by); top > 0 && len(stats) > top {
+				stats = stats[:top]
+			}
 			if err != nil {
 				return err
 			}
 			if asJSON {
 				out := make([]statJSON, 0, len(stats))
 				for _, s := range stats {
-					out = append(out, statJSON{s.Group, s.Requests, s.Errors, ms(s.P50), ms(s.P95), ms(s.TTFB50),
+					out = append(out, statJSON{s.Group, s.Key, s.Requests, s.Errors, ms(s.P50), ms(s.P95), ms(s.TTFB50),
 						s.Input, s.Output, s.Cost, s.Unpriced})
 				}
 				return json.NewEncoder(app.Out).Encode(out)
@@ -56,6 +72,9 @@ func newStatsCommand(app *App) *cobra.Command {
 			if len(stats) == 0 {
 				_, err := fmt.Fprintf(app.Out, "No requests in the last %s.\n", since)
 				return err
+			}
+			if by == "user" {
+				return printUserStats(app.Out, stats)
 			}
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', tabwriter.AlignRight)
 			header := "REQUESTS\tERRORS\tP50\tP95\tTTFB P50\tTOKENS IN\tTOKENS OUT\tCOST\t"
@@ -71,19 +90,40 @@ func newStatsCommand(app *App) *cobra.Command {
 					}
 					fmt.Fprintf(w, "%s\t", group)
 				}
-				cost := fmt.Sprintf("$%.4f", s.Cost)
-				if s.Unpriced > 0 {
-					cost += fmt.Sprintf(" (+%d unpriced)", s.Unpriced)
-				}
 				fmt.Fprintf(w, "%d\t%d\t%s\t%s\t%s\t%d\t%d\t%s\t\n", s.Requests, s.Errors,
-					fmtDur(s.P50), fmtDur(s.P95), fmtDur(s.TTFB50), s.Input, s.Output, cost)
+					fmtDur(s.P50), fmtDur(s.P95), fmtDur(s.TTFB50), s.Input, s.Output, fmtCost(s))
 			}
 			return w.Flush()
 		},
 	}
 	fl := cmd.Flags()
 	fl.DurationVar(&since, "since", 24*time.Hour, "time window, e.g. 1h or 168h")
-	fl.StringVar(&by, "by", "", "group by provider, model or key")
+	fl.StringVar(&by, "by", "", "group by provider, model, key or user (whole days, biggest spenders first)")
+	fl.StringVar(&key, "key", "", "with --by user: only this pg_ key's users")
+	fl.IntVar(&top, "top", 0, "show only the first n groups")
 	fl.BoolVar(&asJSON, "json", false, "print as JSON")
 	return cmd
+}
+
+func fmtCost(s store.Stat) string {
+	cost := fmt.Sprintf("$%.4f", s.Cost)
+	if s.Unpriced > 0 {
+		cost += fmt.Sprintf(" (+%d unpriced)", s.Unpriced)
+	}
+	return cost
+}
+
+// printUserStats lists per-user totals; they come from daily sums, so
+// there are no latency columns.
+func printUserStats(out io.Writer, stats []store.Stat) error {
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(w, "USER\tKEY\tREQUESTS\tERRORS\tTOKENS IN\tTOKENS OUT\tCOST\t")
+	for _, s := range stats {
+		key := s.Key
+		if key == "" {
+			key = "(passthrough)"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%d\t%s\t\n", s.Group, key, s.Requests, s.Errors, s.Input, s.Output, fmtCost(s))
+	}
+	return w.Flush()
 }

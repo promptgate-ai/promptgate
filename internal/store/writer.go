@@ -25,6 +25,9 @@ type Options struct {
 	Retention  time.Duration // rows older than this are pruned (0 keeps all)
 	// StatsRetention is the same for the per-minute rollups (0 keeps all).
 	StatsRetention time.Duration
+	// Location sets where per-user days start (budgets.timezone); UTC
+	// when nil.
+	Location *time.Location
 	// Cost prices an event; ok is false when the model has no price.
 	Cost func(event.Event) (usd float64, ok bool)
 	Log  *slog.Logger
@@ -39,6 +42,9 @@ func (o *Options) defaults() {
 	}
 	if o.FlushEvery <= 0 {
 		o.FlushEvery = 100 * time.Millisecond
+	}
+	if o.Location == nil {
+		o.Location = time.UTC
 	}
 	if o.Cost == nil {
 		o.Cost = func(event.Event) (float64, bool) { return 0, false }
@@ -59,6 +65,7 @@ type Writer struct {
 	reported   int64
 	lastReport time.Time
 	agg        *rollups
+	users      userDays // per batch
 	done       chan struct{}
 	once       sync.Once
 }
@@ -78,7 +85,7 @@ func Open(path string, opts Options) (*Writer, error) {
 		db.Close()
 		return nil, err
 	}
-	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups()}
+	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups(), users: userDays{}}
 	go w.loop()
 	return w, nil
 }
@@ -137,9 +144,9 @@ func (w *Writer) loop() {
 const rowsPerInsert = 32
 
 const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
-	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard) VALUES `
+	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id) VALUES `
 
-const rowPlaceholders = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+const rowPlaceholders = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 func insertSQL(rows int) string {
 	return insertHead + strings.TrimSuffix(strings.Repeat(rowPlaceholders+",", rows), ",")
@@ -167,12 +174,13 @@ func (w *Writer) insert(batch []event.Event) error {
 		return err
 	}
 	defer tx.Rollback() // no-op after Commit
+	clear(w.users)      // left over only if the previous batch failed
 	full, err := tx.Prepare(insertSQL(rowsPerInsert))
 	if err != nil {
 		return err
 	}
 	defer full.Close()
-	args := make([]any, 0, rowsPerInsert*15)
+	args := make([]any, 0, rowsPerInsert*18)
 	for start := 0; start < len(batch); start += rowsPerInsert {
 		chunk := batch[start:min(start+rowsPerInsert, len(batch))]
 		args = args[:0]
@@ -182,6 +190,7 @@ func (w *Writer) insert(batch []event.Event) error {
 			if err := w.agg.add(tx, x); err != nil {
 				return err
 			}
+			w.users.add(e, x, w.opts.Location)
 		}
 		if len(chunk) == rowsPerInsert {
 			_, err = full.Exec(args...)
@@ -193,6 +202,9 @@ func (w *Writer) insert(batch []event.Event) error {
 		}
 	}
 	if err := w.agg.write(tx); err != nil {
+		return err
+	}
+	if err := w.users.write(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -219,7 +231,7 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 		cost: usd, priced: priced, duration: e.Duration, ttfb: e.TTFB,
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
-		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard), x
+		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User), x
 }
 
 // rollupWindow is how long minute aggregates stay in memory after their
@@ -248,6 +260,10 @@ func (w *Writer) prune() {
 		cutoff := time.Now().Add(-r).Unix() / 60
 		if _, err := w.db.Exec(`DELETE FROM rollups WHERE minute < ?`, cutoff); err != nil {
 			w.opts.Log.Error("stats prune failed", "err", err)
+		}
+		day := Day(time.Now().Add(-r), w.opts.Location)
+		if _, err := w.db.Exec(`DELETE FROM user_daily WHERE day < ?`, day); err != nil {
+			w.opts.Log.Error("user stats prune failed", "err", err)
 		}
 	}
 	if w.opts.Retention <= 0 {

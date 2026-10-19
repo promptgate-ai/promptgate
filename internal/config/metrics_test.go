@@ -11,7 +11,7 @@ import (
 
 func TestMetricsDefaultsAndYAML(t *testing.T) {
 	d := Default().Metrics
-	if d.Enabled() || d.Path != "/metrics" || d.MaxSeries != DefaultMetricsMaxSeries || !slices.Equal(d.Buckets, DefaultBuckets) {
+	if d.Enabled() || d.UserLabel || d.Path != "/metrics" || d.MaxSeries != DefaultMetricsMaxSeries || !slices.Equal(d.Buckets, DefaultBuckets) {
 		t.Errorf("defaults = %+v", d)
 	}
 	path := write(t, `metrics:
@@ -19,6 +19,7 @@ func TestMetricsDefaultsAndYAML(t *testing.T) {
   path: /prom
   token: ${TOK}
   max_series: 50
+  user_label: true
   buckets: [0.5, 1, 5]
 `)
 	cfg, _, err := Load(Options{Path: path, Getenv: env(map[string]string{"TOK": "t0k"})})
@@ -26,7 +27,7 @@ func TestMetricsDefaultsAndYAML(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := cfg.Metrics
-	if !m.Enabled() || m.Listen != "127.0.0.1:9464" || m.Path != "/prom" || m.Token != "t0k" || m.MaxSeries != 50 || len(m.Buckets) != 3 {
+	if !m.Enabled() || m.Listen != "127.0.0.1:9464" || m.Path != "/prom" || m.Token != "t0k" || m.MaxSeries != 50 || !m.UserLabel || len(m.Buckets) != 3 {
 		t.Errorf("metrics = %+v", m)
 	}
 	if (Metrics{Listen: "off"}).Enabled() {

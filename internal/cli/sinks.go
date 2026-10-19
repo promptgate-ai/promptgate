@@ -72,8 +72,9 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		return nil, err
 	}
 	if path != "" {
+		loc, _ := cfg.Budgets.Location() // validated on load
 		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(),
-			StatsRetention: cfg.Logging.StatsRetention.Std(), Cost: cost, Log: log})
+			StatsRetention: cfg.Logging.StatsRetention.Std(), Location: loc, Cost: cost, Log: log})
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +90,7 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 	s.closers = append(s.closers, s.budgets.Close)
 	var collect event.Observer
 	if m := cfg.Metrics; m.Enabled() {
-		s.metrics = metrics.New(metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries,
+		s.metrics = metrics.New(metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
 			Cost: cost, Budgets: s.budgets, Log: log})
 		s.closers = append(s.closers, s.metrics.Close)
 		collect = s.metrics.Observe

@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a user and a key held by end users can't claim one. An invalid header
   gets 400 in the client's error format; the header is never forwarded.
   `users.log: hashed` keeps only a keyed hash. See `docs/users.md`.
+- **Usage per end user** — the request log stores the user
+  (schema v4, migrated on start), `promptgate logs --user <id>` filters by
+  it, and `promptgate stats --by user [--key k] [--top n]` lists requests,
+  tokens and cost per user from new daily per-user totals, which stay
+  fast with many users and keep for `logging.stats_retention`.
+  `metrics.user_label: true` adds a `user` label to the request, token
+  and cost counters (off by default: every user is a series). `stats`
+  also gains `--top n`.
 
 ### Changed
 

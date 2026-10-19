@@ -19,6 +19,8 @@ import (
 type Options struct {
 	Buckets   []float64 // latency histogram bounds in seconds
 	MaxSeries int       // label combinations per metric
+	// UserLabel adds the end user to requests, tokens and cost.
+	UserLabel bool
 	// Cost prices an event (the function the request log uses).
 	Cost func(event.Event) (float64, bool)
 	// Budgets, when set, exports the spend of the current day and month.
@@ -32,6 +34,7 @@ type Collector struct {
 	reg      *registry
 	cost     func(event.Event) (float64, bool)
 	budgets  *budget.Tracker
+	users    bool
 	queue    chan event.Event
 	flush    chan chan struct{}
 	done     chan struct{}
@@ -52,9 +55,9 @@ func New(o Options) *Collector {
 		log.Warn("metric has too many label combinations; further ones are counted as _overflow",
 			"metric", name, "max_series", o.MaxSeries)
 	})
-	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets,
+	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets, users: o.UserLabel,
 		queue: make(chan event.Event, 8192), flush: make(chan chan struct{}),
-		done: make(chan struct{}), start: time.Now(), now: time.Now, m: register(reg, o.Buckets)}
+		done: make(chan struct{}), start: time.Now(), now: time.Now, m: register(reg, o.Buckets, o.UserLabel)}
 	go c.loop()
 	return c
 }
@@ -111,7 +114,8 @@ func (c *Collector) record(e event.Event) {
 	r, m := c.reg, &c.m
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.inc(m.requests, 1, e.Route, e.Provider, e.Model, e.Key, status)
+	var buf [7]string
+	r.inc(m.requests, 1, append(c.owner(append(buf[:0], e.Route, e.Provider, e.Model), e), status)...)
 	r.observe(m.duration, e.Duration.Seconds(), e.Route, e.Provider)
 	if e.TTFB > 0 {
 		r.observe(m.ttfb, e.TTFB.Seconds(), e.Route, e.Provider)
@@ -137,12 +141,20 @@ func (c *Collector) record(e event.Event) {
 		n    int64
 	}{{"input", u.Input}, {"output", u.Output}, {"cache_read", u.CacheRead}, {"cache_write", u.CacheWrite}} {
 		if t.n > 0 {
-			r.inc(m.tokens, float64(t.n), e.Provider, e.Model, e.Key, t.kind)
+			r.inc(m.tokens, float64(t.n), append(c.owner(append(buf[:0], e.Provider, e.Model), e), t.kind)...)
 		}
 	}
 	if priced && usd > 0 {
-		r.inc(m.cost, usd, e.Provider, e.Model, e.Key)
+		r.inc(m.cost, usd, c.owner(append(buf[:0], e.Provider, e.Model), e)...)
 	}
+}
+
+// owner appends the key label and, with UserLabel, the user label.
+func (c *Collector) owner(dst []string, e event.Event) []string {
+	if c.users {
+		return append(dst, e.Key, e.User)
+	}
+	return append(dst, e.Key)
 }
 
 // statuses caches the label text of every HTTP status code.
