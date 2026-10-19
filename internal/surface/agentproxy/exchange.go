@@ -12,6 +12,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 	"github.com/promptgate-ai/promptgate/internal/llm"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
@@ -28,11 +29,12 @@ type exchange struct {
 	ev     event.Event
 	dec    auth.Decision
 	body   []byte             // as received; rewritten per attempt
-	fields [2]jsonsniff.Field // model, stream
-	sel    selection          // the candidate being tried
-	alias  *snapshot.Alias    // the alias the client asked for, if any
-	cands  []selection        // primary first, then fallbacks
-	taken  []ratelimit.Key    // rate tokens to refund if nothing is sent
+	fields [5]jsonsniff.Field // sniffKeys
+	user   identity.User
+	sel    selection       // the candidate being tried
+	alias  *snapshot.Alias // the alias the client asked for, if any
+	cands  []selection     // primary first, then fallbacks
+	taken  []ratelimit.Key // rate tokens to refund if nothing is sent
 	// unusable says why admit dropped fallbacks, for failure messages.
 	unusable []string
 	// canon is the decoded request, set on the first translated attempt.
@@ -70,8 +72,12 @@ func authenticate(_ *Handler, x *exchange) *rejection {
 	return nil
 }
 
+// sniffKeys are the top-level members read in one pass over the body:
+// model and stream, then identity.BodyFields.
+var sniffKeys = []string{"model", "stream", "safety_identifier", "user", "metadata"}
+
 // readBody buffers the request body (sized from Content-Length) and
-// sniffs model and stream without decoding the document.
+// sniffs sniffKeys without decoding the document.
 func readBody(_ *Handler, x *exchange) *rejection {
 	r, limit := x.r, x.snap.Config.Server.MaxBodyBytes
 	if r.Body == nil || r.Method == http.MethodGet {
@@ -93,9 +99,11 @@ func readBody(_ *Handler, x *exchange) *rejection {
 		return reject(http.StatusBadRequest, "could not read request body")
 	}
 	x.body = buf.Bytes()
-	if len(x.body) > 0 && jsonsniff.FindInto(x.body, x.fields[:], "model", "stream") == nil {
+	if len(x.body) > 0 && jsonsniff.FindInto(x.body, x.fields[:], sniffKeys...) == nil {
 		x.ev.Model, _ = x.fields[0].String(x.body)
 		x.ev.Stream = x.fields[1].Bool(x.body)
+	} else {
+		x.fields = [5]jsonsniff.Field{} // not JSON: nothing was found
 	}
 	return nil
 }

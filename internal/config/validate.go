@@ -121,7 +121,7 @@ func validateKeys(keys []Key) []error {
 		if !validKeyHash(k.Hash) {
 			errs = append(errs, fmt.Errorf("keys[%d] (%s): hash must be sha256:<64 hex chars>", i, k.Name))
 		}
-		if err := k.Users.validate(); err != nil {
+		if err := k.Users.Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("keys[%d] (%s): users: %w", i, k.Name, err))
 		}
 	}

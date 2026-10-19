@@ -64,6 +64,7 @@ func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
 
 func newKeysCreate(app *App) *cobra.Command {
 	var providers []string
+	var users string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a key and print it once",
@@ -82,11 +83,18 @@ func newKeysCreate(app *App) *cobra.Command {
 					return fmt.Errorf("unknown provider %q (available: %s)", p, strings.Join(app.Catalog.Names(), ", "))
 				}
 			}
+			policy := config.UserPolicy(users)
+			if policy == config.UsersOptional {
+				policy = "" // the default stays out of keys.yaml
+			}
+			if err := policy.Validate(); err != nil {
+				return fmt.Errorf("--users: %w", err)
+			}
 			plain, hash, err := auth.Generate()
 			if err != nil {
 				return err
 			}
-			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers})
+			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Users: policy})
 			if err := kf.save(); err != nil {
 				return err
 			}
@@ -94,6 +102,8 @@ func newKeysCreate(app *App) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringSliceVar(&providers, "provider", nil, "restrict the key to these providers (repeatable)")
+	cmd.Flags().StringVar(&users, "users", "optional",
+		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")
 	return cmd
 }
 
@@ -113,6 +123,7 @@ type keyRow struct {
 	Name      string   `json:"name"`
 	Source    string   `json:"source"`
 	Providers []string `json:"providers"`
+	Users     string   `json:"users"`
 	Status    string   `json:"status"`
 }
 
@@ -141,7 +152,11 @@ func newKeysList(app *App) *cobra.Command {
 				if k.Disabled {
 					status = "revoked"
 				}
-				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Status: status})
+				users := string(k.Users)
+				if users == "" {
+					users = string(config.UsersOptional)
+				}
+				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Users: users, Status: status})
 			}
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(rows)
@@ -151,13 +166,13 @@ func newKeysList(app *App) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tSOURCE")
+			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tUSERS\tSOURCE")
 			for _, r := range rows {
 				prov := strings.Join(r.Providers, ", ")
 				if prov == "" {
 					prov = "all"
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, r.Status, prov, r.Source)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, prov, r.Users, r.Source)
 			}
 			return w.Flush()
 		},

@@ -11,6 +11,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 )
 
 func resolver(t testing.TB, edit func(*config.Users)) *Resolver {
@@ -164,8 +165,9 @@ func BenchmarkFrom(b *testing.B) {
 	h := hdr("Content-Type", "application/json")
 	b.Run("header", func(b *testing.B) {
 		hh := hdr("X-PromptGate-User", "customer-4711")
+		var none [3]jsonsniff.Field // as the proxy passes them: sniffed already
 		for b.Loop() {
-			_, _ = r.From(hh, body, config.UsersOptional)
+			_, _ = r.FromFields(hh, body, &none, config.UsersOptional)
 		}
 	})
 	b.Run("body-2KB", func(b *testing.B) {

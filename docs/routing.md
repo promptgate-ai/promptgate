@@ -120,7 +120,8 @@ keys are never used anonymously. See [configuration](configuration.md#auth-modes
 Manage `pg_` keys with `promptgate keys create <name> [--provider openai]`,
 `list`, `revoke`, `enable` and `delete` — changes take effect within seconds,
 no restart needed. Per-key request rates are set under
-[`limits:`](limits.md).
+[`limits:`](limits.md). One key can serve many people: requests name their
+[end user](users.md), and `--users required` makes that mandatory.
 
 Errors come back in the shape your SDK expects (OpenAI or Anthropic), and
 every response carries `X-PromptGate-Provider` naming the upstream.

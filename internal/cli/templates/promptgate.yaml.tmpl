@@ -46,6 +46,14 @@ providers:
 #   providers:
 #     openai: { requests: 50/s, burst: 20 }
 
+# End users: requests name who they are for with the X-PromptGate-User
+# header or the SDK's own field (OpenAI user / safety_identifier,
+# Anthropic metadata.user_id). Keys choose optional, required or ignore.
+# users:
+#   sources: [header, openai, anthropic]
+#   log: hashed                            # store a keyed hash, not the id
+#   hash_key: ${PROMPTGATE_USER_HASH_KEY}
+
 # Budgets (402 when used up): per day and month, in USD and/or tokens.
 # budgets:
 #   timezone: UTC

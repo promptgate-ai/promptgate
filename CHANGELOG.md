@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **End users** — a request can name the end user it is for: the
+  `X-PromptGate-User` header, or the provider's own body field (OpenAI
+  `safety_identifier` / `user`, Anthropic `metadata.user_id`), in a
+  configurable order (`users.sources`). The id shows in the console as
+  `user=…`. Each key decides with `users: optional | required | ignore`
+  (`promptgate keys create --users required`), so a backend key must name
+  a user and a key held by end users can't claim one. An invalid header
+  gets 400 in the client's error format; the header is never forwarded.
+  `users.log: hashed` keeps only a keyed hash. See `docs/users.md`.
+
 ### Changed
 
 - **Faster request parsing** — reading `model` and `stream` from a request

@@ -13,6 +13,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/pricing"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 )
@@ -29,6 +30,8 @@ type Snapshot struct {
 	Guards    *Guards
 	// TrustedProxies may name the client in X-Forwarded-For.
 	TrustedProxies []netip.Prefix
+	// Users reads the end user a request is for.
+	Users *identity.Resolver
 }
 
 // Build resolves providers and indexes keys for cfg.
@@ -66,5 +69,5 @@ func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string)
 		return nil, fmt.Errorf("server.trusted_proxies: %w", err)
 	}
 	return &Snapshot{Config: cfg, Providers: providers, Keys: keys, Pricing: prices, Aliases: aliases,
-		Limits: limits, Budgets: budgets, Guards: guards, TrustedProxies: trusted}, nil
+		Limits: limits, Budgets: budgets, Guards: guards, TrustedProxies: trusted, Users: identity.New(cfg.Users)}, nil
 }

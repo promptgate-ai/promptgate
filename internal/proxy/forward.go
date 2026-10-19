@@ -33,6 +33,10 @@ type Target struct {
 	// APIKey is sent with Auth; empty sends no credential.
 	APIKey string
 	Auth   catalog.AuthScheme
+	// Withhold is one more client header not to forward, in canonical
+	// form — the configured user id header (X-PromptGate-* headers are
+	// never forwarded anyway).
+	Withhold string
 	// OnResponse, when set, is called with the upstream response headers
 	// and may return a writer that receives a copy of every body chunk
 	// (e.g. a usage tap). It runs on the request goroutine; keep it cheap.
@@ -95,7 +99,7 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 	if err != nil {
 		return Result{}, err
 	}
-	copyRequestHeaders(out.Header, r.Header, t.Rewrite != nil)
+	copyRequestHeaders(out.Header, r.Header, t.Rewrite != nil, t.Withhold)
 	for k, v := range t.Provider.Headers {
 		if out.Header.Get(k) == "" { // client-sent values (e.g. anthropic-version) win
 			out.Header.Set(k, v)

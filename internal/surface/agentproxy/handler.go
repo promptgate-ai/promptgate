@@ -41,7 +41,7 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 		// that passed authentication, guardrails before any provider is
 		// chosen, and rate limits only for requests that would otherwise
 		// be served (a refusal costs no token).
-		stages: []stage{authenticate, readBody, resolve, inspect, admit, checkBudget, limit},
+		stages: []stage{authenticate, readBody, identify, resolve, inspect, admit, checkBudget, limit},
 	}
 	for _, o := range opts {
 		o(h)

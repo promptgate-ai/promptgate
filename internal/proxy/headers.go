@@ -28,10 +28,11 @@ var requestDrop = map[string]bool{
 var vendorPrefixes = []string{"Anthropic-", "Openai-", "X-Stainless-"}
 
 // copyRequestHeaders copies client headers that are safe to forward;
-// translated requests also lose the client SDK's vendor headers.
-func copyRequestHeaders(dst, src http.Header, translated bool) {
+// translated requests also lose the client SDK's vendor headers, and
+// withhold (canonical, may be empty) is never forwarded.
+func copyRequestHeaders(dst, src http.Header, translated bool, withhold string) {
 	for k, vv := range src {
-		if requestDrop[k] || isHop(k) || strings.HasPrefix(k, "X-Promptgate-") || translated && isVendor(k) {
+		if requestDrop[k] || isHop(k) || strings.HasPrefix(k, "X-Promptgate-") || k == withhold || translated && isVendor(k) {
 			continue
 		}
 		dst[k] = append([]string(nil), vv...)

@@ -19,7 +19,7 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -29,7 +29,9 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   ([formats](docs/formats.md)). Same-format traffic passes byte for byte.
 - **Keys and limits** — your own provider keys pass through; `pg_` keys use
   server-side keys. Rate limits and daily/monthly budgets per key, model
-  and provider; fallback chains when a provider fails.
+  and provider; fallback chains when a provider fails. Requests name the
+  end user they are for (`X-PromptGate-User` or the SDK's own `user`
+  field), so one key can serve many people ([end users](docs/users.md)).
 - **Guardrails** — keywords, length, a secret scanner (PromptGate rules
   plus 221 gitleaks formats), a PII filter (e-mail, phone, IBAN, card,
   SSN, IP with checksums; names and addresses via a model you choose)

@@ -100,7 +100,7 @@ func (h *Handler) forward(x *exchange) {
 // speaks another format.
 func (x *exchange) target(c selection) (proxy.Target, *translate.Session, *rejection) {
 	t := proxy.Target{Provider: c.provider, Path: x.rt.upstream, RawQuery: x.r.URL.RawQuery,
-		APIKey: c.apiKey, Auth: authScheme(x.rt.family, c.provider)}
+		APIKey: c.apiKey, Auth: authScheme(x.rt.family, c.provider), Withhold: x.snap.Users.Header()}
 	if c.translate {
 		sess, call, rej := x.translation(c)
 		if rej != nil {

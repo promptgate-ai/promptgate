@@ -52,7 +52,7 @@ func inspect(h *Handler, x *exchange) *rejection {
 	if res.Rewritten {
 		// Masked: offsets of model and stream moved.
 		x.body = res.Body
-		if err := jsonsniff.FindInto(x.body, x.fields[:], "model", "stream"); err != nil {
+		if err := jsonsniff.FindInto(x.body, x.fields[:], sniffKeys...); err != nil {
 			return reject(http.StatusBadRequest, "request body is not valid JSON")
 		}
 	}

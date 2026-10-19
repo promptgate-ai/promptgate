@@ -25,6 +25,7 @@ import (
 // seen is what one upstream received.
 type seen struct {
 	provider, path, auth, apiKey, version, body string
+	header                                      http.Header
 }
 
 type fixture struct {
@@ -45,7 +46,7 @@ func newFixture(t *testing.T, mutate func(*config.Config), opts ...Option) *fixt
 			b, _ := io.ReadAll(r.Body)
 			f.mu.Lock()
 			f.hits = append(f.hits, seen{name, r.URL.Path, r.Header.Get("Authorization"), r.Header.Get("X-Api-Key"),
-				r.Header.Get("Anthropic-Version"), string(b)})
+				r.Header.Get("Anthropic-Version"), string(b), r.Header.Clone()})
 			f.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"ok":"`+name+`"}`)

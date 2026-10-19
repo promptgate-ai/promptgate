@@ -17,9 +17,12 @@ type Event struct {
 	Route    string
 	Provider string
 	// Preset is the catalogue entry of the provider; it keys pricing.
-	Preset   string
-	Model    string
-	Key      string // pg_ key name; empty for passthrough
+	Preset string
+	Model  string
+	Key    string // pg_ key name; empty for passthrough
+	// User is the end user the request is for, as logged: the id or,
+	// with users.log: hashed, its keyed hash; empty when none was named.
+	User     string
 	Stream   bool
 	Status   int
 	Bytes    int64

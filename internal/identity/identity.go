@@ -88,6 +88,10 @@ func New(u config.Users) *Resolver {
 	return r
 }
 
+// Header is the canonical name of the user id header. It is never
+// forwarded to a provider, whether or not it is a source.
+func (r *Resolver) Header() string { return r.header }
+
 // Enabled reports whether any source is read.
 func (r *Resolver) Enabled() bool { return len(r.sources) > 0 }
 
@@ -104,16 +108,29 @@ func (r *Resolver) Policy(managed *auth.Key) config.UserPolicy {
 	return p
 }
 
-// From returns the user a request names, reading the sources in order;
-// the first valid id wins. An invalid header is an error — it is the
-// PromptGate API — while an invalid body value belongs to the provider:
-// it is skipped and forwarded unchanged.
+// BodyFields are the top-level members a user id is read from. Callers
+// that sniff the body anyway look them up in the same pass and hand
+// them to FromFields.
+var BodyFields = []string{"safety_identifier", "user", "metadata"}
+
+// From returns the user a request names; see FromFields.
 func (r *Resolver) From(h http.Header, body []byte, policy config.UserPolicy) (User, error) {
+	var fields [3]jsonsniff.Field
+	if r.body && len(body) > 0 && jsonsniff.FindInto(body, fields[:], BodyFields...) != nil {
+		fields = [3]jsonsniff.Field{}
+	}
+	return r.FromFields(h, body, &fields, policy)
+}
+
+// FromFields returns the user a request names, reading the sources in
+// order; the first valid id wins. fields locate BodyFields in body. An
+// invalid header is an error — it is the PromptGate API — while an
+// invalid body value belongs to the provider: it is skipped and
+// forwarded unchanged.
+func (r *Resolver) FromFields(h http.Header, body []byte, fields *[3]jsonsniff.Field, policy config.UserPolicy) (User, error) {
 	if policy == config.UsersIgnore {
 		return User{}, nil
 	}
-	var fields [3]jsonsniff.Field
-	scanned := false
 	for _, s := range r.sources {
 		var id string
 		switch s {
@@ -126,21 +143,12 @@ func (r *Resolver) From(h http.Header, body []byte, policy config.UserPolicy) (U
 				return User{}, r.invalid
 			}
 			return User{ID: vs[0], Source: Header}, nil
-		case OpenAI, Anthropic:
-			if !scanned {
-				scanned = true
-				if len(body) == 0 || jsonsniff.FindInto(body, fields[:], "safety_identifier", "user", "metadata") != nil {
-					fields = [3]jsonsniff.Field{}
-				}
+		case OpenAI:
+			if id = r.valid(body, fields[0]); id == "" {
+				id = r.valid(body, fields[1])
 			}
-			if s == OpenAI {
-				id = r.valid(body, fields[0])
-				if id == "" {
-					id = r.valid(body, fields[1])
-				}
-			} else {
-				id = r.metadataUser(body, fields[2])
-			}
+		case Anthropic:
+			id = r.metadataUser(body, fields[2])
 		}
 		if id != "" {
 			return User{ID: id, Source: s}, nil

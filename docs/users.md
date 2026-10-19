@@ -1,0 +1,126 @@
+# End users
+
+One key usually serves many people: a SaaS backend with thousands of
+customers, a team behind one agent. PromptGate can tell them apart. Each
+request names the end user it is for, and the console shows it next to
+the key.
+
+```text
+10:42:13 200 openai gpt-4o-mini  sse ttfb 270µs total 1.20s 4.1KB  120→30 tok  $0.000420  key=shop  user=customer-4711
+```
+
+## Sending the user id
+
+The id travels with each request. PromptGate reads it from the first of
+these that is present:
+
+| source | where | typical client |
+|---|---|---|
+| `header` | `X-PromptGate-User: <id>` | any client, set deliberately for PromptGate |
+| `openai` | body `safety_identifier`, then `user` (Chat, Responses, Embeddings) | apps that already send it: no code change |
+| `anthropic` | body `metadata.user_id` | apps using the Anthropic SDK |
+
+The `X-PromptGate-User` header is never forwarded to a provider. Body fields
+belong to the provider's API and are forwarded unchanged.
+
+**Backend serving many customers:** set the id per request.
+
+```python
+# OpenAI SDK: the provider's own field...
+client.chat.completions.create(model="gpt-4o-mini", messages=msgs, user=customer.id)
+# ...or the PromptGate header
+client.chat.completions.create(model="gpt-4o-mini", messages=msgs,
+                               extra_headers={"X-PromptGate-User": customer.id})
+
+# Anthropic SDK
+client.messages.create(model="claude-sonnet-4-5", max_tokens=1024, messages=msgs,
+                       metadata={"user_id": customer.id})
+```
+
+```js
+await client.chat.completions.create({ model: "gpt-4o-mini", messages },
+  { headers: { "X-PromptGate-User": customer.id } });
+```
+
+```bash
+curl http://127.0.0.1:7878/v1/chat/completions \
+  -H "Authorization: Bearer $PG_KEY" -H "X-PromptGate-User: customer-4711" \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hi"}]}'
+```
+
+**Coding agents and developer machines:** set the id once in the client's
+configuration.
+
+```bash
+# Claude Code
+export ANTHROPIC_CUSTOM_HEADERS="X-PromptGate-User: alice"
+```
+
+```toml
+# Codex (~/.codex/config.toml), in your PromptGate model provider block
+[model_providers.promptgate]
+http_headers = { "X-PromptGate-User" = "alice" }
+```
+
+SDKs accept default headers for every request: `default_headers=` in Python,
+`defaultHeaders:` in Node.
+
+There is no gateway setting such as `PROMPTGATE_USER`: one gateway serves
+many users, and PromptGate can't see the environment of the client.
+
+Anyone holding a key can send any id. For people inside your company, a
+`pg_` key per person is the stronger identity. Use the user id where a
+trusted backend holds the key and speaks for its users.
+
+## Valid ids
+
+An id is 1–128 characters (`users.max_length`) of `A–Z a–z 0–9 . _ : @ + - | / =`.
+That covers UUIDs, numeric ids, `auth0|abc123` and base64.
+
+- An invalid **header** is answered with 400 in the client's error format.
+- An invalid **body** value is ignored and the next source is tried. It still
+  goes to the provider unchanged.
+
+Send opaque ids, not e-mail addresses or names. With `users.log: hashed` the
+log stores a keyed hash (`u_` + 16 hex characters) instead of the id.
+
+## Per-key policy
+
+Each key decides what to do with user ids:
+
+| `users:` | effect |
+|---|---|
+| `optional` (default) | use the id when the request names one |
+| `required` | requests without an id get 400: `this key requires a user id: send it in the X-PromptGate-User header, …` |
+| `ignore` | drop ids: for keys that end users hold themselves and could claim anyone's id |
+
+```bash
+promptgate keys create shop-backend --users required
+```
+
+```yaml
+keys:
+  - name: shop-backend
+    hash: sha256:…
+    users: required
+users:
+  passthrough: optional     # the same policy for requests with a provider key
+```
+
+## Configuration
+
+```yaml
+users:
+  sources: [header, openai, anthropic]   # order; [] turns attribution off
+  header: X-PromptGate-User              # e.g. X-End-User; never forwarded
+  max_length: 128
+  log: plain                             # plain | hashed
+  hash_key: ${PROMPTGATE_USER_HASH_KEY}  # ≥ 16 characters, needed for hashed
+  passthrough: optional                  # optional | required | ignore
+```
+
+`hash_key` keeps hashes stable across restarts. If you change it, the same
+user gets a new hash.
+
+Reading the id costs about 30 ns from the header. From the body it costs
+nothing extra, because the same pass over the body already reads `model`.

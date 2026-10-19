@@ -115,7 +115,7 @@ func (u Users) validate() []error {
 	if (u.Log == UserIDHashed || u.Forward == UserIDHashed) && len(u.HashKey) < minUserHashKey {
 		errs = append(errs, fmt.Errorf("users.hash_key: at least %d characters are required when log or forward is hashed", minUserHashKey))
 	}
-	if err := u.Passthrough.validate(); err != nil {
+	if err := u.Passthrough.Validate(); err != nil {
 		errs = append(errs, fmt.Errorf("users.passthrough: %w", err))
 	}
 	return errs
@@ -140,7 +140,9 @@ func (c *Config) validateRequiredUsers() []error {
 	return errs
 }
 
-func (p UserPolicy) validate() error {
+// Validate reports a policy other than optional, required, ignore or
+// unset.
+func (p UserPolicy) Validate() error {
 	switch p {
 	case "", UsersOptional, UsersRequired, UsersIgnore:
 		return nil

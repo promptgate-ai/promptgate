@@ -94,6 +94,9 @@ func (p *Printer) format(e event.Event) string {
 	if e.Key != "" {
 		b.WriteString("  key=" + e.Key)
 	}
+	if e.User != "" {
+		b.WriteString("  user=" + e.User)
+	}
 	if e.Fallback != "" {
 		b.WriteString("  " + p.paint("33", "after "+e.Fallback))
 	}

@@ -37,7 +37,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.trusted_proxies` | — | reverse proxies (IPs, CIDRs) whose `X-Forwarded-For` names the client — see [access rules](guard-access.md#behind-a-reverse-proxy) |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
 | `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
-| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `disabled` |
+| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
@@ -45,6 +45,12 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
 | `guardrails.<guard>` | — | request inspection: `ip_allowlist`, `time_window`, `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `pii_contextual`, `attachments`; overrides per `models.<alias>` and `keys.<key>` — see [guardrails](guardrails.md) |
 | `limits.keys/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name — see [rate limits](limits.md) |
+| `users.sources` | `[header, openai, anthropic]` | where the end user's id is read, in order; `[]` turns it off — see [end users](users.md) |
+| `users.header` | `X-PromptGate-User` | request header holding the id; never forwarded |
+| `users.max_length` | `128` | longest accepted id |
+| `users.log` | `plain` | `hashed` logs a keyed hash (`u_…`) instead of the id |
+| `users.hash_key` | — | HMAC key for hashed ids, at least 16 characters |
+| `users.passthrough` | `optional` | user policy for requests with a provider key |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
 | `logging.bodies` | `false` | also store request and response bodies |
 | `logging.retention` | `7d` | how long individual request rows are kept |

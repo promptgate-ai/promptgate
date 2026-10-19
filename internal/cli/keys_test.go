@@ -121,3 +121,23 @@ func TestSetupCreatesDefaultKeyOnce(t *testing.T) {
 		t.Error("without a provider key there is nothing for a pg_ key to use")
 	}
 }
+
+func TestKeysUserPolicy(t *testing.T) {
+	h := newHarness(t, nil)
+	if code := h.run("keys", "create", "shop", "--users", "required"); code != 0 {
+		t.Fatalf("create: %s", h.err)
+	}
+	h.run("keys", "create", "plain")
+	raw, _ := os.ReadFile(filepath.Join(filepath.Dir(h.configPath()), "keys.yaml"))
+	if strings.Count(string(raw), "users:") != 1 || !strings.Contains(string(raw), "users: required") {
+		t.Errorf("only non-default policies are written:\n%s", raw)
+	}
+	h.run("keys", "list")
+	if out := h.out.String(); !strings.Contains(out, "USERS") || !regexp.MustCompile(`shop\s+active\s+all\s+required`).MatchString(out) ||
+		!regexp.MustCompile(`plain\s+active\s+all\s+optional`).MatchString(out) {
+		t.Errorf("list: %s", out)
+	}
+	if code := h.run("keys", "create", "x", "--users", "maybe"); code != 1 || !strings.Contains(h.err.String(), `--users: "maybe" is not one of`) {
+		t.Errorf("bad policy: %d %s", code, h.err)
+	}
+}
