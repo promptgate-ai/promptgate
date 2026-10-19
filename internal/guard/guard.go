@@ -7,6 +7,8 @@
 //
 //	block  refuse the request with 422 (nothing reaches the provider)
 //	mask   replace what was found, e.g. "[EMAIL]", and forward
+//	redact replace it with a token, e.g. "[[EMAIL_001]]", and put the
+//	       original back where the answer repeats the token
 //	log    forward unchanged, record the finding
 //
 // Content guards see every content string of the request — messages,
@@ -34,12 +36,15 @@ const (
 	Block Action = "block"
 	Mask  Action = "mask"
 	Log   Action = "log"
+	// Redact is available to every guard that can mask.
+	Redact Action = "redact"
 )
 
 // Match is one finding inside a content string.
 type Match struct {
 	Kind       string // e.g. aws_access_key, email
 	Start, End int    // byte offsets in the string
+	Label      string // replacement; empty means Label(Kind)
 }
 
 // Detector finds matches in a content string. It must be safe for

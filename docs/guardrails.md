@@ -29,13 +29,52 @@ guardrails:
 |---|---|
 | `block` | refuse with **422** in the client SDK's error shape — `Request blocked by guardrail keywords: keyword detected.` Nothing reaches a provider; no rate-limit token or budget is used. |
 | `mask` | replace each finding with its label (`[KEYWORD]`, `[EMAIL]`, …) and forward the request |
+| `redact` | like `mask`, with a numbered token per value (`[[EMAIL_001]]`) that the answer gets back as the original — see [reversible redaction](#reversible-redaction) |
 | `log` | forward unchanged and record the finding |
 
 Each guard lists the actions it supports; the first is its default.
+Every guard that can `mask` can also `redact`.
 Findings — guard, action, kind and count, never the matched text — go to
 the console line, the request log (`promptgate logs`, `guard` in
 `--json`) and the `promptgate_guardrail_findings_total` metric. A block
 shows as the request's error.
+
+## Reversible redaction
+
+With `action: redact` the provider never sees the value, yet the user
+reads it in the answer:
+
+```yaml
+guardrails:
+  pii: { action: redact }
+```
+
+```text
+client sends     Write a reply to ana@firma.de and call +49 30 1234567.
+provider sees    Write a reply to [[EMAIL_001]] and call [[PHONE_001]].
+provider answers Dear [[EMAIL_001]], …
+client receives  Dear ana@firma.de, …
+```
+
+- The same value gets the same token within a request, so the model
+  knows an address it sees twice is one address. Tokens are numbered
+  per kind and per request — never shared between requests, where they
+  would let anyone correlate data.
+- Answers are restored in every shape: buffered JSON and event
+  streams, in the client's format after any translation, in text and
+  in tool-call arguments. Models write tokens in pieces —
+  `[[`, `EMAIL`, `_001`, `]]` — one event each; an event that ends with
+  the start of a token waits until the next piece arrives (usually the
+  next event), then both go out. Text that turns out not to be a token
+  is sent unchanged; nothing is dropped. The cost is ≈ 0.5 µs per event.
+- Only exact tokens are restored. A model that rewrites one
+  (`EMAIL_001`, `[[Email_001]]`) leaves it as written.
+- The mapping lives in memory for the duration of the request and is
+  never logged or stored. Request logs show `pii: redacted email×2`.
+- Values are restored with JSON escaping for the string they land in.
+  A value with quotes or backslashes inside a tool call's argument
+  string (JSON in a JSON string) would need escaping twice; e-mail
+  addresses, phone numbers, IBANs and card numbers never do.
 
 ## Settings every guard has
 

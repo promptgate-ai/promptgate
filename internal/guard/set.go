@@ -109,8 +109,8 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	action := spec.Actions[0]
 	if v, ok := settings["action"]; ok {
 		a, _ := v.(string)
-		if !slices.Contains(spec.Actions, Action(a)) {
-			return Guard{}, false, fmt.Errorf("action %v is not one of %s", v, joinActions(spec.Actions))
+		if !slices.Contains(actions(spec), Action(a)) {
+			return Guard{}, false, fmt.Errorf("action %v is not one of %s", v, joinActions(actions(spec)))
 		}
 		action = Action(a)
 		delete(settings, "action")
@@ -171,6 +171,14 @@ func rolesSetting(settings map[string]any, def []string) (map[string]bool, error
 		out[r] = true
 	}
 	return out, nil
+}
+
+// actions are a spec's actions, plus redact where it can mask.
+func actions(spec Spec) []Action {
+	if slices.Contains(spec.Actions, Mask) {
+		return append(slices.Clone(spec.Actions), Redact)
+	}
+	return spec.Actions
 }
 
 func joinActions(as []Action) string {

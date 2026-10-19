@@ -30,6 +30,9 @@ type Result struct {
 	Blocked  *Finding
 	Message  string
 	Findings []Finding
+	// Vault holds the originals of redacted content; nil when nothing
+	// was redacted.
+	Vault *Vault
 }
 
 // Inspect runs the guards over a request. Request guards run first; a
@@ -90,8 +93,17 @@ func (s *Set) scan(text, role, where string, res *Result) (string, bool) {
 		counts := map[string]int{}
 		g.det.Detect(text, func(m Match) {
 			counts[m.Kind]++
-			if g.Action == Mask {
+			switch g.Action {
+			case Mask:
 				masks = append(masks, m)
+			case Redact:
+				if res.Vault == nil {
+					res.Vault = &Vault{}
+				}
+				if m.Start >= 0 && m.Start < m.End && m.End <= len(text) {
+					m.Label = res.Vault.Token(m.Kind, text[m.Start:m.End])
+					masks = append(masks, m)
+				}
 			}
 		})
 		for _, kind := range sortedKinds(counts) {
@@ -133,7 +145,8 @@ func (res *Result) flag(g Guard, kind string, n int, msg, where string) bool {
 	return true
 }
 
-// mask replaces matches with their label, e.g. "[EMAIL]".
+// mask replaces matches with their label, e.g. "[EMAIL]" or a
+// redaction token.
 func mask(text string, ms []Match) string {
 	sort.SliceStable(ms, func(i, j int) bool { return ms[i].Start < ms[j].Start })
 	var b strings.Builder
@@ -143,7 +156,11 @@ func mask(text string, ms []Match) string {
 			continue // overlaps an earlier match
 		}
 		b.WriteString(text[last:m.Start])
-		b.WriteString(Label(m.Kind))
+		if m.Label != "" {
+			b.WriteString(m.Label)
+		} else {
+			b.WriteString(Label(m.Kind))
+		}
 		last = m.End
 	}
 	b.WriteString(text[last:])
@@ -185,6 +202,8 @@ func past(a Action) string {
 		return "blocked"
 	case Mask:
 		return "masked"
+	case Redact:
+		return "redacted"
 	}
 	return "logged"
 }

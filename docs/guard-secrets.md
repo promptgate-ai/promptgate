@@ -24,7 +24,7 @@ Two rule sets, used together:
 | `gitleaks` | `true` | `false` uses PromptGate's rules only |
 | `custom` | — | your own formats: `{kind, pattern, keywords}`; RE2 syntax, or `/pattern/flags` as in v1 |
 
-Actions `block` (default), `mask`, `log`; roles all — tool results are
+Actions `block` (default), `mask`, `log`, `redact`; roles all — tool results are
 where secrets usually appear. Attachments are scanned like messages, so
 a key in an uploaded `.env` or spreadsheet is found too.
 

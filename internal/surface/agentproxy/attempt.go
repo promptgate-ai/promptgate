@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/guard/restore"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/translate"
 	"github.com/promptgate-ai/promptgate/internal/usage"
@@ -21,6 +22,9 @@ import (
 // limit, or fails in a way the alias's fallback_on names. The last
 // candidate's answer always goes to the client as it is.
 func (h *Handler) forward(x *exchange) {
+	// Redacted values go back into the answer, whichever provider and
+	// format it comes from.
+	w := restore.NewWriter(x.w, x.vault)
 	var (
 		skipped   *rejection // first local refusal (provider rate limit)
 		failures  []string   // what went wrong before the answer, for the log
@@ -48,7 +52,10 @@ func (h *Handler) forward(x *exchange) {
 		offset := time.Since(x.start)
 		contacted = true
 		t.Retry = retry
-		res, err := h.fwd.Forward(x.w, x.r, t)
+		res, err := h.fwd.Forward(w, x.r, t)
+		if rw, ok := w.(*restore.Writer); ok && res.Status != 0 && !errors.Is(err, proxy.ErrRetryable) {
+			err = errors.Join(err, rw.Close())
+		}
 		if sess != nil && res.Status != 0 {
 			x.ev.Tap = sess.Tap()
 		}

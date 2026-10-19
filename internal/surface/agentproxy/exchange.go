@@ -6,6 +6,7 @@ package agentproxy
 import (
 	"bytes"
 	"errors"
+	"github.com/promptgate-ai/promptgate/internal/guard"
 	"net/http"
 	"time"
 
@@ -37,6 +38,8 @@ type exchange struct {
 	// canon is the decoded request, set on the first translated attempt.
 	canon    *llm.Request
 	canonErr error
+	// vault holds what guardrails redacted; answers get it back.
+	vault *guard.Vault
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains
 	takenBuf [3]ratelimit.Key

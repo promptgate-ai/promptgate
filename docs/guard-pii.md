@@ -21,7 +21,7 @@ can still answer.
 | `allow` | — | values never reported, e.g. `support@acme.com`; `@acme.com` allows a whole domain |
 | `custom` | — | your own formats: `{kind, pattern}`; RE2 syntax, or `/pattern/flags` as in v1 |
 
-Actions `mask` (default), `block`, `log`; roles all — customer records
+Actions `mask` (default), `block`, `log`, `redact`; roles all — customer records
 arrive in tool results as often as in prompts.
 
 ```yaml

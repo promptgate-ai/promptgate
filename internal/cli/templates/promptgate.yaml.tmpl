@@ -57,6 +57,7 @@ providers:
 # guardrails:
 #   secrets: {}                                 # API keys, tokens, private keys: 422
 #   pii: {}                                     # e-mail, phone, IBAN, card, SSN, IP → [EMAIL] …
+#                                               # action: redact → [[EMAIL_001]], restored in answers
 #   prompt_injection: {}                        # "ignore previous instructions" … : 422
 #   keywords: { words: ["Project Falcon"] }      # 422 when found
 #   length: { max_chars: 400000 }
