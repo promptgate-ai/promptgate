@@ -4,6 +4,7 @@
 package builtin
 
 import (
+	"math/rand"
 	"strings"
 	"testing"
 
@@ -154,7 +155,6 @@ func TestSecretsPlaceholders(t *testing.T) {
 		"token: ghp_YOUR_TOKEN_HERE_0000000000000000000000",
 		"sk-proj-example-key-1234567890abcdefghijkl",
 		"export ANTHROPIC_API_KEY=sk-ant-api03-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		"npm_ababababababababababababababababab12",
 	} {
 		if got := detect(t, map[string]any{"gitleaks": false}, text); len(got) > 0 {
 			t.Errorf("%q: placeholder reported as %q", text, got)
@@ -163,5 +163,24 @@ func TestSecretsPlaceholders(t *testing.T) {
 	// Real-looking keys still count.
 	if got := detect(t, map[string]any{"gitleaks": false}, "sk-proj-"+pick(48)); len(got) != 1 {
 		t.Errorf("random key missed: %q", got)
+	}
+}
+
+// Placeholder filtering must never cost a real key: random keys from the
+// smallest alphabet we scan (AWS, 32 characters) are all found.
+func TestSecretsRandomKeysNeverPlaceholders(t *testing.T) {
+	const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+	r := rand.New(rand.NewSource(7))
+	impl, _ := newSecrets(map[string]any{"kinds": []any{"aws_access_key"}, "gitleaks": false})
+	for i := 0; i < 20000; i++ {
+		b := make([]byte, 16)
+		for j := range b {
+			b[j] = alpha[r.Intn(len(alpha))]
+		}
+		key, n := "AKIA"+string(b), 0
+		impl.(*secrets).Detect("aws_access_key_id = "+key, func(guard.Match) { n++ })
+		if n != 1 {
+			t.Fatalf("real-looking key %s missed", key)
+		}
 	}
 }

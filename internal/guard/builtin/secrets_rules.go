@@ -86,28 +86,27 @@ var curated = []struct {
 
 // placeholder reports token-shaped strings in documentation and
 // examples: "sk-xxxxxxxxxxxxxxxxxxxx", "ghp_YOUR_TOKEN_HERE…",
-// "sk-proj-example-key-1234…". A random key has six equal characters in
-// a row, a handful of distinct ones or such a word with negligible
-// probability.
+// "sk-proj-example-key-1234…". Only strong signals count — six equal
+// characters in a row, or a placeholder word of five or more
+// characters — so a real random key is taken for one less than once in
+// millions; weaker hints (a short word, few distinct characters) would
+// let real AWS keys through.
 func placeholder(s string) bool {
 	low := strings.ToLower(s)
-	for _, w := range []string{"your", "example", "placeholder", "dummy", "redacted", "xxxx"} {
+	for _, w := range []string{"your_", "your-", "_here", "-here", "example", "placeholder", "dummy", "redacted"} {
 		if strings.Contains(low, w) {
 			return true
 		}
 	}
-	run, distinct := 1, map[byte]bool{}
-	for i := 0; i < len(s); i++ {
-		distinct[s[i]] = true
-		if i > 0 && s[i] == s[i-1] {
-			if run++; run >= 6 {
-				return true
-			}
-		} else {
+	run := 1
+	for i := 1; i < len(s); i++ {
+		if s[i] != s[i-1] {
 			run = 1
+		} else if run++; run >= 6 {
+			return true
 		}
 	}
-	return len(s) >= 20 && len(distinct) < 10
+	return false
 }
 
 // placeholderRe matches passwords that are clearly not secrets.
