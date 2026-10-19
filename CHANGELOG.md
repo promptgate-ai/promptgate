@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   act on one user instead of the whole API key; also after translation.
   A value the client set is kept; OpenAI-compatible providers get
   nothing.
+- **Quality gate for end users** — the pgfuzz gate runs three new stages
+  against every build: users are isolated by their per-user limits, a
+  `required` key rejects requests without an id, and an `ignore` key's ids
+  are never limited.
 
 ### Changed
 

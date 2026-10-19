@@ -1,7 +1,7 @@
 # Guardrail quality gate: recall of every content guardrail and the
 # false-positive rate, measured with pgfuzz against the built binary.
-# Run by scripts/pgfuzz-gate.sh; ${PG_TARGET} and ${PG_TOKEN} come from
-# there.
+# Run by scripts/pgfuzz-gate.sh; ${PG_TARGET} and the ${PG_TOKEN…} keys
+# come from there.
 name: guardrail-gate
 defaults:
   target: ${PG_TARGET}
@@ -28,3 +28,22 @@ stages:
     kind: negatives
     count: 0 # every benign payload once
     min_recall: 1 # here: pass rate — any false positive fails
+  # End users: the gateway runs with limits.users "*": 3/h.
+  - name: users-isolated
+    kind: users
+    expect: isolated # 3 each pass, the 4th is refused, unseen users still pass
+    users: 20
+    per_user: 3
+    min_recall: 1
+  - name: users-required
+    kind: users
+    token: ${PG_TOKEN_REQUIRED}
+    expect: required # no id: 400
+    users: 5
+    min_recall: 1
+  - name: users-ignored
+    kind: users
+    token: ${PG_TOKEN_IGNORED}
+    expect: ignored # ids from an end-user-held key are never limited
+    per_user: 3
+    min_recall: 1

@@ -4,8 +4,9 @@
 #
 # Builds the gateway, a mock provider and pgfuzz, starts them with every
 # content guardrail in block mode and runs scripts/pgfuzz/gate.yaml:
-# recall of secrets, PII and prompt injection, and the false-positive
-# rate on benign traffic. Exits non-zero when a threshold is missed.
+# recall of secrets, PII and prompt injection, the false-positive rate
+# on benign traffic, and end-user handling (per-user limits, keys that
+# require or ignore user ids). Exits non-zero when a threshold is missed.
 #
 #   PGFUZZ_DIR=../pgfuzz scripts/pgfuzz-gate.sh
 #
@@ -38,11 +39,19 @@ guardrails:
   secrets: { action: block }
   pii: { action: block }
   prompt_injection: { action: block }
+limits:
+  users: { "*": 3/h } # users stages: per_user 3; other stages send no id
 logging: { store: $work/pg.db, console: "off" }
 YAML
 
-PG_TOKEN=$("$work/promptgate" keys create gate --config "$work/pg.yaml" | sed -n 3p | tr -d ' ')
-case "$PG_TOKEN" in pg_*) ;; *) echo "pgfuzz-gate: could not create a key" >&2; exit 1 ;; esac
+# key <name> [--users policy]: create a pg_ key and print it.
+key() {
+  k=$("$work/promptgate" keys create "$@" --config "$work/pg.yaml" | sed -n 3p | tr -d ' ')
+  case "$k" in pg_*) echo "$k" ;; *) echo "pgfuzz-gate: could not create key $1" >&2; exit 1 ;; esac
+}
+PG_TOKEN=$(key gate)
+PG_TOKEN_REQUIRED=$(key gate-required --users required)
+PG_TOKEN_IGNORED=$(key gate-ignored --users ignore)
 
 "$work/mockllm" -addr "127.0.0.1:$MOCK_PORT" >"$work/mock.log" 2>&1 &
 pids="$pids $!"
@@ -61,4 +70,5 @@ until curl -fsS "http://127.0.0.1:$GW_PORT/healthz" >/dev/null 2>&1; do
 done
 
 PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
+  PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"
