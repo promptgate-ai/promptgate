@@ -53,3 +53,30 @@ func (r *Reader) UserStats(ctx context.Context, since time.Time, loc *time.Locat
 	}
 	return out, nil
 }
+
+// UserSpending sums cost and tokens per key and end user since the
+// start of the month, with the share of the current day, from the daily
+// per-user totals (days in loc). It restores user budgets after a
+// restart, also when individual request rows are already pruned.
+func (r *Reader) UserSpending(ctx context.Context, dayStart, monthStart time.Time, loc *time.Location) (map[[2]string]Spend, error) {
+	day := Day(dayStart, loc)
+	rows, err := r.db.QueryContext(ctx, `SELECT key_name, user_id,
+		SUM(cost_usd), SUM(input_tokens + output_tokens + cache_tokens),
+		SUM(CASE WHEN day >= ?1 THEN cost_usd ELSE 0 END),
+		SUM(CASE WHEN day >= ?1 THEN input_tokens + output_tokens + cache_tokens ELSE 0 END)
+		FROM user_daily WHERE day >= ?2 GROUP BY key_name, user_id`, day, Day(monthStart, loc))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[[2]string]Spend{}
+	for rows.Next() {
+		var key, user string
+		var s Spend
+		if err := rows.Scan(&key, &user, &s.MonthUSD, &s.MonthTokens, &s.DayUSD, &s.DayTokens); err != nil {
+			return nil, err
+		}
+		out[[2]string{key, user}] = s
+	}
+	return out, rows.Err()
+}

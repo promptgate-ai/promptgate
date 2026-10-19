@@ -1,8 +1,8 @@
 // Copyright © 2026 Akyros Labs LLC. All rights reserved.
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package budget counts what each key and provider spends per calendar
-// day and month, and tells the proxy when a budget is used up.
+// Package budget counts what each key, end user and provider spends per
+// calendar day and month, and tells the proxy when a budget is used up.
 //
 // Spend is known only once a response has finished, so requests are
 // checked against what was spent before they started: a request that
@@ -26,12 +26,21 @@ const (
 	ScopeTotal Scope = iota
 	ScopeKey
 	ScopeProvider
+	// ScopeUser counters are named by UserName.
+	ScopeUser
 )
+
+// UserName names the counter of an end user under a pg_ key ("" for
+// passthrough). user is the id as logged — hashed with users.log:
+// hashed — because that is what events and the request log carry.
+func UserName(key, user string) string { return key + "\x00" + user }
 
 func (s Scope) String() string {
 	switch s {
 	case ScopeKey:
 		return "key"
+	case ScopeUser:
+		return "user"
 	case ScopeProvider:
 		return "provider"
 	}
@@ -65,6 +74,7 @@ type Tracker struct {
 	loc   *time.Location
 	cost  func(event.Event) (float64, bool)
 	win   atomic.Pointer[window]
+	swept atomic.Int64 // month start of the last sweepUsers
 	mu    sync.RWMutex
 	m     map[counterKey]*counter
 	queue chan item
@@ -135,6 +145,32 @@ func (t *Tracker) charge(e event.Event) {
 	if e.Key != "" {
 		t.add(counterKey{ScopeKey, e.Key}, w, add)
 	}
+	if e.User != "" {
+		t.sweepUsers(w)
+		t.add(counterKey{ScopeUser, UserName(e.Key, e.User)}, w, add)
+	}
+}
+
+// sweepUsers drops user counters of past months once per month: they
+// count for nothing, and there may be a great many of them.
+func (t *Tracker) sweepUsers(w *window) {
+	if t.swept.Load() >= w.monthStart {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k, c := range t.m {
+		if k.scope != ScopeUser {
+			continue
+		}
+		c.mu.Lock()
+		old := c.month != 0 && c.month < w.monthStart // 0: just created, about to be charged
+		c.mu.Unlock()
+		if old {
+			delete(t.m, k)
+		}
+	}
+	t.swept.Store(w.monthStart)
 }
 
 // Seed adds spend recorded before this process started.

@@ -15,7 +15,8 @@ type Option func(*Handler)
 // WithBudgets enforces the snapshot's budgets with t's counters.
 func WithBudgets(t *budget.Tracker) Option { return func(h *Handler) { h.budgets = t } }
 
-// checkBudget refuses requests whose total or key budget is used up, with
+// checkBudget refuses requests whose total, key or user budget is used
+// up, with
 // 402: retrying won't help until the period resets, and SDKs retry 429
 // automatically. Provider budgets are checked per candidate in admit, so
 // a fallback can take over from a provider that is out of budget.
@@ -33,6 +34,15 @@ func checkBudget(h *Handler, x *exchange) *rejection {
 		if b, ok := bs.Keys.For(m.Name); ok {
 			if over := h.budgets.Check(budget.ScopeKey, m.Name, b, x.start); over != nil {
 				return overBudget("key "+m.Name, over)
+			}
+		}
+	}
+	if u := x.user.ID; u != "" {
+		// Looked up by the id sent, counted under the id as logged. The
+		// refusal names no id: it is logged too.
+		if b, ok := bs.Users.For(u); ok {
+			if over := h.budgets.Check(budget.ScopeUser, budget.UserName(x.ev.Key, x.ev.User), b, x.start); over != nil {
+				return overBudget("this user", over)
 			}
 		}
 	}

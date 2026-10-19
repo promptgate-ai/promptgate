@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the key's own limit. About 0.1 µs per check and ≈ 130 bytes per active
   user at 100,000 users. The 429 names no id, so hashed logs stay free of
   ids.
+- **Budgets per end user** — `budgets.users` caps each user per day and
+  month (USD and/or tokens), counted per key and user; 402 until the
+  period resets. Spend is restored after a restart from the daily
+  per-user totals. `promptgate budgets` lists the users closest to their
+  limits (`--top n`), and with `metrics.user_label` the spend gauges
+  include users.
 
 ### Changed
 

@@ -19,7 +19,7 @@ import (
 
 // budgetLine is one limit of one budget with what has been used of it.
 type budgetLine struct {
-	Scope string  `json:"scope"` // total, key, provider
+	Scope string  `json:"scope"` // total, key, provider, user
 	Name  string  `json:"name,omitempty"`
 	Field string  `json:"field"` // daily_usd, …
 	Used  float64 `json:"used"`
@@ -27,7 +27,10 @@ type budgetLine struct {
 }
 
 func newBudgetsCommand(app *App) *cobra.Command {
-	var asJSON bool
+	var (
+		asJSON bool
+		top    int
+	)
 	cmd := &cobra.Command{
 		Use:   "budgets",
 		Short: "Show spend against the configured budgets",
@@ -63,6 +66,13 @@ func newBudgetsCommand(app *App) *cobra.Command {
 				return err
 			}
 			lines := budgetLines(l.cfg, keys, providers)
+			if len(b.Users) > 0 {
+				users, err := r.UserSpending(cmd.Context(), time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc), loc)
+				if err != nil {
+					return err
+				}
+				lines = append(lines, userBudgetLines(l.cfg, users, top)...)
+			}
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(lines)
 			}
@@ -79,6 +89,7 @@ func newBudgetsCommand(app *App) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
+	cmd.Flags().IntVar(&top, "top", 10, "end users to show, most used first (0: all)")
 	return cmd
 }
 
@@ -86,21 +97,7 @@ func newBudgetsCommand(app *App) *cobra.Command {
 // configured key, and every provider that has traffic, without its own.
 func budgetLines(cfg *config.Config, keys, providers map[string]store.Spend) []budgetLine {
 	var out []budgetLine
-	add := func(scope, name string, b config.Budget, s store.Spend) {
-		for _, f := range []struct {
-			field       string
-			limit, used float64
-		}{
-			{"daily_usd", b.DailyUSD, s.DayUSD},
-			{"monthly_usd", b.MonthlyUSD, s.MonthUSD},
-			{"daily_tokens", float64(b.DailyTokens), float64(s.DayTokens)},
-			{"monthly_tokens", float64(b.MonthlyTokens), float64(s.MonthTokens)},
-		} {
-			if f.limit > 0 {
-				out = append(out, budgetLine{scope, name, f.field, f.used, f.limit})
-			}
-		}
-	}
+	add := func(scope, name string, b config.Budget, s store.Spend) { addLines(&out, scope, name, b, s) }
 	var total store.Spend
 	for _, s := range providers {
 		total.DayUSD, total.MonthUSD = total.DayUSD+s.DayUSD, total.MonthUSD+s.MonthUSD
@@ -118,6 +115,23 @@ func budgetLines(cfg *config.Config, keys, providers map[string]store.Spend) []b
 	}
 	expand(cfg.Budgets.Providers, provNames, providers, func(n string, b config.Budget, s store.Spend) { add("provider", n, b, s) })
 	return out
+}
+
+// addLines appends a line per limit b sets.
+func addLines(out *[]budgetLine, scope, name string, b config.Budget, s store.Spend) {
+	for _, f := range []struct {
+		field       string
+		limit, used float64
+	}{
+		{"daily_usd", b.DailyUSD, s.DayUSD},
+		{"monthly_usd", b.MonthlyUSD, s.MonthUSD},
+		{"daily_tokens", float64(b.DailyTokens), float64(s.DayTokens)},
+		{"monthly_tokens", float64(b.MonthlyTokens), float64(s.MonthTokens)},
+	} {
+		if f.limit > 0 {
+			*out = append(*out, budgetLine{scope, name, f.field, f.used, f.limit})
+		}
+	}
 }
 
 // expand calls fn for each named budget and, for "*", for each of names

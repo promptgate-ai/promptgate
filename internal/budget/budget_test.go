@@ -134,3 +134,35 @@ func TestFullQueueChargesInline(t *testing.T) {
 		t.Errorf("charges lost: %d of 16000", s.DayTokens)
 	}
 }
+
+func TestUserCountersAndSweep(t *testing.T) {
+	tr := newTracker(t)
+	now := time.Now()
+	e := req(now, "shop", "openai", 100)
+	e.User = "alice"
+	tr.Observe(e)
+	tr.Flush()
+	if s := tr.Spent(ScopeUser, UserName("shop", "alice"), now); s.DayTokens != 100 || s.DayUSD != 1 {
+		t.Errorf("alice = %+v", s)
+	}
+	if s := tr.Spent(ScopeUser, UserName("", "alice"), now); s != (Spend{}) {
+		t.Error("the same id under another key is another user")
+	}
+	if ScopeUser.String() != "user" {
+		t.Error("scope name")
+	}
+	// Next month: last month's user counters are dropped on the first charge.
+	next := time.Date(now.Year(), now.Month()+1, 2, 12, 0, 0, 0, berlin)
+	tr.Seed(ScopeKey, "keep", Spend{MonthTokens: 1}, now)
+	e = req(next, "shop", "openai", 1)
+	e.User = "bob"
+	tr.charge(e)
+	tr.mu.RLock()
+	_, alice := tr.m[counterKey{ScopeUser, UserName("shop", "alice")}]
+	_, bob := tr.m[counterKey{ScopeUser, UserName("shop", "bob")}]
+	_, key := tr.m[counterKey{ScopeKey, "keep"}]
+	tr.mu.RUnlock()
+	if alice || !bob || !key {
+		t.Errorf("sweep: alice %v bob %v key %v", alice, bob, key)
+	}
+}

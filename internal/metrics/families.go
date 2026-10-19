@@ -6,6 +6,7 @@ package metrics
 import (
 	"runtime"
 	"runtime/metrics"
+	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/budget"
 
@@ -82,6 +83,12 @@ func (c *Collector) refreshGauges() {
 	m.spendUSD.reset()
 	m.spendTokens.reset()
 	c.budgets.Each(c.now(), func(scope budget.Scope, name string, s budget.Spend) {
+		if scope == budget.ScopeUser {
+			if !c.users {
+				return // one series per user only with metrics.user_label
+			}
+			name = strings.Replace(name, "\x00", "/", 1) // key/user
+		}
 		sc := scope.String()
 		r.set(m.spendUSD, s.DayUSD, sc, name, "day")
 		r.set(m.spendUSD, s.MonthUSD, sc, name, "month")

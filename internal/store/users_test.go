@@ -92,3 +92,26 @@ func TestUserDailyPrunedWithStats(t *testing.T) {
 		t.Errorf("after prune: %+v %v", s, err)
 	}
 }
+
+func TestUserSpending(t *testing.T) {
+	cost := func(event.Event) (float64, bool) { return 0.5, true }
+	now := time.Now()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	events := []event.Event{userEv(now, "shop", "alice", "m", 200, 10), userEv(now, "", "alice", "m", 200, 3)}
+	if dayStart.After(monthStart) { // earlier this month, not today
+		events = append(events, userEv(dayStart.Add(-time.Hour), "shop", "alice", "m", 200, 20))
+	}
+	path := fill(t, Options{Cost: cost}, events...)
+	got, err := reader(t, path).UserSpending(context.Background(), dayStart, monthStart, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := got[[2]string{"shop", "alice"}]
+	if a.DayTokens != 11 || a.DayUSD != 0.5 || got[[2]string{"", "alice"}].DayTokens != 4 {
+		t.Errorf("spending %+v", got)
+	}
+	if want := int64(11) + map[bool]int64{true: 21}[dayStart.After(monthStart)]; a.MonthTokens != want {
+		t.Errorf("month tokens %d, want %d", a.MonthTokens, want)
+	}
+}

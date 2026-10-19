@@ -141,6 +141,13 @@ func TestSpendGauges(t *testing.T) {
 		`promptgate_spend_tokens{scope="key",name="ci",period="month"} 40`,
 		`promptgate_spend_usd{scope="total",name="",period="month"} 9`,
 	)
+	// User counters are a series each: exported only with the user label.
+	tr.Seed(budget.ScopeUser, budget.UserName("shop", "alice"), budget.Spend{DayUSD: 2}, now)
+	if got := text(t, c); strings.Contains(got, `scope="user"`) {
+		t.Errorf("user spend without user_label:\n%s", got)
+	}
+	cu := newCollector(t, Options{Budgets: tr, UserLabel: true})
+	wantLines(t, text(t, cu), `promptgate_spend_usd{scope="user",name="shop/alice",period="day"} 2`)
 	// The next day the daily gauge drops to zero.
 	c.now = func() time.Time { return now.Add(24 * time.Hour) }
 	if got := text(t, c); !strings.Contains(got, `{scope="key",name="ci",period="day"} 0`) {

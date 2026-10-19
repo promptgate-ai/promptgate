@@ -12,7 +12,9 @@ import (
 type Budgets struct {
 	Total           config.Budget
 	Keys, Providers Scoped[config.Budget]
-	Empty           bool // nothing configured: skip the stage
+	// Users are looked up by the id clients send.
+	Users Scoped[config.Budget]
+	Empty bool // nothing configured: skip the stage
 }
 
 func buildBudgets(cfg *config.Config, providers *catalog.Set) (Budgets, error) {
@@ -21,6 +23,9 @@ func buildBudgets(cfg *config.Config, providers *catalog.Set) (Budgets, error) {
 	same := func(v config.Budget) config.Budget { return v }
 	var err error
 	if out.Keys, err = scoped("budgets.keys", b.Keys, anyName, same); err != nil {
+		return out, err
+	}
+	if out.Users, err = scoped("budgets.users", b.Users, anyName, same); err != nil {
 		return out, err
 	}
 	out.Providers, err = scoped("budgets.providers", b.Providers, hasProvider(providers), same)

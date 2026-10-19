@@ -132,3 +132,58 @@ func TestBudgetLinesExpandWildcards(t *testing.T) {
 		t.Errorf("lines = %v", got)
 	}
 }
+
+func TestUserBudgetsRestoreAndList(t *testing.T) {
+	cost := func(e event.Event) (float64, bool) { return float64(e.Usage().Total()) / 100, true }
+	path := filepath.Join(t.TempDir(), "promptgate.db")
+	w, err := store.Open(path, store.Options{Cost: cost})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for _, u := range []struct{ key, user, n string }{{"shop", "alice", "90"}, {"shop", "bob", "10"}, {"", "carl", "50"}} {
+		e := usedTokens(now, u.key, "openai", u.n)
+		e.User = u.user
+		w.Observe(e)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	tr, err := openBudgets(cfg, path, cost, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	if s := tr.Spent(budget.ScopeUser, budget.UserName("shop", "alice"), now); s.DayTokens != 90 || s.MonthUSD != 0.9 {
+		t.Errorf("alice after restart = %+v", s)
+	}
+	if s := tr.Spent(budget.ScopeUser, budget.UserName("", "carl"), now); s.DayTokens != 50 {
+		t.Errorf("passthrough user after restart = %+v", s)
+	}
+
+	cfg.Budgets.Users = map[string]config.Budget{"*": {DailyUSD: 1}, "bob": {DailyTokens: 20}, "dora": {DailyUSD: 3}}
+	spend, err := func() (map[[2]string]store.Spend, error) {
+		r, err := store.OpenReader(path)
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		return r.UserSpending(t.Context(), day, day.AddDate(0, 0, 1-day.Day()), time.UTC)
+	}()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, l := range userBudgetLines(cfg, spend, 0) {
+		got = append(got, l.Name+" "+l.Field)
+	}
+	// Most used first: alice 90 % (of "*"), carl 50 %, bob 50 % (own entry), dora unused.
+	if strings.Join(got, ", ") != "shop/alice daily_usd, /carl daily_usd, shop/bob daily_tokens, dora daily_usd" {
+		t.Errorf("lines: %v", got)
+	}
+	if n := len(userBudgetLines(cfg, spend, 2)); n != 2 {
+		t.Errorf("top 2: %d lines", n)
+	}
+}

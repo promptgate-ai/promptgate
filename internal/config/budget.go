@@ -33,6 +33,8 @@ type Budgets struct {
 	Total     Budget            `yaml:"total"`
 	Keys      map[string]Budget `yaml:"keys"`
 	Providers map[string]Budget `yaml:"providers"`
+	// Users caps each end user, counted per key and user.
+	Users map[string]Budget `yaml:"users"`
 }
 
 // Location resolves Timezone.
@@ -45,7 +47,7 @@ func (b Budgets) Location() (*time.Location, error) {
 
 // IsZero reports whether no budget is configured.
 func (b Budgets) IsZero() bool {
-	return b.Total.IsZero() && len(b.Keys) == 0 && len(b.Providers) == 0
+	return b.Total.IsZero() && len(b.Keys) == 0 && len(b.Providers) == 0 && len(b.Users) == 0
 }
 
 // all calls fn for every configured budget, in a stable order.
@@ -58,6 +60,9 @@ func (b Budgets) all(fn func(path string, v Budget)) {
 	}
 	for _, n := range sortedKeys(b.Providers) {
 		fn("budgets.providers."+n, b.Providers[n])
+	}
+	for _, n := range sortedKeys(b.Users) {
+		fn("budgets.users."+n, b.Users[n])
 	}
 }
 
@@ -81,6 +86,11 @@ func (c *Config) validateBudgets() []error {
 		}
 		monthly = monthly || v.Monthly()
 	})
+	for _, n := range sortedKeys(b.Users) {
+		if n != AnyLimit && !ValidUserID(n, maxUserMaxLength) {
+			errs = append(errs, fmt.Errorf("budgets.users.%s: not a valid user id", n))
+		}
+	}
 	if monthly && c.Logging.StatsRetention < minStatsForMonthly {
 		errs = append(errs, errors.New("logging.stats_retention: monthly budgets need at least 31d of stats to survive restarts"))
 	}

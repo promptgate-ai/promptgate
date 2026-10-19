@@ -1,7 +1,8 @@
 # Budgets
 
 Budgets cap what PromptGate lets through per calendar day and month — in
-USD, in tokens, or both — for a `pg_` key, a provider, or all traffic. A
+USD, in tokens, or both — for a `pg_` key, an [end user](users.md), a
+provider, or all traffic. A
 request whose budget is used up gets **402** with an error in your SDK's
 shape (`insufficient_quota` for OpenAI SDKs, `billing_error` for Anthropic
 SDKs). It is not sent upstream; it is logged like any other request.
@@ -13,6 +14,8 @@ budgets:
   keys:
     "*": {daily_usd: 5}              # every pg_ key: 5 USD per day
     ci-bot: {daily_tokens: 2000000, monthly_usd: 100}
+  users:
+    "*": {daily_usd: 2, monthly_usd: 20}   # each end user of each key
   providers:
     openai: {monthly_usd: 500}
 ```
@@ -31,6 +34,11 @@ counted separately for each.
 - **Key budgets** cover requests with that `pg_` key. Passthrough requests
   (the caller's own provider key) have no `pg_` key; they count toward
   provider and total budgets.
+- **User budgets** cover requests that name that [end user](users.md),
+  counted per key and user: the id `42` under two keys is two users.
+  Named entries use the id clients send, also with `users.log: hashed`.
+  Requests without an id, and keys with `users: ignore`, count only toward
+  the other budgets.
 
 ## When it is enforced
 
@@ -46,10 +54,13 @@ Budgets reset at midnight (daily) and on the 1st (monthly) in
 budget exceeded for key ci-bot: daily_usd 5.00 USD reached (spent 5.03); resets 2026-10-18 00:00 CEST
 ```
 
+For an end user it says `budget exceeded for this user: …` without the id,
+because the message is logged too.
+
 ## Restarts and reloads
 
 - Spend is restored from the request log on start, so a restart doesn't
-  reset budgets. This needs `logging.store` on; with `logging.store: off`
+  reset budgets. User spend comes from the daily per-user totals. This needs `logging.store` on; with `logging.store: off`
   budgets count from zero after each restart (PromptGate warns).
 - Monthly budgets need a month of history: `logging.stats_retention`
   (default `90d`) must be at least `31d`. `logging.retention` only governs
@@ -70,5 +81,7 @@ key       ci-bot  monthly_usd   $61.20 (61%)  $100.00
 provider  openai  monthly_usd   $388.10 (78%) $500.00
 ```
 
-`--json` prints the same as JSON. The numbers come from the request log; a
+With user budgets, the users who have used the largest share of a limit
+follow as `user` lines named `key/user`: ten by default, `--top n` for more,
+`--top 0` for all. `--json` prints the same as JSON. The numbers come from the request log; a
 running gateway may be a fraction of a second ahead.

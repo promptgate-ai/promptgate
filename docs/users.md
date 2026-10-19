@@ -121,6 +121,20 @@ down anyone else. Counters are kept per key and user, so two customers'
 backends can both have a user `42`. Key limits still cap the key's total.
 See [rate limits](limits.md).
 
+## Budgets per user
+
+```yaml
+budgets:
+  users:
+    "*": { daily_usd: 2, monthly_usd: 20 }
+    vip-4711: { monthly_usd: 200 }
+```
+
+A user whose budget is used up gets 402 until the day or month resets. The
+other users and the key carry on. Spend is restored after a restart from
+the daily per-user totals. `promptgate budgets` lists the users closest to
+their limits. See [budgets](budgets.md).
+
 ## Seeing who used what
 
 ```bash
