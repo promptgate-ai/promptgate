@@ -207,4 +207,3 @@ func boundaryBefore(c byte) bool {
 
 func isDigit(c byte) bool  { return '0' <= c && c <= '9' }
 func isLetter(c byte) bool { return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' }
-func isUpper(c byte) bool  { return 'A' <= c && c <= 'Z' }

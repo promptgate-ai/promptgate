@@ -77,3 +77,14 @@ var piiRules = config.GuardRules{"pii": {}}
 func BenchmarkPII2KB(b *testing.B)       { benchRulesInspect(b, piiRules, chatBody(1, 1000)) }
 func BenchmarkPII200KB(b *testing.B)     { benchRulesInspect(b, piiRules, chatBody(20, 5000)) }
 func BenchmarkPIICode200KB(b *testing.B) { benchRulesInspect(b, piiRules, codeBody(200)) }
+
+var injectionRules = config.GuardRules{"prompt_injection": {"roles": []any{"user", "assistant", "tool"}}}
+
+func BenchmarkInjection2KB(b *testing.B) { benchRulesInspect(b, injectionRules, chatBody(1, 1000)) }
+
+// BenchmarkInjectionUser2KB is the default: user content only.
+func BenchmarkInjectionUser2KB(b *testing.B) {
+	benchRulesInspect(b, config.GuardRules{"prompt_injection": {}}, chatBody(1, 2000))
+}
+func BenchmarkInjection200KB(b *testing.B)     { benchRulesInspect(b, injectionRules, chatBody(20, 5000)) }
+func BenchmarkInjectionCode200KB(b *testing.B) { benchRulesInspect(b, injectionRules, codeBody(200)) }

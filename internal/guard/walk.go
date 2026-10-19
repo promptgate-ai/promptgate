@@ -32,8 +32,8 @@ var errSyntax = errors.New("request body is not valid JSON")
 // with the role that wrote it. fn returns a replacement and whether to
 // use it; the document is copied only when something is replaced.
 //
-// A message's role is known once its "role" field has been read, which
-// every SDK sends before the content.
+// A message's role is read ahead of its content, wherever "role"
+// stands in the object.
 //
 // att, when set, receives attachments instead of skipping them; it too
 // may return a replacement.
@@ -112,6 +112,15 @@ func (w *walker) object(skip bool, role, parent string) error {
 	w.depth++
 	defer func() { w.depth-- }()
 	top := w.depth == 1
+	if w.depth == 2 && !skip { // a message or an input item
+		r, t := w.lookahead()
+		switch {
+		case r != "":
+			role = roleOf(r)
+		case t == "tool_result" || t == "function_call_output":
+			role = RoleTool
+		}
+	}
 	for first := true; ; first = false {
 		w.skipSpace()
 		if w.i < len(w.doc) && w.doc[w.i] == '}' && first {

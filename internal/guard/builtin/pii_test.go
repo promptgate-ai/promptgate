@@ -89,6 +89,7 @@ func TestPIIIgnores(t *testing.T) {
 		"version 1 234 567 89",
 		"ref123456789 and 123456789", // bare nine digits, no context
 		"ABC-123-45-6789x",
+		"(030) 123/4567 and (030)(123) 4567", // mixed separators after a parenthesis
 	} {
 		if got := detectPII(t, nil, text); len(got) > 0 {
 			t.Errorf("%q: false positives %q", text, got)

@@ -53,3 +53,46 @@ func isAttachment(key, objType, parent string) bool {
 	}
 	return false
 }
+
+// lookahead reads the "role" and "type" of the object whose body starts
+// at w.i, without moving: messages may list "content" before "role"
+// (clients that sort keys, Go maps), and the role must be known before
+// the content is read. Syntax errors are left to the main pass.
+func (w *walker) lookahead() (role, typ string) {
+	save, depth := w.i, w.depth
+	defer func() { w.i, w.depth = save, depth }()
+	for {
+		w.skipSpace()
+		if w.i >= len(w.doc) || w.doc[w.i] != '"' {
+			return role, typ
+		}
+		ks := w.i
+		ke, err := w.stringEnd()
+		if err != nil {
+			return role, typ
+		}
+		key := w.doc[ks+1 : ke-1]
+		if w.skipSpace(); w.i >= len(w.doc) || w.doc[w.i] != ':' {
+			return role, typ
+		}
+		w.i++
+		w.skipSpace()
+		isRole, isType := string(key) == "role", string(key) == "type"
+		if isRole || isType {
+			if v, ok := w.peekString(); ok {
+				if isRole {
+					role = v
+				} else {
+					typ = v
+				}
+			}
+		}
+		if w.value(true, "", "") != nil {
+			return role, typ
+		}
+		if w.skipSpace(); w.i >= len(w.doc) || w.doc[w.i] != ',' {
+			return role, typ
+		}
+		w.i++
+	}
+}

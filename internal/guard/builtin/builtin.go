@@ -17,6 +17,7 @@ const (
 	orderPolicy = 10 * iota
 	orderSize
 	orderKeywords
+	orderInjection
 	orderSecrets
 	orderPII
 )
@@ -27,6 +28,9 @@ func init() {
 	guard.Register(guard.Spec{Name: "keywords", Order: orderKeywords,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newKeywords})
+	guard.Register(guard.Spec{Name: "prompt_injection", Order: orderInjection,
+		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
+		Roles:   []string{guard.RoleUser}, New: newInjection})
 	guard.Register(guard.Spec{Name: "secrets", Order: orderSecrets,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log}, New: newSecrets})
 	guard.Register(guard.Spec{Name: "pii", Order: orderPII,

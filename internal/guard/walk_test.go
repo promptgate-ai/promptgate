@@ -71,6 +71,20 @@ func TestWalkResponsesAndOthers(t *testing.T) {
 	same(t, seen(t, `{"a":"esc\"aped\nä"}`), "user:esc\"aped\nä")
 }
 
+func TestWalkRoleAfterContent(t *testing.T) {
+	// Sorted keys put content first; the role still applies.
+	same(t, seen(t, `{"messages":[{"content":"q","role":"user"},{"content":"a","role":"assistant"},
+		{"content":"r","role":"tool","tool_call_id":"c"}],"model":"m"}`), "user:q", "assistant:a", "tool:r")
+	same(t, seen(t, `{"input":[{"call_id":"c","output":"o","type":"function_call_output"}]}`), "tool:o")
+	same(t, seen(t, `{"contents":[{"parts":[{"text":"m"}],"role":"model"}]}`), "assistant:m")
+	// A broken object is reported by the main pass, not the lookahead.
+	for _, doc := range []string{`{"messages":[{"content":"x","role"}]}`, `{"messages":[{"content":"x",1}]}`, `{"messages":[{"content":}]}`} {
+		if _, err := walk([]byte(doc), func(string, string) (string, bool) { return "", false }, nil); err == nil {
+			t.Errorf("walk(%q): want syntax error", doc)
+		}
+	}
+}
+
 func TestWalkReplace(t *testing.T) {
 	doc := `{"model":"m","messages":[{"role":"user","content":"keep"},{"role":"user","content":"swap me"}],"z":1}`
 	out, err := walk([]byte(doc), func(s, _ string) (string, bool) {
