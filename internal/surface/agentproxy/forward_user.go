@@ -17,11 +17,17 @@ import (
 // itself is kept, and so is an Anthropic metadata object. A body that
 // isn't a JSON object goes out as it came: forwarding never fails a
 // request.
-func forwardUser(body []byte, p *catalog.Provider, path, id string) []byte {
-	if id == "" || len(body) == 0 {
+//
+// id is called only when a field is set: hashing costs a microsecond.
+func forwardUser(body []byte, p *catalog.Provider, path string, id func() string) []byte {
+	if len(body) == 0 || p.Type != "openai" && p.Type != "anthropic" {
 		return body
 	}
-	raw, _ := json.Marshal(id) // a string always marshals
+	v := id()
+	if v == "" {
+		return body
+	}
+	raw, _ := json.Marshal(v) // a string always marshals
 	switch p.Type {
 	case "openai":
 		var key string
@@ -50,3 +56,7 @@ func forwardUser(body []byte, p *catalog.Provider, path, id string) []byte {
 	}
 	return body
 }
+
+// forwardedUser is the id for the provider's user field, "" when
+// users.forward is off.
+func (x *exchange) forwardedUser() string { return x.snap.Users.Forwarded(x.user) }

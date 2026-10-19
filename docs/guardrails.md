@@ -212,9 +212,6 @@ Files uploaded beforehand through a provider's Files API arrive as a
 `file_id` only — their content never passes PromptGate, so they are
 unreadable.
 
-More guards — reversible redaction, token saver, IP allowlist and time
-windows — follow in v0.3.
-
 ## Quality gate
 
 Every build runs `scripts/pgfuzz-gate.sh`: it builds the binary and a

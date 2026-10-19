@@ -33,12 +33,17 @@ func TestForwardUserFields(t *testing.T) {
 		{oa, "/chat/completions", `{}`, `{"safety_identifier":"u-1"}`},
 	}
 	for _, c := range cases {
-		if got := string(forwardUser([]byte(c.body), c.p, c.path, "u-1")); got != c.want {
+		if got := string(forwardUser([]byte(c.body), c.p, c.path, func() string { return "u-1" })); got != c.want {
 			t.Errorf("%s %s %s: %s", c.p.Type, c.path, c.body, got)
 		}
 	}
-	if got := string(forwardUser([]byte(`{}`), oa, "/chat/completions", "")); got != `{}` {
+	if got := string(forwardUser([]byte(`{}`), oa, "/chat/completions", func() string { return "" })); got != `{}` {
 		t.Errorf("no id: %s", got)
+	}
+	called := false
+	forwardUser([]byte(`{}`), compat, "/chat/completions", func() string { called = true; return "u-1" })
+	if called {
+		t.Error("the id must not be computed for providers without a field")
 	}
 }
 
