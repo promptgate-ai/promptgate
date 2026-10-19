@@ -25,7 +25,7 @@ func TestGenerateAndLookup(t *testing.T) {
 		t.Fatal("keys must be random")
 	}
 	store, err := NewKeyStore([]config.Key{
-		{Name: "ci", Hash: hash, Providers: []string{"openai"}},
+		{Name: "ci", Hash: hash, Providers: []string{"openai"}, Users: config.UsersRequired},
 		{Name: "old", Hash: Hash("pg_old"), Disabled: true},
 	})
 	if err != nil {
@@ -35,7 +35,7 @@ func TestGenerateAndLookup(t *testing.T) {
 		t.Errorf("disabled keys must be skipped, len=%d", store.Len())
 	}
 	k, ok := store.Lookup(plain)
-	if !ok || k.Name != "ci" || !k.Allows("openai") || k.Allows("anthropic") {
+	if !ok || k.Name != "ci" || !k.Allows("openai") || k.Allows("anthropic") || k.Users != config.UsersRequired {
 		t.Fatalf("lookup = %+v %v", k, ok)
 	}
 	if _, ok := store.Lookup("pg_old"); ok {

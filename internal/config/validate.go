@@ -49,6 +49,8 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Limits.validate()...)
 	errs = append(errs, c.validateBudgets()...)
 	errs = append(errs, c.validateMetrics()...)
+	errs = append(errs, c.Users.validate()...)
+	errs = append(errs, c.validateRequiredUsers()...)
 	errs = append(errs, c.Guardrails.validate(c.Models)...)
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
@@ -118,6 +120,9 @@ func validateKeys(keys []Key) []error {
 		seen[k.Name] = true
 		if !validKeyHash(k.Hash) {
 			errs = append(errs, fmt.Errorf("keys[%d] (%s): hash must be sha256:<64 hex chars>", i, k.Name))
+		}
+		if err := k.Users.validate(); err != nil {
+			errs = append(errs, fmt.Errorf("keys[%d] (%s): users: %w", i, k.Name, err))
 		}
 	}
 	return errs

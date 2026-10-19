@@ -22,6 +22,7 @@ type Config struct {
 	Keys            []Key               `yaml:"keys"`
 	Limits          Limits              `yaml:"limits"`
 	Budgets         Budgets             `yaml:"budgets"`
+	Users           Users               `yaml:"users"`
 	Guardrails      Guardrails          `yaml:"guardrails"`
 	Logging         Logging             `yaml:"logging"`
 	Metrics         Metrics             `yaml:"metrics"`
@@ -101,6 +102,9 @@ type Key struct {
 	Hash string `yaml:"hash"`
 	// Providers restricts the key to these providers; empty allows all.
 	Providers []string `yaml:"providers,omitempty"`
+	// Users is what the key does with user ids: optional (default),
+	// required or ignore.
+	Users UserPolicy `yaml:"users,omitempty"`
 	// Disabled revokes the key without deleting it.
 	Disabled bool `yaml:"disabled,omitempty"`
 }

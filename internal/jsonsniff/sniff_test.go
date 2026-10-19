@@ -5,7 +5,9 @@ package jsonsniff
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -159,4 +161,62 @@ func BenchmarkFindModel(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+func BenchmarkFindLong(b *testing.B) {
+	doc := []byte(`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"` + string(bytes.Repeat([]byte("hello "), 300)) +
+		`"}],"user":"customer-4711"}`)
+	out := make([]Field, 2)
+	b.SetBytes(int64(len(doc)))
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := FindInto(doc, out, "model", "stream"); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestSpecialMatchesByteCheck(t *testing.T) {
+	naive := func(b []byte) bool {
+		for _, c := range b {
+			if !plain[c] {
+				return true
+			}
+		}
+		return false
+	}
+	check := func(b []byte) {
+		if got := special(binary.LittleEndian.Uint64(b)); got != naive(b) {
+			t.Fatalf("special(% x) = %v", b, got)
+		}
+	}
+	// Every byte value in every position, among plain and high bytes.
+	for _, fill := range []byte{'a', 0x80, 0xff, 0x21, 0x5d} {
+		for pos := range 8 {
+			for c := range 256 {
+				b := bytes.Repeat([]byte{fill}, 8)
+				b[pos] = byte(c)
+				check(b)
+			}
+		}
+	}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for range 200000 {
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], rnd.Uint64())
+		check(b[:])
+	}
+}
+
+func FuzzFindAgreesWithEncodingJSON(f *testing.F) {
+	f.Add([]byte(`{"model":"m","messages":[{"content":"a\"b\\cé long text here"}],"stream":true}`))
+	f.Fuzz(func(t *testing.T, doc []byte) {
+		var out [2]Field
+		err := FindInto(doc, out[:], "model", "stream")
+		var v map[string]json.RawMessage
+		jerr := json.Unmarshal(doc, &v)
+		if (err == nil) != (jerr == nil) {
+			t.Fatalf("FindInto %v, encoding/json %v for %q", err, jerr, doc)
+		}
+	})
 }

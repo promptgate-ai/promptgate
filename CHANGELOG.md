@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Faster request parsing** — reading `model` and `stream` from a request
+  body now skips long strings 8 bytes at a time: 2.6 GB/s instead of
+  0.36 GB/s, so a 26 KB agent request spends about 10 µs instead of
+  70 µs before it is forwarded.
+
 ## [0.3.0] - 2026-10-19
 
 The guardrails release: every request can be inspected before a

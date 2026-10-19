@@ -3,6 +3,8 @@
 
 package jsonsniff
 
+import "encoding/binary"
+
 // maxDepth bounds nesting so hostile input can't exhaust the stack.
 const maxDepth = 512
 
@@ -100,7 +102,18 @@ func (s *scanner) skipString() error {
 		return ErrSyntax
 	}
 	for s.pos < len(s.doc) {
-		c := s.doc[s.pos]
+		// Fast path: runs of ordinary bytes, the bulk of every prompt.
+		doc, i := s.doc, s.pos
+		for i+8 <= len(doc) && !special(binary.LittleEndian.Uint64(doc[i:])) {
+			i += 8
+		}
+		for i < len(doc) && plain[doc[i]] {
+			i++
+		}
+		if s.pos = i; i == len(doc) {
+			break
+		}
+		c := doc[i]
 		switch {
 		case c == '"':
 			s.pos++
@@ -129,6 +142,25 @@ func (s *scanner) skipString() error {
 		}
 	}
 	return ErrSyntax
+}
+
+// plain marks bytes a JSON string holds as-is: not '"', '\\' or a
+// control character.
+var plain = func() (t [256]bool) {
+	for c := 0x20; c < 256; c++ {
+		t[c] = c != '"' && c != '\\'
+	}
+	return t
+}()
+
+// special reports whether any of 8 bytes is '"', '\\' or below 0x20,
+// with the classic has-zero-byte trick per test. Bytes from 0x80 up are
+// masked out; a borrow only spreads above a real hit, so the answer is
+// exact.
+func special(x uint64) bool {
+	const ones, highs = 0x0101010101010101, 0x8080808080808080
+	quote, slash := x^(ones*'"'), x^(ones*'\\')
+	return ((x-ones*0x20)|(quote-ones)|(slash-ones))&^(x&quote&slash)&highs != 0
 }
 
 func isHex4(b []byte) bool {
