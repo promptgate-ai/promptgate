@@ -104,24 +104,6 @@ jobs:
           path: pgfuzz-report.json
           if-no-files-found: ignore
 
-  test-os:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Test
-        run: go test -count=1 ./...
-
   build:
     name: Cross-compile
     runs-on: ubuntu-24.04
@@ -143,60 +125,19 @@ jobs:
             done
           done
 
-  # Full release rehearsal on every push — builds, signs with a throwaway
-  # key, assembles the bucket layout and dry-runs the upload. Nothing is
-  # published; real releases only happen on tags (release.yml).
+  # Full release rehearsal on every push (dry-run.yml): nothing is
+  # published.
   release-dry-run:
-    name: Release dry run
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+    name: Release
+    uses: ./.github/workflows/dry-run.yml
 
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Throwaway signing key
-        run: |
-          go run ./tools/signrelease keygen -pub "$RUNNER_TEMP/ci.pub" -priv "$RUNNER_TEMP/ci.key"
-          echo "PROMPTGATE_SIGNING_KEY=$(cat "$RUNNER_TEMP/ci.key")" >> "$GITHUB_ENV"
-
-      - name: GoReleaser snapshot
-        uses: goreleaser/goreleaser-action@v7
-        with:
-          version: '~> v2'
-          args: release --snapshot --clean --skip=docker
-        env:
-          GORELEASER_CURRENT_TAG: v0.0.0-ci
-
-      - name: Bucket layout
-        run: go run ./tools/releaselayout -dist dist -out dist/publish
-
-      - name: Upload (dry run)
-        run: sh scripts/publish-r2.sh dist/publish
-        env:
-          DRY_RUN: "1"
-          R2_ACCOUNT_ID: dry-run
-          R2_BUCKET: dry-run
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: publish
-          path: dist/publish
-          retention-days: 1
-
+  # The installer on Linux per push; macOS and Windows run in
+  # platforms.yml, which saves most of the paid runner minutes.
   installer:
-    name: Installer (${{ matrix.os }})
+    name: Installer (ubuntu-24.04)
     needs: release-dry-run
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -204,16 +145,6 @@ jobs:
           path: publish
 
       - name: install.sh
-        if: runner.os != 'Windows'
         run: |
           PROMPTGATE_BASE_URL="file://$PWD/publish" PROMPTGATE_INSTALL_DIR="$RUNNER_TEMP/bin" sh publish/install.sh
           "$RUNNER_TEMP/bin/promptgate" version
-
-      - name: install.ps1
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:PROMPTGATE_BASE_URL = (Resolve-Path publish).Path
-          $env:PROMPTGATE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
-          ./publish/install.ps1
-          & (Join-Path $env:PROMPTGATE_INSTALL_DIR 'promptgate.exe') version

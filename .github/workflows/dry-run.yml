@@ -1,0 +1,59 @@
+# PromptGate — release dry run (reusable)
+# Copyright © 2026 Akyros Labs LLC. All rights reserved.
+# SPDX-License-Identifier: BUSL-1.1
+#
+# Full release rehearsal — builds, signs with a throwaway key, assembles
+# the bucket layout and dry-runs the upload. Nothing is published; real
+# releases only happen on tags (release.yml). Called by ci.yml and
+# platforms.yml; uploads the bucket layout as the artifact "publish".
+
+name: Release dry run
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  release-dry-run:
+    name: Release dry run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Throwaway signing key
+        run: |
+          go run ./tools/signrelease keygen -pub "$RUNNER_TEMP/ci.pub" -priv "$RUNNER_TEMP/ci.key"
+          echo "PROMPTGATE_SIGNING_KEY=$(cat "$RUNNER_TEMP/ci.key")" >> "$GITHUB_ENV"
+
+      - name: GoReleaser snapshot
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=docker
+        env:
+          GORELEASER_CURRENT_TAG: v0.0.0-ci
+
+      - name: Bucket layout
+        run: go run ./tools/releaselayout -dist dist -out dist/publish
+
+      - name: Upload (dry run)
+        run: sh scripts/publish-r2.sh dist/publish
+        env:
+          DRY_RUN: "1"
+          R2_ACCOUNT_ID: dry-run
+          R2_BUCKET: dry-run
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: publish
+          path: dist/publish
+          retention-days: 1

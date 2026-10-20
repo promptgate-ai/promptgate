@@ -2,7 +2,16 @@
 
 Releases are cut by pushing a tag; nothing is uploaded on ordinary pushes.
 
-Before tagging, rename `## [Unreleased]` in `CHANGELOG.md` to the version
+Before tagging, check macOS and Windows: they don't run on every push
+(their runners cost 10× and 2× Linux minutes), so run them by hand and
+wait for green:
+
+```bash
+gh workflow run platforms.yml
+gh run watch "$(gh run list --workflow platforms.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+```
+
+Then rename `## [Unreleased]` in `CHANGELOG.md` to the version
 and date. `CHANGELOG.md` keeps the unreleased changes and the latest
 release; when a release is cut, the one before moves to
 `docs/changelog/<minor>.md`, so the file stays short. (GoReleaser's own
@@ -25,8 +34,10 @@ git push origin v0.1.0
    scripts, and `version.json` last. A published tag is never overwritten.
 
 Every push runs the same pipeline as a dry run (snapshot build, throwaway
-key, upload printed not executed) and installs the result with
-`install.sh` / `install.ps1` on Linux, macOS and Windows.
+key, upload printed not executed, `.github/workflows/dry-run.yml`) and
+installs the result with `install.sh` on Linux. `platforms.yml` runs the
+tests and installers (`install.sh` / `install.ps1`) on macOS and Windows
+nightly when `main` changed, and on demand.
 
 ## Repository settings
 

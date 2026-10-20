@@ -124,9 +124,17 @@ func TestLogsFollow(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- root.ExecuteContext(ctx) }()
-	time.Sleep(100 * time.Millisecond)
-	post(t, addr, `{"model":"after"}`)
-	waitFor(t, func() bool { return strings.Contains(out.String(), "after") })
+	// logs -f starts after the newest row it sees. On a slow runner a
+	// single request can land before that and never show, so keep sending
+	// until one does — every later one is new for the follower.
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(out.String(), "after") {
+		if time.Now().After(deadline) {
+			t.Fatal("no followed request appeared")
+		}
+		post(t, addr, `{"model":"after"}`)
+		time.Sleep(50 * time.Millisecond)
+	}
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)

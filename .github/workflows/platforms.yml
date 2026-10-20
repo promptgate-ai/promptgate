@@ -1,0 +1,100 @@
+# PromptGate — macOS and Windows
+# Copyright © 2026 Akyros Labs LLC. All rights reserved.
+# SPDX-License-Identifier: BUSL-1.1
+#
+# Tests and installers on macOS and Windows. These runners cost 10× and
+# 2× Linux minutes on a private repository, so they don't run per push
+# (ci.yml covers Linux there) but nightly when main changed, and by hand
+# before a release: gh workflow run platforms.yml (see docs/releasing.md).
+
+name: Platforms
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms
+  cancel-in-progress: true
+
+jobs:
+  # Nightly runs only when main got commits in the last day; a manual
+  # run always goes ahead.
+  changes:
+    name: Changes since yesterday
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 50
+
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != schedule ] || [ -n "$(git log --since='25 hours ago' --format=%h)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No commits since the last nightly run — skipped."
+          fi
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test -count=1 ./...
+
+  release-dry-run:
+    name: Release
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    uses: ./.github/workflows/dry-run.yml
+
+  installer:
+    name: Installer (${{ matrix.os }})
+    needs: release-dry-run
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: publish
+          path: publish
+
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          PROMPTGATE_BASE_URL="file://$PWD/publish" PROMPTGATE_INSTALL_DIR="$RUNNER_TEMP/bin" sh publish/install.sh
+          "$RUNNER_TEMP/bin/promptgate" version
+
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PROMPTGATE_BASE_URL = (Resolve-Path publish).Path
+          $env:PROMPTGATE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
+          ./publish/install.ps1
+          & (Join-Path $env:PROMPTGATE_INSTALL_DIR 'promptgate.exe') version
