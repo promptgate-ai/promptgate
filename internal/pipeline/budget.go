@@ -15,9 +15,8 @@ type Option func(*Engine)
 // WithBudgets enforces the snapshot's budgets with t's counters.
 func WithBudgets(t *budget.Tracker) Option { return func(h *Engine) { h.budgets = t } }
 
-// checkBudget refuses requests whose total, key or user budget is used
-// up, with
-// 402: retrying won't help until the period resets, and SDKs retry 429
+// checkBudget refuses requests whose total, key, endpoint or user budget
+// is used up, with 402: retrying won't help until the period resets, and SDKs retry 429
 // automatically. Provider budgets are checked per candidate in admit, so
 // a fallback can take over from a provider that is out of budget.
 func checkBudget(h *Engine, x *exchange) *rejection {
@@ -34,6 +33,13 @@ func checkBudget(h *Engine, x *exchange) *rejection {
 		if b, ok := bs.Keys.For(m.Name); ok {
 			if over := h.budgets.Check(budget.ScopeKey, m.Name, b, x.start); over != nil {
 				return overBudget("key "+m.Name, over)
+			}
+		}
+	}
+	if ep := x.ev.Endpoint; ep != "" {
+		if b, ok := bs.Endpoints.For(ep); ok {
+			if over := h.budgets.Check(budget.ScopeEndpoint, ep, b, x.start); over != nil {
+				return overBudget("endpoint "+ep, over)
 			}
 		}
 	}

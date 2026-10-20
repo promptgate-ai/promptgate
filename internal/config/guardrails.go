@@ -17,9 +17,9 @@ type GuardRule map[string]any
 type GuardRules map[string]GuardRule
 
 // Guardrails configures request inspection. Rules apply to every
-// request; Models and Keys override them per model alias and per pg_
-// key, field by field — the key wins over the alias, the alias over the
-// global rule:
+// request; Models, Endpoints and Keys override them per model alias, AI
+// Gateway endpoint and pg_ key, field by field — the key wins over the
+// endpoint, the endpoint over the alias, the alias over the global rule:
 //
 //	guardrails:
 //	  secrets: { action: block }
@@ -27,14 +27,15 @@ type GuardRules map[string]GuardRule
 //	  keys:
 //	    ci: { pii: { action: log } }
 type Guardrails struct {
-	Rules  GuardRules            `yaml:",inline"`
-	Models map[string]GuardRules `yaml:"models"`
-	Keys   map[string]GuardRules `yaml:"keys"`
+	Rules     GuardRules            `yaml:",inline"`
+	Models    map[string]GuardRules `yaml:"models"`
+	Endpoints map[string]GuardRules `yaml:"endpoints"`
+	Keys      map[string]GuardRules `yaml:"keys"`
 }
 
 // IsZero reports whether no guardrail is configured anywhere.
 func (g Guardrails) IsZero() bool {
-	return len(g.Rules) == 0 && len(g.Models) == 0 && len(g.Keys) == 0
+	return len(g.Rules) == 0 && len(g.Models) == 0 && len(g.Endpoints) == 0 && len(g.Keys) == 0
 }
 
 // Merge layers rule sets, later ones winning field by field.
@@ -53,7 +54,7 @@ func Merge(layers ...GuardRules) GuardRules {
 	return out
 }
 
-func (g Guardrails) validate(models map[string]Model) []error {
+func (g Guardrails) validate(models map[string]Model, endpoints map[string]Endpoint) []error {
 	var errs []error
 	check := func(where string, rules GuardRules) {
 		for _, name := range sortedKeys(rules) {
@@ -68,6 +69,12 @@ func (g Guardrails) validate(models map[string]Model) []error {
 			errs = append(errs, fmt.Errorf("guardrails.models.%s: no model alias of that name", m))
 		}
 		check("guardrails.models."+m, g.Models[m])
+	}
+	for _, e := range sortedKeys(g.Endpoints) {
+		if _, ok := endpoints[e]; !ok {
+			errs = append(errs, fmt.Errorf("guardrails.endpoints.%s: no endpoint of that name", e))
+		}
+		check("guardrails.endpoints."+e, g.Endpoints[e])
 	}
 	for _, k := range sortedKeys(g.Keys) {
 		check("guardrails.keys."+k, g.Keys[k])

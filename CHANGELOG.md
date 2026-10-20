@@ -17,7 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   defaults, length, range and pattern checks; every problem of a request
   is reported at once. Each endpoint has a version derived from its
   definition. `promptgate endpoints list|show`, keys restricted with
-  `keys create --endpoint`. Serving follows. See `docs/endpoints.md`.
+  `keys create --endpoint`. See `docs/endpoints.md`.
+- **AI Gateway** — endpoints answer on `/gw/<name>` (`{"variables": …}`
+  or `{"messages": …}`, OpenAI Chat Completions response, streaming) and
+  as `model: "endpoint:<name>"` on the agent proxy's chat routes, in
+  OpenAI and Anthropic format. The endpoint's model, params and prompts
+  replace the client's (`client_params` lets clients override chosen
+  params); without variables, `{{ input }}` wraps each user message and
+  the endpoint's system prompt goes before the client's. Requests run
+  through the same pipeline as all others. The response header
+  `X-PromptGate-Endpoint-Version` names the version that answered;
+  `surfaces.ai_gateway.mount` moves `/gw`.
+- **Per-endpoint controls** — `limits.endpoints`, `budgets.endpoints`
+  (restored after restarts) and `guardrails.endpoints` (between alias and
+  key in the cascade); a key's `endpoints:` list allows only those
+  endpoints (403 otherwise).
+- **Endpoints in logs and stats** — the request log stores endpoint and
+  version (schema v5; per-minute stats gain the endpoint), `promptgate
+  logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate
+  budgets`, `endpoint=` in the console, `scope="endpoint"` spend gauges.
 
 ### Changed
 

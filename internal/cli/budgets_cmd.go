@@ -61,11 +61,11 @@ func newBudgetsCommand(app *App) *cobra.Command {
 			defer r.Close()
 			loc, _ := b.Location() // validated on load
 			y, m, d := time.Now().In(loc).Date()
-			keys, providers, err := r.Spending(cmd.Context(), time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc))
+			sp, err := r.Spending(cmd.Context(), time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc))
 			if err != nil {
 				return err
 			}
-			lines := budgetLines(l.cfg, keys, providers)
+			lines := budgetLines(l.cfg, sp)
 			if len(b.Users) > 0 {
 				users, err := r.UserSpending(cmd.Context(), time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc), loc)
 				if err != nil {
@@ -94,8 +94,10 @@ func newBudgetsCommand(app *App) *cobra.Command {
 }
 
 // budgetLines expands the configured budgets: "*" entries list every
-// configured key, and every provider that has traffic, without its own.
-func budgetLines(cfg *config.Config, keys, providers map[string]store.Spend) []budgetLine {
+// configured key and endpoint, and every provider that has traffic,
+// without its own.
+func budgetLines(cfg *config.Config, sp store.Spending) []budgetLine {
+	keys, providers := sp.Keys, sp.Providers
 	var out []budgetLine
 	add := func(scope, name string, b config.Budget, s store.Spend) { addLines(&out, scope, name, b, s) }
 	var total store.Spend
@@ -114,6 +116,11 @@ func budgetLines(cfg *config.Config, keys, providers map[string]store.Spend) []b
 		provNames = append(provNames, n)
 	}
 	expand(cfg.Budgets.Providers, provNames, providers, func(n string, b config.Budget, s store.Spend) { add("provider", n, b, s) })
+	epNames := make([]string, 0, len(cfg.Endpoints))
+	for n := range cfg.Endpoints {
+		epNames = append(epNames, n)
+	}
+	expand(cfg.Budgets.Endpoints, epNames, sp.Endpoints, func(n string, b config.Budget, s store.Spend) { add("endpoint", n, b, s) })
 	return out
 }
 

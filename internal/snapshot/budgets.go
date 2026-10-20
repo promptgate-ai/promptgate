@@ -13,8 +13,9 @@ type Budgets struct {
 	Total           config.Budget
 	Keys, Providers Scoped[config.Budget]
 	// Users are looked up by the id clients send.
-	Users Scoped[config.Budget]
-	Empty bool // nothing configured: skip the stage
+	Users     Scoped[config.Budget]
+	Endpoints Scoped[config.Budget]
+	Empty     bool // nothing configured: skip the stage
 }
 
 func buildBudgets(cfg *config.Config, providers *catalog.Set) (Budgets, error) {
@@ -26,6 +27,9 @@ func buildBudgets(cfg *config.Config, providers *catalog.Set) (Budgets, error) {
 		return out, err
 	}
 	if out.Users, err = scoped("budgets.users", b.Users, anyName, same); err != nil {
+		return out, err
+	}
+	if out.Endpoints, err = scoped("budgets.endpoints", b.Endpoints, hasEndpoint(cfg), same); err != nil {
 		return out, err
 	}
 	out.Providers, err = scoped("budgets.providers", b.Providers, hasProvider(providers), same)

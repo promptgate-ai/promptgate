@@ -23,6 +23,7 @@ type Config struct {
 	Limits          Limits              `yaml:"limits"`
 	Budgets         Budgets             `yaml:"budgets"`
 	Users           Users               `yaml:"users"`
+	Surfaces        Surfaces            `yaml:"surfaces"`
 	// Endpoints are the AI Gateway's named prompts, keyed by slug.
 	Endpoints map[string]Endpoint `yaml:"endpoints"`
 	// EndpointsDir holds one <slug>.yaml per endpoint; "default" is

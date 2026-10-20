@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSetIfAbsent(t *testing.T) {
@@ -70,6 +71,64 @@ func FuzzEditsKeepValidJSON(f *testing.F) {
 		}
 		if !bytes.Contains(out, []byte(`"temperature"`)) {
 			t.Fatalf("key missing after SetIfAbsent: %q", out)
+		}
+	})
+}
+
+func TestSetAndRemove(t *testing.T) {
+	doc := []byte(`{"a":1, "b" : {"x":2},"a":3}`)
+	out, err := Set(doc, "a", []byte(`9`))
+	if err != nil || string(out) != `{"a":1, "b" : {"x":2},"a":9}` {
+		t.Errorf("set present: %s %v", out, err)
+	}
+	if out, _ := Set(doc, "c", []byte(`true`)); string(out) != `{"c":true,"a":1, "b" : {"x":2},"a":3}` {
+		t.Errorf("set absent: %s", out)
+	}
+	for _, c := range []struct{ in, key, want string }{
+		{`{"a":1, "b" : {"x":2},"a":3}`, "a", `{"b" : {"x":2}}`},
+		{`{"a":1,"b":2}`, "b", `{"a":1}`},
+		{` { "only" : [1,2] } `, "only", `{}`},
+		{`{"a":1}`, "zz", `{"a":1}`},
+		{`{"v\u0061r":1,"x":2}`, "var", `{"x":2}`},
+	} {
+		got, err := Remove([]byte(c.in), c.key)
+		if err != nil || string(got) != c.want {
+			t.Errorf("remove %s from %s: %s %v", c.key, c.in, got, err)
+		}
+	}
+	if _, err := Remove([]byte(`[1]`), "a"); err != ErrNotObject {
+		t.Errorf("array: %v", err)
+	}
+}
+
+// Remove must agree with encoding/json: the result decodes to the input
+// without the key.
+func FuzzRemove(f *testing.F) {
+	for _, s := range []string{`{"a":1,"b":2}`, `{"variables":{"x":1},"a":[1]}`, `{}`, `{"a":1,"a":2}`} {
+		f.Add(s, "a")
+	}
+	f.Fuzz(func(t *testing.T, doc, key string) {
+		var in map[string]json.RawMessage
+		// encoding/json rewrites invalid UTF-8 in keys, so maps can't compare.
+		if !utf8.ValidString(doc) || !utf8.ValidString(key) || json.Unmarshal([]byte(doc), &in) != nil {
+			return
+		}
+		out, err := Remove([]byte(doc), key)
+		if err != nil {
+			return // stricter than encoding/json on odd input is fine
+		}
+		var got map[string]json.RawMessage
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("Remove(%q, %q) = %q: %v", doc, key, out, err)
+		}
+		delete(in, key)
+		if len(got) != len(in) {
+			t.Fatalf("Remove(%q, %q) = %q", doc, key, out)
+		}
+		for k := range in {
+			if _, ok := got[k]; !ok {
+				t.Fatalf("Remove(%q, %q) lost %q", doc, key, k)
+			}
 		}
 	})
 }

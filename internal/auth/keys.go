@@ -28,6 +28,7 @@ const KeyPrefix = "pg_"
 type Key struct {
 	Name      string
 	Providers []string // empty: every provider
+	Endpoints []string // empty: every AI Gateway endpoint
 	// Users is what the key does with user ids.
 	Users config.UserPolicy
 }
@@ -35,6 +36,11 @@ type Key struct {
 // Allows reports whether the key may use the named provider.
 func (k *Key) Allows(provider string) bool {
 	return len(k.Providers) == 0 || slices.Contains(k.Providers, provider)
+}
+
+// AllowsEndpoint reports whether the key may call an AI Gateway endpoint.
+func (k *Key) AllowsEndpoint(name string) bool {
+	return len(k.Endpoints) == 0 || slices.Contains(k.Endpoints, name)
 }
 
 // KeyStore is an immutable in-memory index of active keys.
@@ -53,7 +59,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Users: k.Users}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users}
 	}
 	return s, nil
 }

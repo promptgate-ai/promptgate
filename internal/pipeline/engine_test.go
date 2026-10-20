@@ -77,7 +77,7 @@ func newFixture(t *testing.T, mutate func(*config.Config), opts ...Option) *fixt
 		f.mu.Lock()
 		f.events = append(f.events, e)
 		f.mu.Unlock()
-	}, opts...).Register(mux, "/", AgentProxyRoutes)
+	}, opts...).registerAll(mux)
 	f.gw = httptest.NewServer(mux)
 	t.Cleanup(f.gw.Close)
 	return f

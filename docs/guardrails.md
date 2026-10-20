@@ -18,7 +18,10 @@ guardrails:
   models:                     # per model alias
     local:
       keywords: { enabled: false }
-  keys:                       # per pg_ key — wins over alias and global
+  endpoints:                  # per AI Gateway endpoint — wins over the alias
+    summarize-ticket:
+      pii: { action: redact }
+  keys:                       # per pg_ key — wins over everything else
     ci:
       keywords: { action: log }
 ```
@@ -100,12 +103,14 @@ read as described under [`attachments`](#attachments).
 
 ## Scopes
 
-Rules apply in three layers, each overriding the one before **field by
+Rules apply in four layers, each overriding the one before **field by
 field**:
 
 1. `guardrails.<guard>` — every request
 2. `guardrails.models.<alias>.<guard>` — requests for that model alias
-3. `guardrails.keys.<key>.<guard>` — requests with that `pg_` key
+3. `guardrails.endpoints.<name>.<guard>` — requests to that [AI Gateway
+   endpoint](endpoints.md)
+4. `guardrails.keys.<key>.<guard>` — requests with that `pg_` key
 
 A list such as `words` is replaced, not extended. A scope can switch a
 guard off (`enabled: false`) or on with its own settings. Guardrails

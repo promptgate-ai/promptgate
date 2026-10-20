@@ -101,10 +101,31 @@ func TestEndpointValidation(t *testing.T) {
 		"min above max":        "endpoints: { e: { model: m, variables: { x: { type: int, min: 5, max: 1 } } } }",
 		"negative length":      "endpoints: { e: { model: m, variables: { x: { max_length: -1 } } } }",
 		"unknown key endpoint": `keys: [{ name: k, hash: "sha256:` + strings.Repeat("b", 64) + `", endpoints: [nope] }]`,
+		"unknown guard scope":  "guardrails: { endpoints: { nope: { pii: {} } } }",
+		"mount without slash":  "surfaces: { ai_gateway: { mount: gw } }",
+		"mount trailing slash": "surfaces: { ai_gateway: { mount: /gw/ } }",
+		"mount on /v1":         "surfaces: { ai_gateway: { mount: /v1/gw } }",
+		"mount wildcard":       "surfaces: { ai_gateway: { mount: \"/{x}\" } }",
 	}
 	for name, body := range cases {
 		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
 			t.Errorf("%s: loaded", name)
 		}
+	}
+}
+
+func TestSurfacesDefaultAndScopes(t *testing.T) {
+	cfg, _, err := Load(Options{Path: write(t, `
+surfaces: { ai_gateway: { mount: /prompts } }
+endpoints: { e: { model: m } }
+limits: { endpoints: { e: 10/m, "*": 100/m } }
+budgets: { endpoints: { e: { daily_usd: 1 } } }
+guardrails: { endpoints: { e: { pii: {} } } }
+`), Getenv: env(nil)})
+	if err != nil || cfg.Surfaces.AIGateway.Mount != "/prompts" || len(cfg.Limits.Endpoints) != 2 {
+		t.Fatalf("%v %+v", err, cfg)
+	}
+	if Default().Surfaces.AIGateway.Mount != DefaultGatewayMount {
+		t.Error("default mount")
 	}
 }

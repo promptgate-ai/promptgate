@@ -19,7 +19,7 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -32,6 +32,11 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   and provider; fallback chains when a provider fails. Requests name the
   end user they are for (`X-PromptGate-User` or the SDK's own `user`
   field), so one key can serve many people ([end users](docs/users.md)).
+- **AI Gateway endpoints** — named prompts in YAML: you own system
+  prompt, template, model and parameters, apps send typed variables to
+  `/gw/<name>` or call `model: "endpoint:<name>"` from any SDK. Templates
+  and variables are checked at load, every endpoint is versioned
+  ([endpoints](docs/endpoints.md)).
 - **Guardrails** — keywords, length, a secret scanner (PromptGate rules
   plus 221 gitleaks formats), a PII filter (e-mail, phone, IBAN, card,
   SSN, IP with checksums; names and addresses via a model you choose)

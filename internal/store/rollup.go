@@ -10,8 +10,8 @@ import (
 )
 
 type rollupKey struct {
-	minute               int64
-	provider, model, key string
+	minute                         int64
+	provider, model, key, endpoint string
 }
 
 type rollup struct {
@@ -77,8 +77,8 @@ func load(tx *sql.Tx, k rollupKey) (*rollup, error) {
 	agg := newRollup()
 	var dur, ttfb []byte
 	err := tx.QueryRow(`SELECT requests, errors, input_tokens, output_tokens, cache_tokens, cost_usd, unpriced,
-		dur_hist, ttfb_hist FROM rollups WHERE minute = ? AND provider = ? AND model = ? AND key_name = ?`,
-		k.minute, k.provider, k.model, k.key).Scan(&agg.requests, &agg.errors, &agg.input, &agg.output,
+		dur_hist, ttfb_hist FROM rollups WHERE minute = ? AND provider = ? AND model = ? AND key_name = ? AND endpoint = ?`,
+		k.minute, k.provider, k.model, k.key, k.endpoint).Scan(&agg.requests, &agg.errors, &agg.input, &agg.output,
 		&agg.cache, &agg.cost, &agg.unpriced, &dur, &ttfb)
 	if errors.Is(err, sql.ErrNoRows) {
 		return agg, nil
@@ -98,16 +98,16 @@ func (r *rollups) write(tx *sql.Tx) error {
 	if len(r.dirty) == 0 {
 		return nil
 	}
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO rollups (minute, provider, model, key_name, requests, errors,
-		input_tokens, output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO rollups (minute, provider, model, key_name, endpoint, requests,
+		errors, input_tokens, output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	for k := range r.dirty {
 		a := r.m[k]
-		if _, err := stmt.Exec(k.minute, k.provider, k.model, k.key, a.requests, a.errors, a.input, a.output,
+		if _, err := stmt.Exec(k.minute, k.provider, k.model, k.key, k.endpoint, a.requests, a.errors, a.input, a.output,
 			a.cache, a.cost, a.unpriced, a.dur.Encode(), a.ttfb.Encode()); err != nil {
 			return err
 		}

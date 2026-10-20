@@ -52,18 +52,18 @@ func TestGuardsCascade(t *testing.T) {
 		{"fast", "off", "keywords/mask"},
 		{"other", "nobody", "length/block keywords/block"},
 	} {
-		s, err := g.For(c.alias, c.key)
+		s, err := g.For(c.alias, "", c.key)
 		if err != nil || actions(s) != c.want {
 			t.Errorf("For(%q,%q) = %q %v, want %q", c.alias, c.key, actions(s), err, c.want)
 		}
 	}
-	a, _ := g.For("fast", "ci")
-	b, _ := g.For("fast", "ci")
+	a, _ := g.For("fast", "", "ci")
+	b, _ := g.For("fast", "", "ci")
 	if a != b {
 		t.Error("sets must be cached")
 	}
-	global, _ := g.For("", "")
-	if other, _ := g.For("nope", "none"); other != global {
+	global, _ := g.For("", "", "")
+	if other, _ := g.For("nope", "", "none"); other != global {
 		t.Error("scopes without overrides share the global set")
 	}
 }
@@ -73,7 +73,7 @@ func TestGuardsEmptyAndErrors(t *testing.T) {
 	if err != nil || !snap.Guards.Empty() {
 		t.Fatalf("no guardrails: %v", err)
 	}
-	if s, err := snap.Guards.For("", ""); s != nil || err != nil {
+	if s, err := snap.Guards.For("", "", ""); s != nil || err != nil {
 		t.Errorf("empty For = %v %v", s, err)
 	}
 	var nilGuards *Guards
@@ -104,7 +104,7 @@ func TestGuardsForLazyError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := snap.Guards.For("fast", "ci"); err == nil || !strings.Contains(err.Error(), "min_chars must not exceed") {
+	if _, err := snap.Guards.For("fast", "", "ci"); err == nil || !strings.Contains(err.Error(), "min_chars must not exceed") {
 		t.Errorf("combination error: %v", err)
 	}
 }

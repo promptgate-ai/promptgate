@@ -80,6 +80,7 @@ func (c *Config) applyDefaults() {
 	if c.Logging.StatsRetention == 0 {
 		c.Logging.StatsRetention = defaultStatsRetention
 	}
+	c.Surfaces.applyDefaults()
 	c.Metrics.applyDefaults()
 	c.Users.applyDefaults()
 }

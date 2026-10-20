@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -139,19 +138,6 @@ func (w *Writer) loop() {
 	}
 }
 
-// rowsPerInsert rows go into one multi-row INSERT: far fewer statement
-// executions per batch than one INSERT per row.
-const rowsPerInsert = 32
-
-const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
-	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id) VALUES `
-
-const rowPlaceholders = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-
-func insertSQL(rows int) string {
-	return insertHead + strings.TrimSuffix(strings.Repeat(rowPlaceholders+",", rows), ",")
-}
-
 // flush writes a batch in one transaction and returns the emptied slice.
 func (w *Writer) flush(batch []event.Event) []event.Event {
 	if len(batch) == 0 {
@@ -180,7 +166,7 @@ func (w *Writer) insert(batch []event.Event) error {
 		return err
 	}
 	defer full.Close()
-	args := make([]any, 0, rowsPerInsert*18)
+	args := make([]any, 0, rowsPerInsert*columns)
 	for start := 0; start < len(batch); start += rowsPerInsert {
 		chunk := batch[start:min(start+rowsPerInsert, len(batch))]
 		args = args[:0]
@@ -208,30 +194,6 @@ func (w *Writer) insert(batch []event.Event) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-// appendRow adds the INSERT arguments of e and returns its rollup share;
-// usage and cost are computed once for both.
-func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
-	u := e.Usage()
-	usd, priced := w.opts.Cost(e)
-	var cost any // NULL when unpriced
-	if priced {
-		cost = usd
-	} else {
-		usd = 0 // never book an amount the cost function didn't vouch for
-	}
-	errText := ""
-	if e.Err != nil {
-		errText = e.Err.Error()
-	}
-	x := row{
-		key:    rollupKey{minute: e.Time.Unix() / 60, provider: e.Provider, model: e.Model, key: e.Key},
-		status: e.Status, input: u.Input, output: u.Output, cache: u.CacheRead + u.CacheWrite,
-		cost: usd, priced: priced, duration: e.Duration, ttfb: e.TTFB,
-	}
-	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
-		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User), x
 }
 
 // rollupWindow is how long minute aggregates stay in memory after their

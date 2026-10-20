@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -35,6 +36,16 @@ type Endpoint struct {
 	// Template (if any) wraps each user message via {{ input }}.
 	Messages bool
 	Stream   bool
+	// Params are the request fields the endpoint sets, pre-encoded and
+	// sorted; Client marks those a client may override.
+	Params []Param
+}
+
+// Param is one pre-encoded request field.
+type Param struct {
+	Key    string
+	Raw    []byte
+	Client bool
 }
 
 // Compile checks and compiles one endpoint config.
@@ -47,11 +58,14 @@ func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
 	sum := sha256.Sum256(canon)
 	e.Version = hex.EncodeToString(sum[:6])
 
-	names := make([]string, 0, len(c.Variables))
-	for n := range c.Variables {
-		names = append(names, n)
+	for _, k := range sortedKeys(c.Params) {
+		raw, err := json.Marshal(c.Params[k])
+		if err != nil {
+			return nil, fmt.Errorf("endpoints.%s: params.%s: %w", slug, k, err)
+		}
+		e.Params = append(e.Params, Param{Key: k, Raw: raw, Client: slices.Contains(c.ClientParams, k)})
 	}
-	sort.Strings(names)
+	names := sortedKeys(c.Variables)
 	var errs []error
 	for _, n := range names {
 		v, err := compileVar(n, c.Variables[n])
@@ -162,4 +176,13 @@ func hasProblem(problems []string, name string) bool {
 		}
 	}
 	return false
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

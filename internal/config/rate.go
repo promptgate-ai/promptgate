@@ -120,6 +120,8 @@ type Limits struct {
 	Providers map[string]Limit `yaml:"providers"`
 	// Users limits each end user, counted per key and user.
 	Users map[string]Limit `yaml:"users"`
+	// Endpoints limits each AI Gateway endpoint.
+	Endpoints map[string]Limit `yaml:"endpoints"`
 }
 
 // AnyLimit is the "every name" entry of a scope.
@@ -130,7 +132,7 @@ func (ls Limits) validate() []error {
 	for _, s := range []struct {
 		name string
 		m    map[string]Limit
-	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}, {"users", ls.Users}} {
+	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}, {"users", ls.Users}, {"endpoints", ls.Endpoints}} {
 		for _, name := range sortedKeys(s.m) {
 			l := s.m[name]
 			if s.name == "users" && name != AnyLimit && !ValidUserID(name, maxUserMaxLength) {

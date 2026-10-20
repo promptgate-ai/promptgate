@@ -38,6 +38,8 @@ type Row struct {
 	Fallback string // failed attempts before the answer
 	Guard    string // guardrail findings
 	User     string // end user, as logged
+	// Endpoint and EndpointVersion name the AI Gateway endpoint.
+	Endpoint, EndpointVersion string
 }
 
 // Filter narrows Recent. Zero values match everything.
@@ -47,6 +49,7 @@ type Filter struct {
 	Model    string
 	Key      string
 	User     string // as logged: hash it first with users.log: hashed
+	Endpoint string
 	// Status is an exact code ("429") or a class ("2xx", "4xx", "5xx").
 	Status string
 	// Follow returns only rows with an id above AfterID, oldest first.
@@ -73,7 +76,7 @@ func OpenReader(path string) (*Reader, error) {
 func (r *Reader) Close() error { return r.db.Close() }
 
 const rowCols = `id, ts, route, provider, model, key_name, stream, status, bytes, ttfb_us, duration_us,
-	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id`
+	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id, endpoint, endpoint_version`
 
 // Recent returns up to limit rows, newest first — or, with Follow set,
 // the rows after AfterID, oldest first.
@@ -97,7 +100,8 @@ func (r *Reader) Recent(ctx context.Context, f Filter, limit int) ([]Row, error)
 		var row Row
 		var ts, ttfb, dur int64
 		if err := rows.Scan(&row.ID, &ts, &row.Route, &row.Provider, &row.Model, &row.Key, &row.Stream,
-			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback, &row.Guard, &row.User); err != nil {
+			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback, &row.Guard, &row.User,
+			&row.Endpoint, &row.EndpointVersion); err != nil {
 			return nil, err
 		}
 		row.Time = time.UnixMilli(ts)
@@ -125,6 +129,9 @@ func (f Filter) sql() (string, []any, error) {
 	}
 	if f.User != "" {
 		add("user_id = ?", f.User)
+	}
+	if f.Endpoint != "" {
+		add("endpoint = ?", f.Endpoint)
 	}
 	if f.Follow {
 		add("id > ?", f.AfterID)

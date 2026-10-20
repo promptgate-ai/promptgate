@@ -32,6 +32,54 @@ func SetIfAbsent(doc []byte, key string, raw []byte) ([]byte, bool, error) {
 	return insertFirst(doc, open, '}', member), true, nil
 }
 
+// Set makes "key": raw a top-level member: it replaces the value when
+// the key is present (its last occurrence, the one readers use) and
+// inserts it first otherwise. raw must be valid JSON.
+func Set(doc []byte, key string, raw []byte) ([]byte, error) {
+	var f [1]Field
+	if err := FindInto(doc, f[:], key); err != nil {
+		return doc, err
+	}
+	if f[0].Found {
+		return Replace(doc, f[0], raw), nil
+	}
+	out, _, err := SetIfAbsent(doc, key, raw)
+	return out, err
+}
+
+// Remove drops every top-level member named key. The input is never
+// modified; doc comes back unchanged when the key is absent.
+func Remove(doc []byte, key string) ([]byte, error) {
+	s := scanner{doc: doc}
+	more, err := s.open()
+	var kept [][]byte
+	removed := false
+	for more {
+		var k []byte
+		var f Field
+		if k, f, more, err = s.member(); err != nil {
+			return doc, err
+		}
+		if string(k) == key {
+			removed = true
+			continue
+		}
+		kept = append(kept, doc[s.key:f.End])
+	}
+	if err != nil || !removed {
+		return doc, err
+	}
+	out := make([]byte, 0, len(doc))
+	out = append(out, '{')
+	for i, m := range kept {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = append(out, m...)
+	}
+	return append(out, '}'), nil
+}
+
 // PrependToArray inserts raw as the first element of the array held by
 // field f (as returned by Find). raw must be valid JSON.
 func PrependToArray(doc []byte, f Field, raw []byte) ([]byte, error) {

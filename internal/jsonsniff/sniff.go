@@ -96,6 +96,7 @@ func (s *scanner) open() (more bool, err error) {
 func (s *scanner) member() (key []byte, f Field, more bool, err error) {
 	s.skipSpace()
 	kStart := s.pos
+	s.key = kStart
 	if err := s.skipString(); err != nil {
 		return nil, f, false, err
 	}

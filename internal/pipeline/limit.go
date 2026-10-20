@@ -13,8 +13,8 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
-// limit enforces the rates of the caller's pg_ key, its end user and the
-// model alias. A request takes one token from each or from none. Provider rates are
+// limit enforces the rates of the caller's pg_ key, its end user, the
+// AI Gateway endpoint and the model alias. A request takes one token from each or from none. Provider rates are
 // taken per attempt (takeProvider), so a fallback can step in for a
 // provider that is at its limit.
 func limit(h *Engine, x *exchange) *rejection {
@@ -29,6 +29,12 @@ func limit(h *Engine, x *exchange) *rejection {
 	}
 	if u := x.user.ID; u != "" {
 		if rej := h.takeUser(x, ls.Users, u); rej != nil {
+			h.refund(x)
+			return rej
+		}
+	}
+	if ep := x.ev.Endpoint; ep != "" {
+		if rej := h.take(x, ratelimit.ScopeEndpoint, ls.Endpoints, ep, "endpoint"); rej != nil {
 			h.refund(x)
 			return rej
 		}

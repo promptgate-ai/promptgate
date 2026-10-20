@@ -93,6 +93,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.Model, "model", "", "filter by model")
 	fl.StringVar(&f.Key, "key", "", "filter by pg_ key name")
 	fl.StringVar(&f.User, "user", "", "filter by end user id")
+	fl.StringVar(&f.Endpoint, "endpoint", "", "filter by AI Gateway endpoint")
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
@@ -139,6 +140,8 @@ type jsonRow struct {
 	Model      string    `json:"model"`
 	Key        string    `json:"key,omitempty"`
 	User       string    `json:"user,omitempty"`
+	Endpoint   string    `json:"endpoint,omitempty"`
+	Version    string    `json:"endpoint_version,omitempty"`
 	Stream     bool      `json:"stream"`
 	Status     int       `json:"status"`
 	TTFBMs     float64   `json:"ttfb_ms"`
@@ -157,7 +160,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Stream, r.Status,
+			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Stream, r.Status,
 				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}
@@ -179,7 +182,10 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		}
 		who := r.Key
 		if r.User != "" {
-			who = strings.TrimSpace(r.Key + " user=" + r.User)
+			who = strings.TrimSpace(who + " user=" + r.User)
+		}
+		if r.Endpoint != "" {
+			who = strings.TrimSpace(who + " endpoint=" + r.Endpoint)
 		}
 		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
 			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, who, note)

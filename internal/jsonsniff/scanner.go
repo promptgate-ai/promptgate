@@ -11,6 +11,7 @@ const maxDepth = 512
 type scanner struct {
 	doc []byte
 	pos int
+	key int // start of the last member's key, set by member
 }
 
 func (s *scanner) eat(c byte) bool {

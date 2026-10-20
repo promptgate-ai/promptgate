@@ -22,13 +22,16 @@ type Event struct {
 	Key    string // pg_ key name; empty for passthrough
 	// User is the end user the request is for, as logged: the id or,
 	// with users.log: hashed, its keyed hash; empty when none was named.
-	User     string
-	Stream   bool
-	Status   int
-	Bytes    int64
-	TTFB     time.Duration
-	Duration time.Duration
-	Err      error
+	User string
+	// Endpoint is the AI Gateway endpoint that served the request, and
+	// EndpointVersion its version; both empty for plain proxy traffic.
+	Endpoint, EndpointVersion string
+	Stream                    bool
+	Status                    int
+	Bytes                     int64
+	TTFB                      time.Duration
+	Duration                  time.Duration
+	Err                       error
 	// Fallback lists the attempts that failed before this answer, e.g.
 	// "anthropic 529, openai rate-limited"; empty when the first served.
 	Fallback string

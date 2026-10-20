@@ -41,7 +41,7 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 		// that passed authentication, guardrails before any provider is
 		// chosen, and rate limits only for requests that would otherwise
 		// be served (a refusal costs no token).
-		stages: []stage{authenticate, readBody, identify, resolve, inspect, admit, checkBudget, limit},
+		stages: []stage{authenticate, readBody, render, identify, resolve, inspect, admit, checkBudget, limit},
 	}
 	for _, o := range opts {
 		o(h)
@@ -53,6 +53,7 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 func (h *Engine) Register(mux *http.ServeMux, prefix string, routes Routes) {
 	prefix = strings.TrimRight(prefix, "/")
 	for _, rt := range routes {
+		rt.logPath = prefix + rt.path
 		mux.HandleFunc(rt.method+" "+prefix+rt.path, func(w http.ResponseWriter, r *http.Request) {
 			h.serve(w, r, rt)
 		})
@@ -62,7 +63,7 @@ func (h *Engine) Register(mux *http.ServeMux, prefix string, routes Routes) {
 func (h *Engine) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	start := time.Now()
 	x := &exchange{w: w, r: r, rt: rt, snap: h.current(), start: start,
-		ev: event.Event{Time: start, Route: rt.path}}
+		ev: event.Event{Time: start, Route: rt.logPath}}
 	x.cands, x.taken = x.candBuf[:0], x.takenBuf[:0]
 	for _, st := range h.stages {
 		if rej := st(h, x); rej != nil {

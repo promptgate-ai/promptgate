@@ -14,31 +14,39 @@ type Spend struct {
 	DayTokens, MonthTokens int64
 }
 
-// Spending sums cost and tokens per key and per provider since the start
-// of the month, with the share since the start of the day alongside. It
-// restores budget counters after a restart.
-func (r *Reader) Spending(ctx context.Context, dayStart, monthStart time.Time) (keys, providers map[string]Spend, err error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT key_name, provider,
+// Spending is what each key, provider and AI Gateway endpoint used.
+type Spending struct {
+	Keys, Providers, Endpoints map[string]Spend
+}
+
+// Spending sums cost and tokens per key, provider and endpoint since the
+// start of the month, with the share since the start of the day
+// alongside. It restores budget counters after a restart.
+func (r *Reader) Spending(ctx context.Context, dayStart, monthStart time.Time) (Spending, error) {
+	out := Spending{Keys: map[string]Spend{}, Providers: map[string]Spend{}, Endpoints: map[string]Spend{}}
+	rows, err := r.db.QueryContext(ctx, `SELECT key_name, provider, endpoint,
 		SUM(cost_usd), SUM(input_tokens + output_tokens + cache_tokens),
 		SUM(CASE WHEN minute >= ?1 THEN cost_usd ELSE 0 END),
 		SUM(CASE WHEN minute >= ?1 THEN input_tokens + output_tokens + cache_tokens ELSE 0 END)
-		FROM rollups WHERE minute >= ?2 GROUP BY key_name, provider`,
+		FROM rollups WHERE minute >= ?2 GROUP BY key_name, provider, endpoint`,
 		dayStart.Unix()/60, monthStart.Unix()/60)
 	if err != nil {
-		return nil, nil, err
+		return out, err
 	}
 	defer rows.Close()
-	keys, providers = map[string]Spend{}, map[string]Spend{}
 	for rows.Next() {
-		var key, provider string
+		var key, provider, endpoint string
 		var s Spend
-		if err := rows.Scan(&key, &provider, &s.MonthUSD, &s.MonthTokens, &s.DayUSD, &s.DayTokens); err != nil {
-			return nil, nil, err
+		if err := rows.Scan(&key, &provider, &endpoint, &s.MonthUSD, &s.MonthTokens, &s.DayUSD, &s.DayTokens); err != nil {
+			return out, err
 		}
-		keys[key] = keys[key].add(s)
-		providers[provider] = providers[provider].add(s)
+		out.Keys[key] = out.Keys[key].add(s)
+		out.Providers[provider] = out.Providers[provider].add(s)
+		if endpoint != "" {
+			out.Endpoints[endpoint] = out.Endpoints[endpoint].add(s)
+		}
 	}
-	return keys, providers, rows.Err()
+	return out, rows.Err()
 }
 
 func (s Spend) add(o Spend) Spend {

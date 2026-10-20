@@ -117,17 +117,20 @@ func TestBudgetsEndToEnd(t *testing.T) {
 func TestBudgetLinesExpandWildcards(t *testing.T) {
 	cfg := config.Default()
 	cfg.Keys = []config.Key{{Name: "a"}, {Name: "b"}}
+	cfg.Endpoints = map[string]config.Endpoint{"chat": {Model: "m"}}
 	cfg.Budgets = config.Budgets{
 		Keys:      map[string]config.Budget{"*": {DailyUSD: 1}, "b": {MonthlyTokens: 10}},
 		Providers: map[string]config.Budget{"*": {DailyTokens: 5}},
+		Endpoints: map[string]config.Budget{"*": {MonthlyUSD: 3}},
 	}
-	lines := budgetLines(cfg, map[string]store.Spend{"a": {DayUSD: 0.5}},
-		map[string]store.Spend{"openai": {DayTokens: 3}, "groq": {DayTokens: 1}})
+	lines := budgetLines(cfg, store.Spending{Keys: map[string]store.Spend{"a": {DayUSD: 0.5}},
+		Providers: map[string]store.Spend{"openai": {DayTokens: 3}, "groq": {DayTokens: 1}},
+		Endpoints: map[string]store.Spend{"chat": {MonthUSD: 1}}})
 	got := []string{}
 	for _, l := range lines {
 		got = append(got, l.Scope+":"+l.Name+":"+l.Field)
 	}
-	want := "key:a:daily_usd key:b:monthly_tokens provider:groq:daily_tokens provider:openai:daily_tokens"
+	want := "key:a:daily_usd key:b:monthly_tokens provider:groq:daily_tokens provider:openai:daily_tokens endpoint:chat:monthly_usd"
 	if strings.Join(got, " ") != want {
 		t.Errorf("lines = %v", got)
 	}

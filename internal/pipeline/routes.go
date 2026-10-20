@@ -44,6 +44,8 @@ type route struct {
 	family   Family
 	system   systemSlot // where an alias system prompt goes
 	chat     bool       // a chat route: translatable to other formats
+	gateway  bool       // the path names an AI Gateway endpoint
+	logPath  string     // mount prefix + path, set by Register
 }
 
 // Routes is a group of routes one surface mounts.
@@ -53,13 +55,21 @@ type Routes []route
 // OPENAI_BASE_URL or ANTHROPIC_BASE_URL at PromptGate is the whole
 // integration for SDKs and coding agents.
 var AgentProxyRoutes = Routes{
-	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI, systemMessages, true},
-	{"POST", "/v1/completions", "/completions", FamilyOpenAI, systemNone, false},
-	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI, systemNone, false},
-	{"POST", "/v1/responses", "/responses", FamilyOpenAI, systemInstructions, false},
-	{"GET", "/v1/models", "/models", FamilyOpenAI, systemNone, false},
-	{"POST", "/v1/messages", "/messages", FamilyAnthropic, systemTopLevel, true},
-	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic, systemTopLevel, false},
+	{"POST", "/v1/chat/completions", "/chat/completions", FamilyOpenAI, systemMessages, true, false, ""},
+	{"POST", "/v1/completions", "/completions", FamilyOpenAI, systemNone, false, false, ""},
+	{"POST", "/v1/embeddings", "/embeddings", FamilyOpenAI, systemNone, false, false, ""},
+	{"POST", "/v1/responses", "/responses", FamilyOpenAI, systemInstructions, false, false, ""},
+	{"GET", "/v1/models", "/models", FamilyOpenAI, systemNone, false, false, ""},
+	{"POST", "/v1/messages", "/messages", FamilyAnthropic, systemTopLevel, true, false, ""},
+	{"POST", "/v1/messages/count_tokens", "/messages/count_tokens", FamilyAnthropic, systemTopLevel, false, false, ""},
+}
+
+// GatewayRoutes serve AI Gateway endpoints: POST {mount}/{endpoint}
+// with {"variables": …} or {"messages": …}, answered like OpenAI Chat
+// Completions.
+var GatewayRoutes = Routes{
+	{method: "POST", path: "/{endpoint}", upstream: "/chat/completions", family: FamilyOpenAI,
+		system: systemMessages, chat: true, gateway: true},
 }
 
 // selection is the routing outcome for one request.

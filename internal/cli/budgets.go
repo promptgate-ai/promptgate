@@ -44,13 +44,13 @@ func seedBudgets(t *budget.Tracker, logPath string, loc *time.Location, now time
 	}
 	defer r.Close()
 	y, m, d := now.In(loc).Date()
-	keys, providers, err := r.Spending(context.Background(),
+	sp, err := r.Spending(context.Background(),
 		time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc))
 	if err != nil {
 		return err
 	}
 	var total budget.Spend
-	for name, s := range keys {
+	for name, s := range sp.Keys {
 		sp := budget.Spend(s)
 		total.DayUSD, total.MonthUSD = total.DayUSD+sp.DayUSD, total.MonthUSD+sp.MonthUSD
 		total.DayTokens, total.MonthTokens = total.DayTokens+sp.DayTokens, total.MonthTokens+sp.MonthTokens
@@ -58,8 +58,11 @@ func seedBudgets(t *budget.Tracker, logPath string, loc *time.Location, now time
 			t.Seed(budget.ScopeKey, name, sp, now)
 		}
 	}
-	for name, s := range providers {
+	for name, s := range sp.Providers {
 		t.Seed(budget.ScopeProvider, name, budget.Spend(s), now)
+	}
+	for name, s := range sp.Endpoints {
+		t.Seed(budget.ScopeEndpoint, name, budget.Spend(s), now)
 	}
 	t.Seed(budget.ScopeTotal, "", total, now)
 	users, err := r.UserSpending(context.Background(), time.Date(y, m, d, 0, 0, 0, 0, loc), time.Date(y, m, 1, 0, 0, 0, 0, loc), loc)

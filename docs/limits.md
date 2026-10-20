@@ -36,6 +36,7 @@ allows five at once, then one per second.
 |---|---|---|
 | `keys.<name>` | requests with that `pg_` key | names may refer to keys created later; passthrough requests (own provider key) have no `pg_` key and are not key-limited |
 | `users.<id>` | requests naming that [end user](users.md) | counted per key and user: the id `42` under two keys is two users; requests without an id, and keys with `users: ignore`, aren't user-limited |
+| `endpoints.<name>` | requests to that [AI Gateway endpoint](endpoints.md) | must name an endpoint |
 | `models.<alias>` | requests for that [alias](routing.md#model-aliases) | must name an alias in `models:` |
 | `providers.<name>` | every request routed to that provider | shared by all callers — protects the provider account's own quota |
 
@@ -43,8 +44,8 @@ allows five at once, then one per second.
 each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
 *per key*, not 60 shared).
 
-A request is checked against its key, its user, its alias and its
-provider, in that order, and must pass all of them. If a later check refuses it, the earlier
+A request is checked against its key, its user, its endpoint, its alias
+and its provider, in that order, and must pass all of them. If a later check refuses it, the earlier
 ones are not charged.
 
 ## Behaviour

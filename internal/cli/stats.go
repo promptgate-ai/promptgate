@@ -98,7 +98,7 @@ func newStatsCommand(app *App) *cobra.Command {
 	}
 	fl := cmd.Flags()
 	fl.DurationVar(&since, "since", 24*time.Hour, "time window, e.g. 1h or 168h")
-	fl.StringVar(&by, "by", "", "group by provider, model, key or user (whole days, biggest spenders first)")
+	fl.StringVar(&by, "by", "", "group by provider, model, key, endpoint or user (whole days, biggest spenders first)")
 	fl.StringVar(&key, "key", "", "with --by user: only this pg_ key's users")
 	fl.IntVar(&top, "top", 0, "show only the first n groups")
 	fl.BoolVar(&asJSON, "json", false, "print as JSON")

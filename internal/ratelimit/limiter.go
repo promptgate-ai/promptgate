@@ -28,6 +28,8 @@ const (
 	ScopeProvider
 	// ScopeUser buckets are named by UserName, per key and end user.
 	ScopeUser
+	// ScopeEndpoint buckets are named by the AI Gateway endpoint.
+	ScopeEndpoint
 )
 
 // UserName names the bucket of user under key: the same id sent with

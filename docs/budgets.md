@@ -34,6 +34,8 @@ counted separately for each.
 - **Key budgets** cover requests with that `pg_` key. Passthrough requests
   (the caller's own provider key) have no `pg_` key; they count toward
   provider and total budgets.
+- **Endpoint budgets** cover requests to that [AI Gateway
+  endpoint](endpoints.md), whichever key sent them.
 - **User budgets** cover requests that name that [end user](users.md),
   counted per key and user: the id `42` under two keys is two users.
   Named entries use the id clients send, also with `users.log: hashed`.

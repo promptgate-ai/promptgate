@@ -35,6 +35,8 @@ type Budgets struct {
 	Providers map[string]Budget `yaml:"providers"`
 	// Users caps each end user, counted per key and user.
 	Users map[string]Budget `yaml:"users"`
+	// Endpoints caps each AI Gateway endpoint.
+	Endpoints map[string]Budget `yaml:"endpoints"`
 }
 
 // Location resolves Timezone.
@@ -47,7 +49,7 @@ func (b Budgets) Location() (*time.Location, error) {
 
 // IsZero reports whether no budget is configured.
 func (b Budgets) IsZero() bool {
-	return b.Total.IsZero() && len(b.Keys) == 0 && len(b.Providers) == 0 && len(b.Users) == 0
+	return b.Total.IsZero() && len(b.Keys) == 0 && len(b.Providers) == 0 && len(b.Users) == 0 && len(b.Endpoints) == 0
 }
 
 // all calls fn for every configured budget, in a stable order.
@@ -63,6 +65,9 @@ func (b Budgets) all(fn func(path string, v Budget)) {
 	}
 	for _, n := range sortedKeys(b.Users) {
 		fn("budgets.users."+n, b.Users[n])
+	}
+	for _, n := range sortedKeys(b.Endpoints) {
+		fn("budgets.endpoints."+n, b.Endpoints[n])
 	}
 }
 

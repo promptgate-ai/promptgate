@@ -6,9 +6,10 @@ that change, as typed variables. Apps call `summarize-ticket` instead of
 hard-coding prompts and model ids, and you change the prompt or the model
 without touching an app.
 
-> **Status:** endpoints are defined, validated and versioned in v0.5
-> development builds. Serving them on `/gw/{name}` and as
-> `model: "endpoint:{name}"` follows in the next step of v0.5.
+Every endpoint request runs through the same pipeline as any other
+request: keys, [end users](users.md), [guardrails](guardrails.md),
+[rate limits](limits.md), [budgets](budgets.md), fallback and the request
+log.
 
 ## Defining endpoints
 
@@ -50,6 +51,66 @@ variables:
 Names are lowercase letters, digits, `-` and `_` (at most 64): they become
 part of URLs. Files are read like the config, strictly and with
 `${ENV}` references expanded (`$$` for a literal `$`).
+
+## Calling an endpoint
+
+Two ways, both answered like OpenAI Chat Completions (or Anthropic
+Messages on `/v1/messages`), streamed when the client asks:
+
+```bash
+curl http://127.0.0.1:7878/gw/summarize-ticket \
+  -H "Authorization: Bearer $PROMPTGATE_KEY" \
+  -d '{"variables": {"priority": "high", "body": "Login fails since 9:00"}}'
+```
+
+Any OpenAI or Anthropic SDK can call an endpoint as a model named
+`endpoint:<name>`; variables travel as an extra body field:
+
+```python
+client = OpenAI(base_url="http://127.0.0.1:7878/v1", api_key=PROMPTGATE_KEY)
+client.chat.completions.create(
+    model="endpoint:summarize-ticket", messages=[],
+    extra_body={"variables": {"priority": "high", "body": ticket}},
+)
+```
+
+- The endpoint's model, parameters and prompts replace the client's. A
+  client value survives only for parameters in `client_params`; fields
+  the endpoint doesn't set (`tools`, `response_format`, `user`, …) pass
+  through.
+- Endpoints with variables take `variables`, not `messages` (an empty
+  `messages: []` is fine, SDKs require it). Endpoints without variables
+  take `messages`, not `variables`.
+- `stream: true` on an endpoint with `stream: false` is refused (400)
+  instead of silently answered unstreamed.
+- The response header `X-PromptGate-Endpoint-Version` names the version
+  that answered.
+- `/gw` is the default mount; `surfaces.ai_gateway.mount` moves it
+  (restart to apply).
+
+| status | when |
+|---|---|
+| 400 | invalid variables (all problems listed), variables vs. messages mixed up, streaming not allowed, `endpoint:` on a non-chat route |
+| 403 | the key's `endpoints:` doesn't include it |
+| 404 | no such endpoint, or `disabled: true` |
+| 402, 422, 429 | budget, guardrail, rate limit — as for every request |
+
+## Limits, budgets and guardrails per endpoint
+
+```yaml
+limits:
+  endpoints: { summarize-ticket: 120/m }
+budgets:
+  endpoints: { "*": { monthly_usd: 50 } }      # every endpoint on its own counter
+guardrails:
+  endpoints:
+    summarize-ticket: { pii: { action: redact } }
+```
+
+Endpoint guardrails override the alias's and are overridden by the
+key's. `promptgate logs --endpoint <name>`, `promptgate stats --by
+endpoint` and `promptgate budgets` show endpoints; the console line ends
+in `endpoint=<name>`.
 
 ## Templates
 

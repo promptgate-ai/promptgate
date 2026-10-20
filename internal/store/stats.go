@@ -11,7 +11,7 @@ import (
 )
 
 // groupColumns whitelists the columns Stats may group by.
-var groupColumns = map[string]string{"": "''", "provider": "provider", "model": "model", "key": "key_name"}
+var groupColumns = map[string]string{"": "''", "provider": "provider", "model": "model", "key": "key_name", "endpoint": "endpoint"}
 
 // Stat aggregates the requests of one group.
 type Stat struct {
@@ -28,13 +28,13 @@ type Stat struct {
 }
 
 // Stats aggregates requests since a point in time (minute resolution),
-// optionally grouped by provider, model or key. It reads the per-minute
+// optionally grouped by provider, model, key or endpoint. It reads the per-minute
 // rollups, so its cost depends on the time window, not on request volume.
 // Latency percentiles cover successful requests and are accurate to ±3 %.
 func (r *Reader) Stats(ctx context.Context, since time.Time, by string) ([]Stat, error) {
 	col, ok := groupColumns[by]
 	if !ok {
-		return nil, fmt.Errorf("cannot group by %q (use provider, model or key)", by)
+		return nil, fmt.Errorf("cannot group by %q (use provider, model, key or endpoint)", by)
 	}
 	q := fmt.Sprintf(`SELECT %s, requests, errors, input_tokens, output_tokens, cost_usd, unpriced, dur_hist, ttfb_hist
 		FROM rollups WHERE minute >= ?`, col)

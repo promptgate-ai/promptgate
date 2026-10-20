@@ -21,11 +21,11 @@ import (
 )
 
 // Guards resolves the guardrails of a request's scope: the global rules,
-// overridden by the model alias's, overridden by the pg_ key's.
+// overridden by the model alias's, the endpoint's, then the pg_ key's.
 type Guards struct {
 	cfg    config.Guardrails
 	global *guard.Set
-	sets   sync.Map // alias + "\x00" + key → *guard.Set
+	sets   sync.Map // alias + "\x00" + endpoint + "\x00" + key → *guard.Set
 }
 
 // Empty reports whether no guardrail is configured: the stage is skipped.
@@ -56,6 +56,11 @@ func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error)
 			return nil, fmt.Errorf("guardrails.models.%s.%w", name, err)
 		}
 	}
+	for name, rules := range cfg.Endpoints {
+		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
+			return nil, fmt.Errorf("guardrails.endpoints.%s.%w", name, err)
+		}
+	}
 	for name, rules := range cfg.Keys {
 		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
 			return nil, fmt.Errorf("guardrails.keys.%s.%w", name, err)
@@ -80,18 +85,18 @@ func callable(providers *catalog.Set, name string) error {
 	return nil
 }
 
-// For returns the guards for a model alias and a pg_ key (either may be
-// empty). Sets are built once per combination and cached.
-func (g *Guards) For(alias, key string) (*guard.Set, error) {
-	m, k := g.cfg.Models[alias], g.cfg.Keys[key]
-	if m == nil && k == nil {
+// For returns the guards for a model alias, an endpoint and a pg_ key
+// (any may be empty). Sets are built once per combination and cached.
+func (g *Guards) For(alias, endpoint, key string) (*guard.Set, error) {
+	m, e, k := g.cfg.Models[alias], g.cfg.Endpoints[endpoint], g.cfg.Keys[key]
+	if m == nil && e == nil && k == nil {
 		return g.global, nil
 	}
-	id := alias + "\x00" + key
+	id := alias + "\x00" + endpoint + "\x00" + key
 	if s, ok := g.sets.Load(id); ok {
 		return s.(*guard.Set), nil
 	}
-	s, err := guard.Build(config.Merge(g.cfg.Rules, m, k))
+	s, err := guard.Build(config.Merge(g.cfg.Rules, m, e, k))
 	if err != nil {
 		return nil, err
 	}

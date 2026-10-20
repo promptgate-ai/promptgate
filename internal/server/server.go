@@ -37,7 +37,9 @@ type Server struct {
 func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, opts ...pipeline.Option) *Server {
 	s := &Server{pool: proxy.NewPool(), mux: http.NewServeMux(), log: log}
 	s.snap.Store(initial)
-	pipeline.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...).Register(s.mux, "/", pipeline.AgentProxyRoutes)
+	engine := pipeline.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...)
+	engine.Register(s.mux, "/", pipeline.AgentProxyRoutes)
+	engine.Register(s.mux, initial.Config.Surfaces.AIGateway.Mount, pipeline.GatewayRoutes)
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("/", notFound)
 	s.h = s.mux
@@ -57,6 +59,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	prev := s.snap.Swap(next)
 	if prev.Config.Server.Listen != next.Config.Server.Listen {
 		s.log.Warn("server.listen changed — restart to apply", "old", prev.Config.Server.Listen, "new", next.Config.Server.Listen)
+	}
+	if prev.Config.Surfaces != next.Config.Surfaces {
+		s.log.Warn("surfaces changed — restart to apply")
 	}
 	if !reflect.DeepEqual(prev.Config.Metrics, next.Config.Metrics) {
 		s.log.Warn("metrics settings changed — restart to apply")

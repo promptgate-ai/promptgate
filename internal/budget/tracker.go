@@ -28,6 +28,8 @@ const (
 	ScopeProvider
 	// ScopeUser counters are named by UserName.
 	ScopeUser
+	// ScopeEndpoint counters are named by the AI Gateway endpoint.
+	ScopeEndpoint
 )
 
 // UserName names the counter of an end user under a pg_ key ("" for
@@ -43,6 +45,8 @@ func (s Scope) String() string {
 		return "user"
 	case ScopeProvider:
 		return "provider"
+	case ScopeEndpoint:
+		return "endpoint"
 	}
 	return "total"
 }
@@ -144,6 +148,9 @@ func (t *Tracker) charge(e event.Event) {
 	t.add(counterKey{ScopeProvider, e.Provider}, w, add)
 	if e.Key != "" {
 		t.add(counterKey{ScopeKey, e.Key}, w, add)
+	}
+	if e.Endpoint != "" {
+		t.add(counterKey{ScopeEndpoint, e.Endpoint}, w, add)
 	}
 	if e.User != "" {
 		t.sweepUsers(w)

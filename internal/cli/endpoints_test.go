@@ -50,7 +50,7 @@ variables:
 	}
 	out := h.out.String()
 	if !regexp.MustCompile(`chat\s+openai:gpt-4o-mini\s+messages\s+[0-9a-f]{12}\s+disabled\s+config`).MatchString(out) ||
-		!regexp.MustCompile(`summarize\s+anthropic:claude-haiku-4-5\s+body, product\s+[0-9a-f]{12}\s+active\s+endpoints/summarize.yaml`).MatchString(out) {
+		!regexp.MustCompile(`summarize\s+anthropic:claude-haiku-4-5\s+body, product\s+[0-9a-f]{12}\s+active\s+endpoints[/\\]summarize.yaml`).MatchString(out) {
 		t.Errorf("list:\n%s", out)
 	}
 	h.run("endpoints", "list", "--json")

@@ -85,6 +85,35 @@ var migrations = []string{
 		unpriced      INTEGER NOT NULL,
 		PRIMARY KEY (day, key_name, user_id)
 	) WITHOUT ROWID;`,
+
+	// v5: the AI Gateway endpoint (and its version) a request went
+	// through. Rollups gain the endpoint as a dimension: endpoints are a
+	// handful of configured names, so this adds rows only where traffic
+	// really differs. SQLite can't change a primary key, so the table is
+	// rebuilt.
+	`ALTER TABLE requests ADD COLUMN endpoint TEXT NOT NULL DEFAULT '';
+	ALTER TABLE requests ADD COLUMN endpoint_version TEXT NOT NULL DEFAULT '';
+	CREATE TABLE rollups_v5 (
+		minute        INTEGER NOT NULL,
+		provider      TEXT    NOT NULL,
+		model         TEXT    NOT NULL,
+		key_name      TEXT    NOT NULL,
+		endpoint      TEXT    NOT NULL,
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		dur_hist      BLOB    NOT NULL,
+		ttfb_hist     BLOB    NOT NULL,
+		PRIMARY KEY (minute, provider, model, key_name, endpoint)
+	) WITHOUT ROWID;
+	INSERT INTO rollups_v5 SELECT minute, provider, model, key_name, '', requests, errors, input_tokens,
+		output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist FROM rollups;
+	DROP TABLE rollups;
+	ALTER TABLE rollups_v5 RENAME TO rollups;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.
