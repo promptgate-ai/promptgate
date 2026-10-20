@@ -138,3 +138,9 @@ dialog.dialog::backdrop { background: rgba(10, 11, 13, 0.45); }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .center-card { width: 100%; max-width: 400px; padding: 28px; }
 .error-code { font-family: var(--mono); font-size: 48px; font-weight: 600; letter-spacing: -0.04em; color: var(--text-4); }
+
+.wordmark.plain { padding: 0; }
+.pg-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.btn.block { width: 100%; justify-content: center; }
+.narrow { max-width: 480px; }
+.menu-panel form { margin: 0; }

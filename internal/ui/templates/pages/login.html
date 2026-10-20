@@ -1,0 +1,26 @@
+{{/* Sign-in. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- with .Data}}
+<div class="card center-card stack">
+  <div class="wordmark plain"><img src="{{asset "logo.png"}}" alt=""><span>PromptGate</span></div>
+  <div>
+    <h1 class="pg-title">Sign in</h1>
+    <div class="muted small">to the gateway's web UI</div>
+  </div>
+  {{template "form-error" .Error}}
+  <form method="post" action="{{link "/login"}}" class="stack">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label class="field">
+      <span class="field-label">Name</span>
+      <input class="input" name="name" value="{{.Name}}" autocomplete="username" autocapitalize="none" spellcheck="false" required{{if not .Name}} autofocus{{end}}>
+    </label>
+    <label class="field">
+      <span class="field-label">Password</span>
+      <input class="input" type="password" name="password" autocomplete="current-password" required{{if .Name}} autofocus{{end}}>
+    </label>
+    <button type="submit" class="btn primary block">Sign in</button>
+  </form>
+  <div class="field-hint">Forgot it? Run <code>promptgate ui passwd &lt;name&gt;</code> on the gateway's machine.</div>
+</div>
+{{- end}}
+{{end}}

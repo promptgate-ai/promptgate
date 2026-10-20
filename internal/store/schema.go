@@ -147,6 +147,31 @@ var migrations = []string{
 		requests  INTEGER NOT NULL,
 		PRIMARY KEY (bucket, endpoint, signal)
 	) WITHOUT ROWID;`,
+
+	// v11: web UI accounts, their sessions (only a hash of each token)
+	// and an audit trail of logins and changes.
+	`CREATE TABLE ui_users (
+		name        TEXT    PRIMARY KEY,
+		hash        TEXT    NOT NULL,          -- pbkdf2-sha256$…
+		must_change INTEGER NOT NULL DEFAULT 0,
+		created     INTEGER NOT NULL,          -- unix milliseconds
+		last_login  INTEGER NOT NULL DEFAULT 0
+	) WITHOUT ROWID;
+	CREATE TABLE ui_sessions (
+		token_hash BLOB    PRIMARY KEY,        -- SHA-256 of the cookie value
+		user       TEXT    NOT NULL,
+		created    INTEGER NOT NULL,
+		seen       INTEGER NOT NULL
+	) WITHOUT ROWID;
+	CREATE TABLE ui_audit (
+		id     INTEGER PRIMARY KEY,
+		ts     INTEGER NOT NULL,
+		user   TEXT    NOT NULL,
+		action TEXT    NOT NULL,
+		detail TEXT    NOT NULL DEFAULT '',
+		ip     TEXT    NOT NULL DEFAULT ''
+	);
+	CREATE INDEX ui_audit_ts ON ui_audit (ts);`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

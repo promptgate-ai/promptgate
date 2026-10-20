@@ -74,6 +74,8 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `ui.enabled` | `true` | serve the [web UI](ui.md); env `PROMPTGATE_UI_LISTEN=off`, flag `start --ui off` turn it off |
 | `ui.listen` | `127.0.0.1:7879` | the UI's own `host:port`, apart from API traffic; env `PROMPTGATE_UI_LISTEN`, flag `start --ui`; restart to apply |
 | `ui.mount` | — | serve the UI on the gateway's port under this path (e.g. `/ui`) instead of on `ui.listen`; restart to apply |
+| `ui.session_ttl` | `12h` | sign-ins end after this much inactivity (`5m` – `7d`); seven days at most |
+| `ui.secure_cookies` | `false` | mark the session cookie `Secure` — set it when the UI is reached over HTTPS |
 | `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 
 Durations accept Go notation (`250ms`, `30s`, `2h`) and whole days (`7d`).

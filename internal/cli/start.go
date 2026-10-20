@@ -87,21 +87,23 @@ func (a *App) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	web, err := prepareUI(ctx, l.cfg.UI, srv, ln.Addr().String(), log)
+	// The UI stops whenever serve returns, also when the gateway's own
+	// server fails first.
+	uiCtx, stopUI := context.WithCancel(ctx)
+	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log)
 	if err != nil {
+		stopUI()
 		_ = ln.Close()
 		return err
 	}
+	defer func() { stopUI(); web.close() }()
 	metricsAddr, err := a.startMetrics(ctx, l.cfg.Metrics, srv, out, log)
 	if err != nil {
-		web.close()
 		_ = ln.Close()
 		return err
 	}
-	if web.run != nil {
-		go web.run()
-	}
-	a.printBanner(ln.Addr().String(), metricsAddr, web.url, snap, out)
+	web.start()
+	a.printBanner(ln.Addr().String(), metricsAddr, web, snap, out)
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
@@ -171,7 +173,7 @@ func displayAddr(addr string) string {
 	return addr
 }
 
-func (a *App) printBanner(addr, metricsAddr, uiURL string, snap *snapshot.Snapshot, out *sinks) {
+func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.Snapshot, out *sinks) {
 	scope := ""
 	if shown := displayAddr(addr); shown != addr {
 		addr, scope = shown, " (all interfaces)"
@@ -182,8 +184,12 @@ func (a *App) printBanner(addr, metricsAddr, uiURL string, snap *snapshot.Snapsh
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
-	if uiURL != "" {
-		fmt.Fprintf(a.Out, "  web UI            %s\n", uiURL)
+	if web.url != "" {
+		fmt.Fprintf(a.Out, "  web UI            %s\n", web.url)
+	}
+	if web.password != "" {
+		fmt.Fprintf(a.Out, "  web UI sign-in    admin / %s\n", web.password)
+		fmt.Fprintf(a.Out, "                    first start: shown once (also in %s) — you choose your own password after signing in\n", web.pwFile)
 	}
 	if out.logPath != "" {
 		fmt.Fprintf(a.Out, "  request log       %s\n", out.logPath)

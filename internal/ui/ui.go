@@ -9,10 +9,14 @@ package ui
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"sync"
+	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
@@ -22,14 +26,29 @@ type Options struct {
 	// ("" on its own listener).
 	Mount string
 	Log   *slog.Logger
+	// Accounts holds users and sessions; required.
+	Accounts *store.Accounts
+	// SessionTTL ends an idle sign-in (default 12h).
+	SessionTTL time.Duration
+	// SecureCookies marks the session cookie Secure (HTTPS only).
+	SecureCookies bool
+	// TrustedProxies may name the client in X-Forwarded-For, for the
+	// sign-in throttle and the audit trail.
+	TrustedProxies []netip.Prefix
+	// PasswordChanged runs after a user chose a new password.
+	PasswordChanged func(user string)
+	// Now is the clock; tests set it.
+	Now func() time.Time
 }
 
 // UI serves the web pages.
 type UI struct {
-	opts   Options
-	assets *assets
-	pages  map[string]*pageTemplate
-	h      http.Handler
+	opts     Options
+	assets   *assets
+	pages    map[string]*pageTemplate
+	throttle *throttle
+	hashing  chan struct{} // bounds concurrent password hashing
+	h        http.Handler
 }
 
 // page is what every template gets.
@@ -38,58 +57,97 @@ type page struct {
 	Active  string // nav item key
 	Nav     []navSection
 	Version string
+	User    string // signed-in user; "" on guest pages
+	CSRF    string
+	Guest   bool // sign-in pages: no navigation
 	Flash   []flash
 	Data    any
 }
 
 type flash struct{ Kind, Text string }
 
+// done maps ?done=<key> after a redirect to its message; only these
+// fixed texts can appear, never request input.
+var done = map[string]string{
+	"password": "Your password was changed.",
+}
+
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
 // New builds the UI; templates and assets are checked here, so a broken
 // build fails at start rather than on the first request.
 func New(opts Options) (*UI, error) {
+	if opts.Accounts == nil {
+		return nil, errors.New("ui: no accounts store")
+	}
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.DiscardHandler)
+	}
+	if opts.SessionTTL <= 0 {
+		opts.SessionTTL = 12 * time.Hour
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
 	}
 	a, err := loadAssets()
 	if err != nil {
 		return nil, err
 	}
-	u := &UI{opts: opts, assets: a}
+	u := &UI{opts: opts, assets: a, throttle: newThrottle(opts.Now), hashing: make(chan struct{}, 4)}
 	if u.pages, err = u.parsePages(); err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /static/{file}", a.serve)
-	mux.HandleFunc("GET /{$}", u.home)
-	mux.HandleFunc("/", u.notFound)
+	mux.HandleFunc("GET /login", u.loginPage)
+	mux.HandleFunc("POST /login", u.login)
+	mux.Handle("POST /logout", u.authed(u.logout))
+	mux.Handle("GET /account/password", u.authed(u.passwordPage))
+	mux.Handle("POST /account/password", u.authed(u.changePassword))
+	mux.Handle("GET /{$}", u.authed(u.home))
+	// Unknown paths need a sign-in too: they reveal nothing to strangers.
+	mux.Handle("/", u.authed(u.notFound))
 	var h http.Handler = mux
 	if opts.Mount != "" {
 		h = http.StripPrefix(opts.Mount, h)
 	}
-	u.h = secure(h)
+	// Browsers' cross-site form posts are refused before any handler runs.
+	u.h = secure(http.NewCrossOriginProtection().Handler(h))
 	return u, nil
 }
 
 // ServeHTTP implements http.Handler.
 func (u *UI) ServeHTTP(w http.ResponseWriter, r *http.Request) { u.h.ServeHTTP(w, r) }
 
-// render executes a page into a buffer first, so a template error
+func (u *UI) now() time.Time { return u.opts.Now() }
+
+// render executes a page for a signed-in user.
+func (u *UI) render(w http.ResponseWriter, r *http.Request, s *session, status int, name string, p page) {
+	p.User, p.CSRF = s.user, s.csrf
+	if msg, ok := done[r.URL.Query().Get("done")]; ok {
+		p.Flash = append(p.Flash, flash{"success", msg})
+	}
+	u.write(w, status, name, p)
+}
+
+// renderGuest shows the sign-in page.
+func (u *UI) renderGuest(w http.ResponseWriter, status int, form loginForm) {
+	u.write(w, status, "login", page{Title: "Sign in", Guest: true, Data: form})
+}
+
+// write executes a page into a buffer first, so a template error
 // becomes a clean 500 instead of half a page.
-func (u *UI) render(w http.ResponseWriter, status int, name string, p page) {
+func (u *UI) write(w http.ResponseWriter, status int, name string, p page) {
 	t, ok := u.pages[name]
 	if !ok {
-		u.opts.Log.Error("ui: unknown page", "page", name)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		u.fail(w, "render", errors.New("unknown page "+name))
 		return
 	}
 	p.Nav, p.Version = nav, version.Version
 	buf := bufs.Get().(*bytes.Buffer)
 	defer func() { buf.Reset(); bufs.Put(buf) }()
 	if err := t.Execute(buf, p); err != nil {
-		u.opts.Log.Error("ui: render failed", "page", name, "err", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		u.fail(w, "render "+name, err)
 		return
 	}
 	h := w.Header()
@@ -99,15 +157,15 @@ func (u *UI) render(w http.ResponseWriter, status int, name string, p page) {
 	_, _ = w.Write(buf.Bytes())
 }
 
-func (u *UI) home(w http.ResponseWriter, _ *http.Request) {
-	u.render(w, http.StatusOK, "home", page{Title: "Dashboard", Active: "dashboard"})
+func (u *UI) home(w http.ResponseWriter, r *http.Request, s *session) {
+	u.render(w, r, s, http.StatusOK, "home", page{Title: "Dashboard", Active: "dashboard"})
 }
 
-func (u *UI) notFound(w http.ResponseWriter, r *http.Request) {
+func (u *UI) notFound(w http.ResponseWriter, r *http.Request, s *session) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	u.render(w, http.StatusNotFound, "notfound", page{Title: "Not found"})
+	u.render(w, r, s, http.StatusNotFound, "notfound", page{Title: "Not found"})
 }

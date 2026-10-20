@@ -31,12 +31,16 @@ brew install promptgate-ai/tap/promptgate
 ## Docker
 
 ```bash
-docker run -p 7878:7878 -e OPENAI_API_KEY ghcr.io/promptgate-ai/promptgate
+docker run -p 7878:7878 -p 127.0.0.1:7879:7879 -v promptgate:/data \
+  -e OPENAI_API_KEY ghcr.io/promptgate-ai/promptgate
 ```
 
 Mount a config at `/config/promptgate/promptgate.yaml` and a volume at
-`/data` for the request log. The image is distroless and runs as a
-non-root user.
+`/data` for the request log and the [web UI](ui.md)'s users. The UI
+listens on 7879; its first admin password is in `docker logs` and in
+`/data/ui-initial-password`. Publish 7879 only where you need it (here:
+the host's localhost). The image is distroless and runs as a non-root
+user.
 
 ## Linux packages
 

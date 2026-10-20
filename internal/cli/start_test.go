@@ -63,7 +63,12 @@ type runningGateway struct {
 
 func startGateway(t *testing.T, extra string, args ...string) *runningGateway {
 	t.Helper()
-	// A free port: parallel tests can't share the UI's default one.
+	return startGatewayEnv(t, nil, extra, args...)
+}
+
+// startGatewayUI starts the gateway with its web UI on a free port.
+func startGatewayUI(t *testing.T, extra string, args ...string) *runningGateway {
+	t.Helper()
 	return startGatewayEnv(t, map[string]string{config.EnvUI: "127.0.0.1:0"}, extra, args...)
 }
 
@@ -88,7 +93,7 @@ func startGatewayEnv(t *testing.T, env map[string]string, extra string, args ...
 	go func() { done <- root.ExecuteContext(ctx) }()
 
 	var addr string
-	for i := 0; i < 100 && addr == ""; i++ {
+	for i := 0; i < 500 && addr == ""; i++ { // a first start hashes a password: slow under -race
 		if m := addrRe.FindStringSubmatch(out.String()); m != nil {
 			addr = m[1]
 		}

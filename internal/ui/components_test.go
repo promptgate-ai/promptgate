@@ -12,7 +12,7 @@ import (
 func component(t *testing.T, name string, data any) string {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := newUI(t, "").pages["home"].t.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := newHarness(t, "").u.pages["home"].t.ExecuteTemplate(&buf, name, data); err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
 	return buf.String()
@@ -65,7 +65,7 @@ func TestIcons(t *testing.T) {
 }
 
 func TestDict(t *testing.T) {
-	d := newUI(t, "").funcs()["dict"].(func(...any) (map[string]any, error))
+	d := newHarness(t, "").u.funcs()["dict"].(func(...any) (map[string]any, error))
 	if _, err := d("a"); err == nil {
 		t.Error("odd arguments must fail")
 	}

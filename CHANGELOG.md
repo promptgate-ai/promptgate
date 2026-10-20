@@ -16,6 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   turn it off. Page shell, navigation, light and dark theme and the v1
   components; fonts and assets embedded, no external requests, strict
   Content-Security-Policy. Pages follow during v0.6. See `docs/ui.md`.
+- **Web UI sign-in** — users live in the request log's database (schema
+  v11), passwords as PBKDF2-SHA256 hashes from Go's standard library.
+  The first start creates `admin` with a random password, shows it once
+  (and saves it in `ui-initial-password` until it is changed) and asks
+  for a new one at the first sign-in. Sessions are cookies with only a
+  hash stored (`ui.session_ttl`, 12h idle, a week at most;
+  `ui.secure_cookies`), every form post needs the session's CSRF token
+  and cross-site posts are refused; 5 failed sign-ins per user and 20
+  per address in 15 minutes; sign-ins and changes go into an audit
+  trail. `promptgate ui users [add|remove]` and `ui passwd` manage users
+  with or without a running gateway. With `logging.store: off` the UI
+  stays off.
+- The Docker image serves the UI on port 7879.
 
 ### Changed
 

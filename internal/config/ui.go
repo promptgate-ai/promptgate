@@ -6,11 +6,15 @@ package config
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // DefaultUIListen is where the web UI listens unless ui.mount puts it
 // on the gateway's own port.
 const DefaultUIListen = "127.0.0.1:7879"
+
+// DefaultUISessionTTL is how long a signed-in browser may stay idle.
+const DefaultUISessionTTL = Duration(12 * time.Hour)
 
 // UI configures the embedded web UI.
 type UI struct {
@@ -21,6 +25,12 @@ type UI struct {
 	// Mount serves the UI on the gateway's port under this path (e.g.
 	// /ui) instead of on Listen.
 	Mount string `yaml:"mount"`
+	// SessionTTL ends a sign-in after this much inactivity; a session
+	// never lasts longer than seven days.
+	SessionTTL Duration `yaml:"session_ttl"`
+	// SecureCookies marks the session cookie Secure — set it when the UI
+	// is reached over HTTPS (e.g. behind a TLS-terminating proxy).
+	SecureCookies bool `yaml:"secure_cookies"`
 }
 
 // On reports whether the UI is served.
@@ -30,12 +40,18 @@ func (u *UI) applyDefaults() {
 	if u.Listen == "" {
 		u.Listen = DefaultUIListen
 	}
+	if u.SessionTTL == 0 {
+		u.SessionTTL = DefaultUISessionTTL
+	}
 }
 
 func (c *Config) validateUI() []error {
 	u := c.UI
 	if !u.On() {
 		return nil
+	}
+	if u.SessionTTL < Duration(5*time.Minute) || u.SessionTTL > Duration(7*24*time.Hour) {
+		return []error{fmt.Errorf("ui.session_ttl: %s must be between 5m and 7d", u.SessionTTL)}
 	}
 	if u.Mount == "" {
 		if err := validateListen(u.Listen); err != nil {

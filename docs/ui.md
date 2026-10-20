@@ -3,15 +3,69 @@
 PromptGate ships a web UI inside the binary: server-rendered pages, a
 little plain JavaScript, its fonts and icons — no Node, no CDN, no
 request to another host. It is on by default and listens on **its own
-port, on localhost only**:
+port, on localhost only**.
+
+The UI is being built up during v0.6; the current build has the page
+shell and the sign-in. Dashboard, logs, cost, endpoints, keys and config
+editing follow.
+
+## First start
+
+The first start creates the user `admin` with a random password and
+shows it once:
 
 ```
   web UI            http://127.0.0.1:7879/
+  web UI sign-in    admin / 7hKq…
+                    first start: shown once (also in ~/.local/share/promptgate/ui-initial-password) — you choose your own password after signing in
 ```
 
-The UI is being built up during v0.6; the current build has the page
-shell (navigation, light and dark theme, components). Dashboard, logs,
-cost, endpoints, keys and config editing follow, then a login.
+The password is also saved next to the database (`ui-initial-password`,
+readable only by the gateway's user), for services whose output nobody
+watches. After signing in, `admin` must choose a password of their own;
+the file is deleted then.
+
+## Users
+
+Users live in the request log's database (`logging.store`), not in the
+config: they are state, like the log. With `logging.store: off` there is
+nowhere to keep them, and the UI stays off (`start` says so).
+
+```bash
+promptgate ui users                      # list
+promptgate ui users add alice            # asks for the password twice
+promptgate ui users remove alice         # also ends her sessions
+promptgate ui passwd admin               # forgot it? set a new one
+echo "$PW" | promptgate ui passwd admin --password-stdin
+```
+
+Without a terminal and without `--password-stdin`, `add` and `passwd`
+print a random password that must be changed at the next sign-in. These
+commands work with or without a running gateway. Every user can do
+everything; there are no roles.
+
+Passwords need at least 12 characters. They are stored as PBKDF2-SHA256
+hashes (600,000 iterations, a salt per user) — from Go's standard
+library, no third-party crypto.
+
+## Sessions and protection
+
+| | |
+|---|---|
+| session | a random 256-bit token in a cookie (`HttpOnly`, `SameSite=Strict`, `Secure` with `ui.secure_cookies`); only its SHA-256 is stored, so the database alone can't sign anyone in |
+| lifetime | ends after `ui.session_ttl` (12h) without activity, and after seven days at most; sessions survive gateway restarts |
+| sign-out | ends the session; changing a password ends all of that user's sessions except the current one |
+| failed sign-ins | 5 per user name and 20 per address within 15 minutes, then `429` until the window ends; unknown names take as long as wrong passwords |
+| cross-site requests | refused for every form post (`Sec-Fetch-Site` / `Origin`); each form and script also sends the session's CSRF token |
+| audit | sign-ins, failed sign-ins, sign-outs, password changes and user changes, with the address (behind `server.trusted_proxies`, the client's) |
+
+Every response carries a strict Content-Security-Policy: scripts,
+styles, fonts and images only from the UI itself, no inline scripts or
+styles, no framing, forms only to the UI. Further headers:
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and
+`-Resource-Policy: same-origin`. Pages are sent with `Cache-Control:
+no-store`; assets have content-hashed names and are cached for a year.
 
 ## Configuration
 
@@ -20,6 +74,8 @@ ui:
   enabled: true            # false turns it off
   listen: 127.0.0.1:7879   # its own host:port, apart from API traffic
   mount: /ui               # optional: serve it on the gateway's port under /ui instead
+  session_ttl: 12h         # 5m to 7d
+  secure_cookies: false    # true when the UI is reached over HTTPS
 ```
 
 | setting | how |
@@ -32,28 +88,17 @@ A listen address or `off` from the environment or a flag beats the file;
 a listen address replaces a configured `mount`. UI settings are read at
 start; a reload logs that a restart is needed.
 
-Until the login arrives, keep the UI on localhost. `start` warns when it
-listens on another interface:
+Reaching the UI from other machines: put it behind a reverse proxy with
+HTTPS and set `ui.secure_cookies: true` (and `server.trusted_proxies`,
+so throttling and the audit see real addresses). `start` warns when the
+UI listens beyond localhost without secure cookies:
 
 ```
-WARN the web UI is reachable beyond localhost — make sure only trusted people can reach this port
+WARN the web UI is reachable beyond localhost over plain HTTP — put it behind HTTPS and set ui.secure_cookies
 ```
 
-In Docker the UI listens on the container's localhost and is therefore
-not reachable from outside.
-
-## Security
-
-Every UI response carries a strict Content-Security-Policy: scripts,
-styles, fonts and images only from the UI itself, no inline scripts or
-styles, no framing (`frame-ancestors 'none'`), forms only to the UI.
-Further headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options:
-DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and
-`-Resource-Policy: same-origin`. Pages are sent with `Cache-Control:
-no-store`.
-
-Assets are served under content-hashed names (`app.3f2a1b9c0d.css`) and
-cached by browsers for a year; a new version brings new names.
+The Docker image listens on `0.0.0.0:7879` inside the container — see
+[install](install.md#docker) for publishing it.
 
 ## Look
 

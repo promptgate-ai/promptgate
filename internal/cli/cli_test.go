@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,6 +28,15 @@ type harness struct {
 func newHarness(t *testing.T, env map[string]string) *harness {
 	t.Helper()
 	home := t.TempDir()
+	// The web UI is off unless a test asks for it: it would bind its
+	// default port, and its first start hashes a password.
+	if _, ok := env[config.EnvUI]; !ok {
+		env = maps.Clone(env)
+		if env == nil {
+			env = map[string]string{}
+		}
+		env[config.EnvUI] = "off"
+	}
 	getenv := func(k string) string { return env[k] }
 	h := &harness{out: &bytes.Buffer{}, err: &bytes.Buffer{}, home: home}
 	h.app = &App{

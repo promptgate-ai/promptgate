@@ -4,12 +4,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{{with .CSRF}}<meta name="csrf-token" content="{{.}}">{{end}}
 <title>{{if .Title}}{{.Title}} · {{end}}PromptGate</title>
 <link rel="icon" type="image/png" href="{{asset "logo.png"}}">
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <script src="{{asset "theme.js"}}"></script>
 <script src="{{asset "app.js"}}" defer></script>
 </head>
+{{if .Guest}}
+<body>
+<main class="center-page dot-bg">
+{{template "content" .}}
+</main>
+{{else}}
 <body class="shell">
 {{template "sidebar" .}}
 <div class="main-col">
@@ -19,6 +26,7 @@
 </main>
 </div>
 {{template "confirm-dialog"}}
+{{end}}
 <div id="toasts" class="toasts" aria-live="polite"></div>
 {{range .Flash}}<div data-flash="{{.Kind}}" hidden>{{.Text}}</div>{{end}}
 </body>
@@ -51,6 +59,22 @@
   <button type="button" class="btn ghost icon" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
     <span class="theme-icon-light">{{icon "sun" 17}}</span><span class="theme-icon-dark">{{icon "moon" 17}}</span>
   </button>
+  {{- if .User}}
+  <div class="sep"></div>
+  <div class="menu">
+    <button type="button" class="user-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false">
+      <span class="avatar">{{initial .User}}</span><span class="small">{{.User}}</span>{{icon "chevron-down" 12}}
+    </button>
+    <div class="menu-panel" role="menu">
+      <a class="menu-item" role="menuitem" href="{{link "/account/password"}}">{{icon "creds" 13}}<span>Change password</span></a>
+      <div class="menu-divider"></div>
+      <form method="post" action="{{link "/logout"}}">
+        {{template "csrf" .}}
+        <button type="submit" class="menu-item" role="menuitem">{{icon "arrow-right" 13}}<span>Sign out</span></button>
+      </form>
+    </div>
+  </div>
+  {{- end}}
 </header>
 {{end}}
 

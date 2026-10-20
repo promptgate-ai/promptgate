@@ -10,7 +10,7 @@ import (
 
 func TestUIDefaultsAndYAML(t *testing.T) {
 	d := Default().UI
-	if !d.On() || d.Listen != DefaultUIListen || d.Mount != "" {
+	if !d.On() || d.Listen != DefaultUIListen || d.Mount != "" || d.SessionTTL != DefaultUISessionTTL || d.SecureCookies {
 		t.Errorf("defaults = %+v", d)
 	}
 	cfg, _, err := Load(Options{Path: write(t, "ui:\n  enabled: false\n")})
@@ -48,6 +48,8 @@ func TestUIInvalid(t *testing.T) {
 		"may not contain wildcards":          "ui:\n  mount: /u{x}\n",
 		"taken by the agent proxy":           "ui:\n  mount: /v1/ui\n",
 		"overlaps surfaces.ai_gateway.mount": "ui:\n  mount: /gw/ui\n",
+		"between 5m and 7d":                  "ui:\n  session_ttl: 1m\n",
+		"must be between 5m":                 "ui:\n  session_ttl: 8d\n",
 	}
 	for want, body := range bad {
 		_, _, err := Load(Options{Path: write(t, body)})

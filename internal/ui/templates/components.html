@@ -7,6 +7,12 @@
 
 {{define "header-actions"}}{{end}}
 
+{{/* csrf: the hidden token every POST form carries; call with the page */}}
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+
+{{/* field-error: an error message under a form, if any */}}
+{{define "form-error"}}{{with .}}<div class="alert err" role="alert">{{.}}</div>{{end}}{{end}}
+
 {{define "page-header"}}
 <div class="page-header">
   {{with .Eyebrow}}<div class="micro">{{.}}</div>{{end}}

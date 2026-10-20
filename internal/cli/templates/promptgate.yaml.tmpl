@@ -103,6 +103,8 @@ providers:
 #   enabled: true
 #   listen: 127.0.0.1:7879
 #   mount: /ui         # or serve it on the gateway's port under /ui
+#   session_ttl: 12h   # sign-ins end after this much inactivity
+#   secure_cookies: false  # true when the UI is reached over HTTPS
 
 # Prometheus metrics on their own port (off by default).
 # metrics:
