@@ -23,9 +23,14 @@ type Config struct {
 	Limits          Limits              `yaml:"limits"`
 	Budgets         Budgets             `yaml:"budgets"`
 	Users           Users               `yaml:"users"`
-	Guardrails      Guardrails          `yaml:"guardrails"`
-	Logging         Logging             `yaml:"logging"`
-	Metrics         Metrics             `yaml:"metrics"`
+	// Endpoints are the AI Gateway's named prompts, keyed by slug.
+	Endpoints map[string]Endpoint `yaml:"endpoints"`
+	// EndpointsDir holds one <slug>.yaml per endpoint; "default" is
+	// endpoints/ next to the config file.
+	EndpointsDir string     `yaml:"endpoints_dir"`
+	Guardrails   Guardrails `yaml:"guardrails"`
+	Logging      Logging    `yaml:"logging"`
+	Metrics      Metrics    `yaml:"metrics"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`
@@ -102,6 +107,9 @@ type Key struct {
 	Hash string `yaml:"hash"`
 	// Providers restricts the key to these providers; empty allows all.
 	Providers []string `yaml:"providers,omitempty"`
+	// Endpoints restricts the key to these AI Gateway endpoints; empty
+	// allows all.
+	Endpoints []string `yaml:"endpoints,omitempty"`
 	// Users is what the key does with user ids: optional (default),
 	// required or ignore.
 	Users UserPolicy `yaml:"users,omitempty"`

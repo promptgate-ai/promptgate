@@ -37,9 +37,11 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.trusted_proxies` | — | reverse proxies (IPs, CIDRs) whose `X-Forwarded-For` names the client — see [access rules](guard-access.md#behind-a-reverse-proxy) |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
 | `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
-| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
+| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
+| `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables`, `params`, `client_params`, `stream`, `disabled` — see [endpoints](endpoints.md) |
+| `endpoints_dir` | `default` | one `<name>.yaml` per endpoint; `default` = `endpoints/` next to the config, relative paths are relative to it; watched like the config |
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/users/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name; `users` count per key and [end user](users.md) — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |

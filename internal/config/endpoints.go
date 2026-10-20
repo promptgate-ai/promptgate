@@ -1,0 +1,150 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package config
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+)
+
+// DefaultEndpointsDir resolves to endpoints/ next to the config file.
+const DefaultEndpointsDir = "default"
+
+// Endpoint is a named prompt on the AI Gateway: the operator owns the
+// prompt, model and parameters, clients send variables or messages.
+type Endpoint struct {
+	Description string `yaml:"description,omitempty" json:"description,omitempty"`
+	// Model is an alias, "provider:model" or a model of the default
+	// provider, as everywhere else.
+	Model string `yaml:"model" json:"model"`
+	// Params are request fields such as temperature or max_tokens.
+	Params map[string]any `yaml:"params,omitempty" json:"params,omitempty"`
+	// ClientParams lists the params a client may set itself; all others
+	// are the endpoint's.
+	ClientParams []string `yaml:"client_params,omitempty" json:"client_params,omitempty"`
+	// System is the system prompt; it may use {{ variables }}.
+	System string `yaml:"system,omitempty" json:"system,omitempty"`
+	// Template becomes the user message. With variables it uses them;
+	// without, {{ input }} wraps each user message the client sends.
+	Template string `yaml:"template,omitempty" json:"template,omitempty"`
+	// Variables are typed inputs; clients send them as {"variables": {…}}.
+	Variables map[string]Variable `yaml:"variables,omitempty" json:"variables,omitempty"`
+	// Stream allows streamed answers (default true).
+	Stream *bool `yaml:"stream,omitempty" json:"stream,omitempty"`
+	// Disabled answers 404 without removing the endpoint.
+	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+}
+
+// VarType is the type of an endpoint variable.
+type VarType string
+
+// Variable types. String is one line; text may span lines.
+const (
+	VarString VarType = "string"
+	VarText   VarType = "text"
+	VarInt    VarType = "int"
+	VarFloat  VarType = "float"
+	VarBool   VarType = "bool"
+	VarDate   VarType = "date"
+	VarEnum   VarType = "enum"
+)
+
+var varTypes = []VarType{VarString, VarText, VarInt, VarFloat, VarBool, VarDate, VarEnum}
+
+// Variable is one typed endpoint input.
+type Variable struct {
+	Type        VarType `yaml:"type,omitempty" json:"type,omitempty"` // default string
+	Description string  `yaml:"description,omitempty" json:"description,omitempty"`
+	// Required defaults to true unless a Default is set.
+	Required *bool `yaml:"required,omitempty" json:"required,omitempty"`
+	Default  any   `yaml:"default,omitempty" json:"default,omitempty"`
+	// MaxLength caps string and text values, in characters.
+	MaxLength int      `yaml:"max_length,omitempty" json:"max_length,omitempty"`
+	Min       *float64 `yaml:"min,omitempty" json:"min,omitempty"`
+	Max       *float64 `yaml:"max,omitempty" json:"max,omitempty"`
+	// Pattern is a regular expression (RE2) string values must match.
+	Pattern string `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	// Values are the allowed values of an enum.
+	Values []string `yaml:"values,omitempty" json:"values,omitempty"`
+}
+
+// InputVar is the placeholder for client messages in a template.
+const InputVar = "input"
+
+var (
+	slugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	varNameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
+)
+
+// ValidSlug reports whether s can name an endpoint: lowercase letters,
+// digits, '-' and '_', at most 64 characters — it is part of URLs.
+func ValidSlug(s string) bool { return slugRE.MatchString(s) }
+
+// validate checks the structure; templates are compiled (and their
+// placeholders checked) by the endpoint package.
+func (e *Endpoint) validate() []error {
+	var errs []error
+	if e.Model == "" {
+		errs = append(errs, errors.New("model is required"))
+	}
+	for p := range e.Params {
+		if reservedParams[p] {
+			errs = append(errs, fmt.Errorf("params: %q is set by the endpoint, not by params", p))
+		}
+	}
+	for _, p := range e.ClientParams {
+		if reservedParams[p] {
+			errs = append(errs, fmt.Errorf("client_params: %q cannot be left to clients", p))
+		}
+	}
+	for _, name := range sortedKeys(e.Variables) {
+		if err := e.Variables[name].validate(name); err != nil {
+			errs = append(errs, fmt.Errorf("variables.%s: %w", name, err))
+		}
+	}
+	return errs
+}
+
+func (v Variable) validate(name string) error {
+	switch {
+	case !varNameRE.MatchString(name):
+		return errors.New("name must be a letter or '_' followed by letters, digits or '_'")
+	case name == InputVar:
+		return fmt.Errorf("%q is reserved for client messages", InputVar)
+	case v.Type != "" && !slices.Contains(varTypes, v.Type):
+		return fmt.Errorf("type %q is not one of string, text, int, float, bool, date, enum", v.Type)
+	case v.Type == VarEnum && len(v.Values) == 0:
+		return errors.New("an enum needs values")
+	case v.Type != VarEnum && len(v.Values) > 0:
+		return errors.New("values only apply to enums")
+	case v.MaxLength < 0:
+		return errors.New("max_length must not be negative")
+	case v.Min != nil && v.Max != nil && *v.Min > *v.Max:
+		return errors.New("min is greater than max")
+	}
+	return nil
+}
+
+func (c *Config) validateEndpoints() []error {
+	var errs []error
+	for _, slug := range sortedKeys(c.Endpoints) {
+		if !ValidSlug(slug) {
+			errs = append(errs, fmt.Errorf("endpoints.%s: name must be lowercase letters, digits, '-' or '_' (max 64)", slug))
+		}
+		ep := c.Endpoints[slug]
+		for _, err := range ep.validate() {
+			errs = append(errs, fmt.Errorf("endpoints.%s: %w", slug, err))
+		}
+	}
+	for i, k := range c.Keys {
+		for _, name := range k.Endpoints {
+			if _, ok := c.Endpoints[name]; !ok {
+				errs = append(errs, fmt.Errorf("keys[%d] (%s): endpoints: unknown endpoint %q", i, k.Name, name))
+			}
+		}
+	}
+	return errs
+}

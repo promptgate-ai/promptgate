@@ -53,6 +53,9 @@ func (c *Config) applyDefaults() {
 	if c.Auth.KeysFile == "" {
 		c.Auth.KeysFile = DefaultKeysFile
 	}
+	if c.EndpointsDir == "" {
+		c.EndpointsDir = DefaultEndpointsDir
+	}
 	if c.DefaultProvider == "" {
 		c.DefaultProvider = DefaultProvider
 	}

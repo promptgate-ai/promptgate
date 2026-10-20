@@ -42,55 +42,91 @@ func Find(doc []byte, keys ...string) ([]Field, error) {
 // FindInto is Find without the allocation; len(out) must equal len(keys).
 func FindInto(doc []byte, out []Field, keys ...string) error {
 	s := scanner{doc: doc}
-	s.skipSpace()
-	if !s.eat('{') {
-		return ErrNotObject
-	}
-	s.skipSpace()
-	if s.eat('}') {
-		return s.end()
-	}
-	for {
-		s.skipSpace()
-		kStart := s.pos
-		if err := s.skipString(); err != nil {
-			return err
-		}
-		key := doc[kStart+1 : s.pos-1]
-		if bytes.IndexByte(key, '\\') >= 0 {
-			// Rare: escaped key such as "mod\u0065l". Decode it so it can't
-			// smuggle a field past the proxy.
-			var k string
-			if err := json.Unmarshal(doc[kStart:s.pos], &k); err != nil {
-				return ErrSyntax
-			}
-			key = []byte(k)
-		}
-		s.skipSpace()
-		if !s.eat(':') {
-			return ErrSyntax
-		}
-		s.skipSpace()
-		vStart := s.pos
-		if err := s.skipValue(0); err != nil {
+	more, err := s.open()
+	for more {
+		var key []byte
+		var f Field
+		if key, f, more, err = s.member(); err != nil {
 			return err
 		}
 		for i, k := range keys {
 			// Last occurrence wins, exactly like encoding/json and the
 			// upstream providers — a duplicate key can't bypass checks.
 			if string(key) == k { // no alloc: compiler-optimised comparison
-				out[i] = Field{Start: vStart, End: s.pos, Found: true}
+				out[i] = f
 			}
 		}
-		s.skipSpace()
-		if s.eat(',') {
-			continue
-		}
-		if s.eat('}') {
-			return s.end()
-		}
-		return ErrSyntax
 	}
+	return err
+}
+
+// Members calls fn for every top-level member in document order, with
+// escaped keys decoded. fn must not keep key; an error from fn stops
+// the walk and is returned.
+func Members(doc []byte, fn func(key []byte, f Field) error) error {
+	s := scanner{doc: doc}
+	more, err := s.open()
+	for more {
+		var key []byte
+		var f Field
+		if key, f, more, err = s.member(); err != nil {
+			return err
+		}
+		if err := fn(key, f); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+// open consumes "{" and reports whether members follow.
+func (s *scanner) open() (more bool, err error) {
+	s.skipSpace()
+	if !s.eat('{') {
+		return false, ErrNotObject
+	}
+	s.skipSpace()
+	if s.eat('}') {
+		return false, s.end()
+	}
+	return true, nil
+}
+
+// member reads one "key": value pair and the separator after it.
+func (s *scanner) member() (key []byte, f Field, more bool, err error) {
+	s.skipSpace()
+	kStart := s.pos
+	if err := s.skipString(); err != nil {
+		return nil, f, false, err
+	}
+	key = s.doc[kStart+1 : s.pos-1]
+	if bytes.IndexByte(key, '\\') >= 0 {
+		// Rare: escaped key such as "mod\u0065l". Decode it so it can't
+		// smuggle a field past the proxy.
+		var k string
+		if err := json.Unmarshal(s.doc[kStart:s.pos], &k); err != nil {
+			return nil, f, false, ErrSyntax
+		}
+		key = []byte(k)
+	}
+	s.skipSpace()
+	if !s.eat(':') {
+		return nil, f, false, ErrSyntax
+	}
+	s.skipSpace()
+	vStart := s.pos
+	if err := s.skipValue(0); err != nil {
+		return nil, f, false, err
+	}
+	f = Field{Start: vStart, End: s.pos, Found: true}
+	s.skipSpace()
+	if s.eat(',') {
+		return key, f, true, nil
+	}
+	if s.eat('}') {
+		return key, f, false, s.end()
+	}
+	return nil, f, false, ErrSyntax
 }
 
 // String returns the value of a field holding a JSON string. Plain

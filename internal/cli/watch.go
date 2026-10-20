@@ -12,7 +12,8 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/server"
 )
 
-// watchInterval is how often the config and keys files are checked.
+// watchInterval is how often the config, keys file and endpoints
+// directory are checked.
 var watchInterval = 2 * time.Second // variable so tests can shorten it
 
 type stamp struct {
@@ -26,7 +27,29 @@ func stampOf(path string) stamp {
 	if err != nil {
 		return stamp{}
 	}
+	if info.IsDir() {
+		return stampDir(path, info)
+	}
 	return stamp{mod: info.ModTime(), size: info.Size(), exists: true}
+}
+
+// stampDir folds a directory's files into one stamp: the newest
+// modification time and the total size. Adding or removing a file
+// changes the directory's own time.
+func stampDir(path string, info os.FileInfo) stamp {
+	st := stamp{mod: info.ModTime(), exists: true}
+	entries, _ := os.ReadDir(path)
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil || fi.IsDir() {
+			continue
+		}
+		if fi.ModTime().After(st.mod) {
+			st.mod = fi.ModTime()
+		}
+		st.size += fi.Size()
+	}
+	return st
 }
 
 // watchFiles polls files and signals trigger when any of them changes.

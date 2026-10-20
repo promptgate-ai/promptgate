@@ -63,7 +63,7 @@ func (kf *keyFile) index(name string) int {
 func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
 
 func newKeysCreate(app *App) *cobra.Command {
-	var providers []string
+	var providers, endpoints []string
 	var users string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
@@ -83,6 +83,15 @@ func newKeysCreate(app *App) *cobra.Command {
 					return fmt.Errorf("unknown provider %q (available: %s)", p, strings.Join(app.Catalog.Names(), ", "))
 				}
 			}
+			l, err := app.load()
+			if err != nil {
+				return err
+			}
+			for _, e := range endpoints {
+				if _, ok := l.cfg.Endpoints[e]; !ok {
+					return fmt.Errorf("unknown endpoint %q", e)
+				}
+			}
 			policy := config.UserPolicy(users)
 			if policy == config.UsersOptional {
 				policy = "" // the default stays out of keys.yaml
@@ -94,7 +103,7 @@ func newKeysCreate(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Users: policy})
+			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy})
 			if err := kf.save(); err != nil {
 				return err
 			}
@@ -102,6 +111,7 @@ func newKeysCreate(app *App) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringSliceVar(&providers, "provider", nil, "restrict the key to these providers (repeatable)")
+	cmd.Flags().StringSliceVar(&endpoints, "endpoint", nil, "restrict the key to these AI Gateway endpoints (repeatable)")
 	cmd.Flags().StringVar(&users, "users", "optional",
 		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")
 	return cmd
@@ -123,6 +133,7 @@ type keyRow struct {
 	Name      string   `json:"name"`
 	Source    string   `json:"source"`
 	Providers []string `json:"providers"`
+	Endpoints []string `json:"endpoints"`
 	Users     string   `json:"users"`
 	Status    string   `json:"status"`
 }
@@ -156,7 +167,7 @@ func newKeysList(app *App) *cobra.Command {
 				if users == "" {
 					users = string(config.UsersOptional)
 				}
-				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Users: users, Status: status})
+				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, Users: users, Status: status})
 			}
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(rows)
@@ -166,13 +177,9 @@ func newKeysList(app *App) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tUSERS\tSOURCE")
+			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tUSERS\tSOURCE")
 			for _, r := range rows {
-				prov := strings.Join(r.Providers, ", ")
-				if prov == "" {
-					prov = "all"
-				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, prov, r.Users, r.Source)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), r.Users, r.Source)
 			}
 			return w.Flush()
 		},
@@ -236,4 +243,12 @@ func (a *App) fileKey(name string) (*keyFile, int, error) {
 		return nil, 0, fmt.Errorf("no key named %q", name)
 	}
 	return kf, i, nil
+}
+
+// allOr lists names, or "all" for an empty restriction.
+func allOr(names []string) string {
+	if len(names) == 0 {
+		return "all"
+	}
+	return strings.Join(names, ", ")
 }

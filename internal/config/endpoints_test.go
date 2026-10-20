@@ -1,0 +1,110 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeIn(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEndpointsInlineAndDir(t *testing.T) {
+	path := write(t, `
+endpoints:
+  chat: { model: fast, system: Be brief. }
+keys:
+  - { name: app, hash: "sha256:`+strings.Repeat("a", 64)+`", endpoints: [chat, summarize] }
+`)
+	dir := filepath.Join(filepath.Dir(path), "endpoints")
+	writeIn(t, dir, "summarize.yaml", `
+model: ${SUMMARY_MODEL:-claude}
+template: "Summarise for $5: {{ body }}"
+variables:
+  body: { type: text, max_length: 20000 }
+`)
+	writeIn(t, dir, "notes.txt", "ignored")
+	writeIn(t, dir, ".hidden.yaml", "ignored: true")
+	cfg, src, err := Load(Options{Path: path, Getenv: env(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.EndpointsPath != dir || len(cfg.Endpoints) != 2 {
+		t.Fatalf("path %s, endpoints %+v", src.EndpointsPath, cfg.Endpoints)
+	}
+	s := cfg.Endpoints["summarize"]
+	if s.Model != "claude" || s.Template != "Summarise for $5: {{ body }}" || s.Variables["body"].Type != VarText {
+		t.Errorf("summarize = %+v", s)
+	}
+}
+
+func TestEndpointsDirErrors(t *testing.T) {
+	cases := map[string]func(dir string){
+		"defined twice": func(dir string) { writeIn(t, dir, "chat.yaml", "model: m") },
+		"yaml and yml": func(dir string) {
+			writeIn(t, dir, "x.yaml", "model: m")
+			writeIn(t, dir, "x.yml", "model: m")
+		},
+		"unknown field": func(dir string) { writeIn(t, dir, "x.yaml", "model: m\nsytem: typo") },
+		"bad slug":      func(dir string) { writeIn(t, dir, "Bad Name.yaml", "model: m") },
+	}
+	for name, setup := range cases {
+		path := write(t, "endpoints:\n  chat: { model: m }\n")
+		setup(filepath.Join(filepath.Dir(path), "endpoints"))
+		if _, _, err := Load(Options{Path: path, Getenv: env(nil)}); err == nil {
+			t.Errorf("%s: loaded", name)
+		}
+	}
+}
+
+func TestEndpointsPathResolution(t *testing.T) {
+	c := &Config{}
+	if got := c.EndpointsPath("/etc/pg/promptgate.yaml"); got != filepath.Join("/etc/pg", "endpoints") {
+		t.Errorf("default: %s", got)
+	}
+	c.EndpointsDir = "prompts"
+	if got := c.EndpointsPath("/etc/pg/promptgate.yaml"); got != filepath.Join("/etc/pg", "prompts") {
+		t.Errorf("relative: %s", got)
+	}
+	abs := filepath.Join(t.TempDir(), "eps")
+	c.EndpointsDir = abs
+	if got := c.EndpointsPath("/etc/pg/promptgate.yaml"); got != abs {
+		t.Errorf("absolute: %s", got)
+	}
+	if eps, err := LoadEndpointsDir(abs, env(nil)); err != nil || eps != nil {
+		t.Errorf("a missing dir is fine: %v %v", eps, err)
+	}
+}
+
+func TestEndpointValidation(t *testing.T) {
+	cases := map[string]string{
+		"no model":             "endpoints: { e: { system: hi } }",
+		"bad slug":             "endpoints: { Upper: { model: m } }",
+		"reserved param":       "endpoints: { e: { model: m, params: { messages: [] } } }",
+		"reserved client":      "endpoints: { e: { model: m, client_params: [model] } }",
+		"bad var name":         "endpoints: { e: { model: m, variables: { 1x: {} } } }",
+		"input reserved":       "endpoints: { e: { model: m, variables: { input: {} } } }",
+		"bad type":             "endpoints: { e: { model: m, variables: { x: { type: number } } } }",
+		"enum without value":   "endpoints: { e: { model: m, variables: { x: { type: enum } } } }",
+		"values w/o enum":      "endpoints: { e: { model: m, variables: { x: { values: [a] } } } }",
+		"min above max":        "endpoints: { e: { model: m, variables: { x: { type: int, min: 5, max: 1 } } } }",
+		"negative length":      "endpoints: { e: { model: m, variables: { x: { max_length: -1 } } } }",
+		"unknown key endpoint": `keys: [{ name: k, hash: "sha256:` + strings.Repeat("b", 64) + `", endpoints: [nope] }]`,
+	}
+	for name, body := range cases {
+		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
+			t.Errorf("%s: loaded", name)
+		}
+	}
+}

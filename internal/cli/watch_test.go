@@ -123,3 +123,28 @@ func TestNewKeyWorksWithoutRestart(t *testing.T) {
 	cli.run("keys", "revoke", "late")
 	waitFor(t, func() bool { return call(plain) == 401 })
 }
+
+func TestStampDirSeesFileChanges(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	empty := stampOf(dir)
+	if !empty.exists {
+		t.Fatal("a directory exists")
+	}
+	write("a.yaml", "model: x")
+	one := stampOf(dir)
+	if one == empty {
+		t.Error("a new file must change the stamp")
+	}
+	write("a.yaml", "model: longer")
+	if stampOf(dir) == one {
+		t.Error("an edited file must change the stamp")
+	}
+	if stampOf(filepath.Join(dir, "missing")).exists {
+		t.Error("a missing directory does not exist")
+	}
+}

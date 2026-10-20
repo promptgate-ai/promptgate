@@ -31,6 +31,8 @@ type Source struct {
 	Path     string // file that was read, empty when none
 	Loaded   bool   // false when only built-in defaults apply
 	KeysPath string // resolved keys file (may not exist yet)
+	// EndpointsPath is the resolved endpoints_dir (may not exist).
+	EndpointsPath string
 }
 
 // Load resolves the effective config: built-in defaults, then the file,
@@ -66,15 +68,23 @@ func Load(opts Options) (*Config, Source, error) {
 		return nil, src, err
 	}
 	cfg.Keys = append(cfg.Keys, fileKeys...)
+	src.EndpointsPath = cfg.EndpointsPath(opts.Path)
+	fileEndpoints, err := LoadEndpointsDir(src.EndpointsPath, getenv)
+	if err != nil {
+		return nil, src, err
+	}
+	if err := cfg.mergeEndpoints(src.EndpointsPath, fileEndpoints); err != nil {
+		return nil, src, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, src, err
 	}
 	return cfg, src, nil
 }
 
-// decode parses YAML strictly: unknown keys are errors, so typos never
-// silently fall back to defaults.
-func decode(raw []byte, getenv func(string) string, cfg *Config) error {
+// decode parses YAML strictly into out: unknown keys are errors, so
+// typos never silently fall back to defaults.
+func decode(raw []byte, getenv func(string) string, out any) error {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return err
@@ -91,7 +101,7 @@ func decode(raw []byte, getenv func(string) string, cfg *Config) error {
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(expanded))
 	dec.KnownFields(true)
-	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
 	return nil

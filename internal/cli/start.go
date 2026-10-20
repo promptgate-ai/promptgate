@@ -84,7 +84,7 @@ func (a *App) serve(ctx context.Context) error {
 	}
 	trigger := make(chan struct{}, 1)
 	go a.watchReload(ctx, srv, log, trigger)
-	go watchFiles(ctx, []string{l.path, l.src.KeysPath}, watchInterval, trigger)
+	go watchFiles(ctx, []string{l.path, l.src.KeysPath, l.src.EndpointsPath}, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
 		signal.Notify(ch, sigs...)

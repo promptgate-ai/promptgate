@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **AI Gateway endpoints (definition)** — named prompts under
+  `endpoints:` or as one `endpoints/<name>.yaml` each: model, parameters,
+  system prompt and a `{{ variable }}` template, compiled at load (unknown
+  placeholders and unused variables are errors). Typed variables
+  (`string`, `text`, `int`, `float`, `bool`, `date`, `enum`) with
+  defaults, length, range and pattern checks; every problem of a request
+  is reported at once. Each endpoint has a version derived from its
+  definition. `promptgate endpoints list|show`, keys restricted with
+  `keys create --endpoint`. Serving follows. See `docs/endpoints.md`.
+
+### Changed
+
+- `promptgate validate` now also builds aliases, guardrails and endpoint
+  templates, so it catches everything `start` would reject.
+- The endpoints directory is watched and reloaded like the config.
+
 ## [0.4.0] - 2026-10-19
 
 The end-user release: one key can now serve many people. Each request

@@ -13,6 +13,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/endpoint"
 	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/pricing"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
@@ -32,6 +33,8 @@ type Snapshot struct {
 	TrustedProxies []netip.Prefix
 	// Users reads the end user a request is for.
 	Users *identity.Resolver
+	// Endpoints are the AI Gateway's compiled endpoints.
+	Endpoints *endpoint.Set
 }
 
 // Build resolves providers and indexes keys for cfg.
@@ -64,10 +67,15 @@ func Build(cfg *config.Config, cat *catalog.Catalog, getenv func(string) string)
 	if err != nil {
 		return nil, err
 	}
+	endpoints, err := buildEndpoints(cfg, aliases)
+	if err != nil {
+		return nil, err
+	}
 	trusted, err := clientip.ParsePrefixes(cfg.Server.TrustedProxies)
 	if err != nil {
 		return nil, fmt.Errorf("server.trusted_proxies: %w", err)
 	}
 	return &Snapshot{Config: cfg, Providers: providers, Keys: keys, Pricing: prices, Aliases: aliases,
-		Limits: limits, Budgets: budgets, Guards: guards, TrustedProxies: trusted, Users: identity.New(cfg.Users)}, nil
+		Limits: limits, Budgets: budgets, Guards: guards, TrustedProxies: trusted, Users: identity.New(cfg.Users),
+		Endpoints: endpoints}, nil
 }
