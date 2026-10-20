@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (restored after restarts) and `guardrails.endpoints` (between alias and
   key in the cascade); a key's `endpoints:` list allows only those
   endpoints (403 otherwise).
+- **Schemas for endpoints** — `output_schema` checks every answer before
+  the client sees it (OpenAI-format requests also ask for it with
+  `response_format`), with `output_retries` and a 502 listing every
+  problem otherwise; each attempt is logged. `input_schema` checks
+  nested variables instead of `variables`. Schemas inline or as files.
+  PromptGate's own JSON Schema validator (draft 2020-12 keywords for
+  structured output, unsupported keywords rejected at load), checked
+  against the official test suite in CI — no new dependency.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

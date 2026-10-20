@@ -32,7 +32,17 @@ type Endpoint struct {
 	Template string `yaml:"template,omitempty" json:"template,omitempty"`
 	// Variables are typed inputs; clients send them as {"variables": {…}}.
 	Variables map[string]Variable `yaml:"variables,omitempty" json:"variables,omitempty"`
-	// Stream allows streamed answers (default true).
+	// InputSchema is a JSON Schema for the variables object, instead of
+	// Variables: inline, or the path of a JSON or YAML file relative to
+	// the config file. Its top-level properties are the placeholders.
+	InputSchema any `yaml:"input_schema,omitempty" json:"input_schema,omitempty"`
+	// OutputSchema is a JSON Schema the answer must match (inline or a
+	// file path); a mismatch is a 502 unless a retry fixes it.
+	OutputSchema any `yaml:"output_schema,omitempty" json:"output_schema,omitempty"`
+	// OutputRetries asks the model again after a mismatch (0–3).
+	OutputRetries int `yaml:"output_retries,omitempty" json:"output_retries,omitempty"`
+	// Stream allows streamed answers (default true; false with an
+	// output_schema, whose answer is checked as a whole).
 	Stream *bool `yaml:"stream,omitempty" json:"stream,omitempty"`
 	// Disabled answers 404 without removing the endpoint.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
@@ -99,6 +109,18 @@ func (e *Endpoint) validate() []error {
 		if reservedParams[p] {
 			errs = append(errs, fmt.Errorf("client_params: %q cannot be left to clients", p))
 		}
+	}
+	if e.InputSchema != nil && len(e.Variables) > 0 {
+		errs = append(errs, errors.New("input_schema and variables are alternatives; use one"))
+	}
+	if e.OutputRetries < 0 || e.OutputRetries > 3 {
+		errs = append(errs, errors.New("output_retries must be between 0 and 3"))
+	}
+	if e.OutputRetries > 0 && e.OutputSchema == nil {
+		errs = append(errs, errors.New("output_retries needs an output_schema"))
+	}
+	if e.OutputSchema != nil && e.Stream != nil && *e.Stream {
+		errs = append(errs, errors.New("stream: an answer checked against output_schema can't be streamed"))
 	}
 	for _, name := range sortedKeys(e.Variables) {
 		if err := e.Variables[name].validate(name); err != nil {

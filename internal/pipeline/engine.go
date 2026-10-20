@@ -71,7 +71,7 @@ func (h *Engine) serve(w http.ResponseWriter, r *http.Request, rt route) {
 			return
 		}
 	}
-	h.forward(x)
+	h.respond(x)
 }
 
 // reject answers with PromptGate's own error and still reports the

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/jsonschema"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 )
 
@@ -39,6 +40,10 @@ type Endpoint struct {
 	// Params are the request fields the endpoint sets, pre-encoded and
 	// sorted; Client marks those a client may override.
 	Params []Param
+	// Input checks the variables object when the endpoint has an
+	// input_schema; Output checks answers, OutputJSON is its JSON text.
+	Input, Output *jsonschema.Schema
+	OutputJSON    []byte
 }
 
 // Param is one pre-encoded request field.
@@ -50,7 +55,7 @@ type Param struct {
 
 // Compile checks and compiles one endpoint config.
 func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
-	e := &Endpoint{Slug: slug, Config: c, Messages: len(c.Variables) == 0, Stream: c.Stream == nil || *c.Stream}
+	e := &Endpoint{Slug: slug, Config: c}
 	canon, err := json.Marshal(c) // map keys sorted: stable across loads
 	if err != nil {
 		return nil, fmt.Errorf("endpoints.%s: %w", slug, err)
@@ -65,8 +70,12 @@ func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
 		}
 		e.Params = append(e.Params, Param{Key: k, Raw: raw, Client: slices.Contains(c.ClientParams, k)})
 	}
-	names := sortedKeys(c.Variables)
 	var errs []error
+	if err := e.compileSchemas(c); err != nil {
+		errs = append(errs, err)
+	}
+	e.Stream = c.Stream == nil && e.Output == nil || c.Stream != nil && *c.Stream
+	names := sortedKeys(c.Variables)
 	for _, n := range names {
 		v, err := compileVar(n, c.Variables[n])
 		if err != nil {
@@ -74,6 +83,13 @@ func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
 		}
 		e.Vars = append(e.Vars, v)
 	}
+	if e.Input != nil {
+		names = e.Input.Properties()
+		for _, n := range names {
+			e.Vars = append(e.Vars, Var{Name: n, Type: varJSON})
+		}
+	}
+	e.Messages = len(e.Vars) == 0 && e.Input == nil
 	index := func(name string) (int, bool) {
 		i := sort.SearchStrings(names, name)
 		return i, i < len(names) && names[i] == name
@@ -94,7 +110,7 @@ func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
 	if !e.Messages && e.Template.Empty() {
 		errs = append(errs, errors.New("template: endpoints with variables need a template for the user message"))
 	}
-	if len(errs) == before && !e.Messages {
+	if len(errs) == before && !e.Messages && e.Input == nil {
 		for i, n := range names {
 			if !e.System.Uses(i) && !e.Template.Uses(i) {
 				errs = append(errs, fmt.Errorf("variables.%s: used in neither system nor template", n))
@@ -116,6 +132,9 @@ func (e *InputError) Error() string { return "invalid variables: " + strings.Joi
 // Vars order. Unknown names, missing required values and type errors
 // are all reported at once.
 func (e *Endpoint) Values(obj []byte) ([]string, error) {
+	if e.Input != nil {
+		return e.schemaValues(obj)
+	}
 	vals := make([]string, len(e.Vars))
 	seen := make([]bool, len(e.Vars))
 	var problems, unknown []string

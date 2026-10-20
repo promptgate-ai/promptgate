@@ -23,3 +23,6 @@ PLAN.md
 # pgfuzz gate (scripts/pgfuzz-gate.sh)
 pgfuzz-report.json
 /.pgfuzz/
+
+# JSON Schema test suite (CI checks it out for internal/jsonschema)
+/.jsts/

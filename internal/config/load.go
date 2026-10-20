@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -74,6 +75,9 @@ func Load(opts Options) (*Config, Source, error) {
 		return nil, src, err
 	}
 	if err := cfg.mergeEndpoints(src.EndpointsPath, fileEndpoints); err != nil {
+		return nil, src, err
+	}
+	if err := cfg.resolveSchemaFiles(filepath.Dir(opts.Path)); err != nil {
 		return nil, src, err
 	}
 	if err := cfg.Validate(); err != nil {

@@ -39,7 +39,7 @@ func render(_ *Engine, x *exchange) *rejection {
 	if m := x.dec.Managed; m != nil && !m.AllowsEndpoint(slug) {
 		return reject(http.StatusForbidden, "key "+m.Name+" may not use endpoint "+slug)
 	}
-	x.ev.Endpoint, x.ev.EndpointVersion = e.Slug, e.Version
+	x.ev.Endpoint, x.ev.EndpointVersion, x.ep = e.Slug, e.Version, e
 	x.w.Header().Set(VersionHeader, e.Version)
 	body, err := renderBody(x.body, e, x.rt.family)
 	if err != nil {

@@ -45,7 +45,10 @@ variables:
 | `system` | — | system prompt; may use variables |
 | `template` | — | the user message; see below |
 | `variables` | — | typed inputs, see below |
-| `stream` | `true` | whether clients may stream the answer |
+| `input_schema` | — | a JSON Schema for the variables object instead of `variables`, see [schemas](#schemas) |
+| `output_schema` | — | a JSON Schema the answer must match, see [schemas](#schemas) |
+| `output_retries` | `0` | ask again after an answer that doesn't match (0–3) |
+| `stream` | `true` (`false` with `output_schema`) | whether clients may stream the answer |
 | `disabled` | `false` | answer 404 without deleting the endpoint |
 
 Names are lowercase letters, digits, `-` and `_` (at most 64): they become
@@ -90,9 +93,10 @@ client.chat.completions.create(
 
 | status | when |
 |---|---|
-| 400 | invalid variables (all problems listed), variables vs. messages mixed up, streaming not allowed, `endpoint:` on a non-chat route |
+| 400 | invalid variables or a variables object that breaks `input_schema` (all problems listed), variables vs. messages mixed up, streaming not allowed, `endpoint:` on a non-chat route |
 | 403 | the key's `endpoints:` doesn't include it |
 | 404 | no such endpoint, or `disabled: true` |
+| 502 | the answer doesn't match `output_schema` (after `output_retries`) |
 | 402, 422, 429 | budget, guardrail, rate limit — as for every request |
 
 ## Limits, budgets and guardrails per endpoint
@@ -158,6 +162,60 @@ Variables not declared by the endpoint are rejected, and every problem of
 a request is reported at once (`priority must be one of low, normal,
 high; body is required`). Checking the variables of a request takes about
 0.6 µs, rendering a 2 KB prompt about 1 µs.
+
+## Schemas
+
+`output_schema` makes the answer machine-readable and checked:
+
+```yaml
+output_schema: schemas/summary.json   # a file next to the config, or inline YAML
+output_retries: 1
+```
+
+- On OpenAI-format requests PromptGate asks for it with
+  `response_format: {type: json_schema, …}` (unless `params` or the
+  client set a `response_format`). Anthropic-format requests and
+  providers without structured output are checked all the same.
+- Every answer is checked before the client sees it: the text of
+  `choices[0].message.content` (Anthropic: the text blocks), with a
+  Markdown code fence around it removed. A mismatch is asked again up
+  to `output_retries` times and is otherwise a **502** naming every
+  problem (`/priority: must be one of ["low","normal","high"]`). Each
+  attempt is a row in the request log with its cost.
+- An answer checked as a whole can't be streamed: such endpoints refuse
+  `stream: true`. Provider errors pass through unchecked.
+
+`input_schema` replaces `variables` when the input is more than flat
+values: nested objects, arrays, `oneOf`. The client's `variables` object
+is checked against it (400 listing every problem), and each top-level
+property can be used as a placeholder — strings as they are, anything
+else as compact JSON.
+
+Schema files are read when the config loads; after editing one, reload
+(save the config or send SIGHUP).
+
+### Supported JSON Schema
+
+PromptGate checks schemas itself (draft 2020-12, no extra dependency),
+verified against the official JSON Schema test suite on every build:
+
+- `type` (also a list), `enum`, `const`
+- objects: `properties`, `required`, `additionalProperties`,
+  `patternProperties`, `minProperties`, `maxProperties`
+- arrays: `items`, `prefixItems`, `minItems`, `maxItems`, `uniqueItems`
+- strings: `minLength`, `maxLength`, `pattern` (RE2: no look-around),
+  `format` — `date`, `date-time`, `time`, `email`, `uri`, `uuid`, `ipv4`,
+  `ipv6`
+- numbers: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+  `multipleOf`
+- `allOf`, `anyOf`, `oneOf`, `not`, and `$ref` within the schema
+  (`#/$defs/…`, recursion allowed)
+- annotations such as `title`, `description`, `default`, `examples`
+
+Anything else — remote `$ref`, `if`/`then`/`else`, `unevaluated*`,
+`dependent*`, `contains`, other formats — is an error when the config
+loads, so a schema is never half-checked. Checking a typical answer
+takes about 10 µs.
 
 ## Versions
 

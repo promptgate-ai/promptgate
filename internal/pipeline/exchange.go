@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/endpoint"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/identity"
@@ -42,6 +43,10 @@ type exchange struct {
 	canonErr error
 	// vault holds what guardrails redacted; answers get it back.
 	vault *guard.Vault
+	// ep is the AI Gateway endpoint the request is for, if any; capture
+	// holds its answer while it is checked against the output_schema.
+	ep      *endpoint.Endpoint
+	capture *capture
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains
 	takenBuf [3]ratelimit.Key

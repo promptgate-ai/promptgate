@@ -58,12 +58,12 @@ func renderBody(body []byte, e *endpoint.Endpoint, fam Family) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return applyEndpoint(body, e)
+	return applyEndpoint(body, e, fam)
 }
 
 // applyEndpoint sets the model and the endpoint's params; a client's own
 // value survives only for params listed in client_params.
-func applyEndpoint(body []byte, e *endpoint.Endpoint) ([]byte, error) {
+func applyEndpoint(body []byte, e *endpoint.Endpoint, fam Family) ([]byte, error) {
 	model, err := json.Marshal(e.Config.Model)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,13 @@ func applyEndpoint(body []byte, e *endpoint.Endpoint) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return body, nil
+	if e.Output != nil && fam == FamilyOpenAI {
+		// Ask for the schema where the format can carry it; a
+		// response_format in params or from the client wins.
+		rf := append(append([]byte(`{"type":"json_schema","json_schema":{"name":`+quote(e.Slug)+`,"schema":`), e.OutputJSON...), "}}"...)
+		body, _, err = jsonsniff.SetIfAbsent(body, "response_format", rf)
+	}
+	return body, err
 }
 
 // setPrompt replaces the conversation with the rendered prompt. The

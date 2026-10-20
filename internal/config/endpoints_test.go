@@ -129,3 +129,37 @@ guardrails: { endpoints: { e: { pii: {} } } }
 		t.Error("default mount")
 	}
 }
+
+func TestSchemaFiles(t *testing.T) {
+	path := write(t, `
+endpoints:
+  sum:
+    model: m
+    output_schema: schemas/summary.json
+    output_retries: 2
+  order:
+    model: m
+    template: "{{ id }}"
+    input_schema: { type: object, properties: { id: { type: string } } }
+`)
+	writeIn(t, filepath.Join(filepath.Dir(path), "schemas"), "summary.json", `{"type": "object", "required": ["title"]}`)
+	cfg, _, err := Load(Options{Path: path, Getenv: env(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := cfg.Endpoints["sum"].OutputSchema.(map[string]any)
+	if !ok || s["type"] != "object" {
+		t.Errorf("file schema: %#v", cfg.Endpoints["sum"].OutputSchema)
+	}
+	for name, body := range map[string]string{
+		"missing file":     "endpoints: { e: { model: m, output_schema: nope.json } }",
+		"both inputs":      "endpoints: { e: { model: m, template: x, input_schema: {}, variables: { v: {} } } }",
+		"retries w/o":      "endpoints: { e: { model: m, output_retries: 1 } }",
+		"too many retries": "endpoints: { e: { model: m, output_schema: {}, output_retries: 4 } }",
+		"stream + schema":  "endpoints: { e: { model: m, output_schema: {}, stream: true } }",
+	} {
+		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
+			t.Errorf("%s: loaded", name)
+		}
+	}
+}

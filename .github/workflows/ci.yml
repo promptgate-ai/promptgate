@@ -49,6 +49,19 @@ jobs:
       - name: Coverage summary
         run: go tool cover -func=coverage.out | tail -1
 
+      # The JSON Schema validator against the official test suite, for
+      # the keywords it implements. Checked out for the test only — not
+      # vendored, not in the binary. Pinned for reproducible results.
+      - uses: actions/checkout@v7
+        with:
+          repository: json-schema-org/JSON-Schema-Test-Suite
+          ref: 55719286c33ae0d1823bfb65fea10338a19bc37c
+          path: .jsts
+          persist-credentials: false
+
+      - name: JSON Schema conformance
+        run: set -o pipefail; JSONSCHEMA_SUITE=.jsts go test -count=1 -run OfficialSuite -v ./internal/jsonschema | tail -3
+
   # Recall of the content guardrails and their false-positive rate,
   # measured with pgfuzz against the built binary. pgfuzz is a private
   # repository: the job needs the read-only deploy key in the secret

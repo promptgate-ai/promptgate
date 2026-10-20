@@ -67,6 +67,7 @@ func (h *Engine) forward(x *exchange) {
 		case res.Status != 0:
 			x.ev.Status, x.ev.Bytes, x.ev.Err = res.Status, res.Bytes, err
 			x.ev.TTFB, x.ev.Duration = offset+res.TTFB, offset+res.Duration
+			x.checkOutput()
 			h.observe(x.ev)
 			return
 		case x.r.Context().Err() != nil:
