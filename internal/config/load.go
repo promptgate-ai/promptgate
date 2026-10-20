@@ -84,7 +84,7 @@ func Load(opts Options) (*Config, Source, error) {
 	opts.Flags.apply(cfg)
 
 	src.KeysPath = cfg.KeysPath(opts.Path)
-	fileKeys, err := LoadKeysFile(src.KeysPath)
+	fileKeys, err := loadKeysFile(src.KeysPath, opts.Files)
 	if err != nil {
 		return nil, src, err
 	}

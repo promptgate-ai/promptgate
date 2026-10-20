@@ -7,7 +7,7 @@ port, on localhost only**.
 
 The UI is being built up during v0.6; the current build has the sign-in,
 the dashboard, the request log, cost, AI Gateway endpoints with evals,
-the playground and the config file editor. Keys and policies follow.
+the playground, keys and the config file editor. Policies follow.
 
 ## First start
 
@@ -154,6 +154,24 @@ running gateway and shows each case's answer, latency, tokens and what
 it missed (status, contains, not_contains, matches, max_latency,
 max_output_tokens). Without a file it shows an example to start from.
 Runs are real provider calls, made and logged as `ui:<user>`.
+
+## Keys
+
+**Keys** lists the `pg_` keys with what they may use, their end-user
+policy, when they were last used and today's requests and spend.
+
+- **New key** — a name, the providers and AI Gateway endpoints it may
+  use (none checked: all) and its end-user policy (`optional`,
+  `required`, `ignore`). The key is shown **once**, with how to use it;
+  only its SHA-256 hash is stored, so it can't be shown again.
+- On a key's page: change providers, endpoints and policy, **rotate**
+  its secret (the old one stops working at once; the new one is shown
+  once), **disable**, **enable** or **delete** it, and jump to its logs
+  and cost.
+- The UI writes `keys.yaml` (`auth.keys_file`) — the file `promptgate
+  keys` manages — through the checked write path, and the gateway
+  applies the change to the next request. Keys listed under `keys:` in
+  the config file are shown read-only; change them there.
 
 ## Config file
 

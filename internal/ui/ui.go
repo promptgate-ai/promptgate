@@ -94,14 +94,18 @@ type flash struct{ Kind, Text string }
 // done maps ?done=<key> after a redirect to its message; only these
 // fixed texts can appear, never request input.
 var done = map[string]string{
-	"password":  "Your password was changed.",
-	"config":    "Saved — the gateway runs the new config.",
-	"unchanged": "Nothing changed.",
-	"endpoint":  "Saved — the gateway serves the new version.",
-	"disabled":  "Disabled — the endpoint answers 404 until it is enabled.",
-	"enabled":   "Enabled.",
-	"deleted":   "Deleted. The previous file is kept in .promptgate-backups.",
-	"restored":  "Restored — the gateway serves that version again.",
+	"password":     "Your password was changed.",
+	"config":       "Saved — the gateway runs the new config.",
+	"unchanged":    "Nothing changed.",
+	"endpoint":     "Saved — the gateway serves the new version.",
+	"disabled":     "Disabled — the endpoint answers 404 until it is enabled.",
+	"enabled":      "Enabled.",
+	"deleted":      "Deleted. The previous file is kept in .promptgate-backups.",
+	"restored":     "Restored — the gateway serves that version again.",
+	"key":          "Saved — the gateway applies it to the next request.",
+	"key_deleted":  "Deleted. Clients using it get 401 from now on.",
+	"key_disabled": "Disabled — requests with it get 401 until it is enabled.",
+	"key_enabled":  "Enabled.",
 }
 
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -150,6 +154,12 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("POST /endpoints/{name}/{action}", u.authed(u.endpointAction))
 	mux.Handle("GET /playground", u.authed(u.playground))
 	mux.Handle("POST /playground/run", u.authed(u.playRun))
+	mux.Handle("GET /keys", u.authed(u.keys))
+	mux.Handle("GET /keys/new", u.authed(u.keyNew))
+	mux.Handle("POST /keys/new", u.authed(u.keySave))
+	mux.Handle("GET /keys/{name}", u.authed(u.keyDetail))
+	mux.Handle("POST /keys/{name}", u.authed(u.keySave))
+	mux.Handle("POST /keys/{name}/{action}", u.authed(u.keyAction))
 	mux.Handle("GET /config", u.authed(u.configEditor))
 	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))

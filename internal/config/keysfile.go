@@ -35,19 +35,30 @@ func (c *Config) KeysPath(configPath string) string {
 }
 
 // LoadKeysFile reads a keys file. A missing file yields no keys.
-func LoadKeysFile(path string) ([]Key, error) {
-	raw, err := os.ReadFile(path)
+func LoadKeysFile(path string) ([]Key, error) { return loadKeysFile(path, nil) }
+
+func loadKeysFile(path string, files Overlay) ([]Key, error) {
+	raw, err := files.read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read keys: %w", err)
 	}
+	keys, err := ParseKeysFile(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return keys, nil
+}
+
+// ParseKeysFile reads the content of a keys file, strictly.
+func ParseKeysFile(raw []byte) ([]Key, error) {
 	var doc keysDoc
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	return doc.Keys, nil
 }
@@ -55,11 +66,10 @@ func LoadKeysFile(path string) ([]Key, error) {
 // SaveKeysFile writes keys atomically (temp file + rename) with 0600
 // permissions, so a crash never leaves a half-written file.
 func SaveKeysFile(path string, keys []Key) error {
-	body, err := yaml.Marshal(keysDoc{Keys: keys})
+	body, err := KeysFileBytes(keys)
 	if err != nil {
 		return err
 	}
-	header := []byte("# Managed by `promptgate keys`. Only SHA-256 hashes are stored.\n")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -72,7 +82,7 @@ func SaveKeysFile(path string, keys []Key) error {
 		tmp.Close()
 		return err
 	}
-	if _, err := tmp.Write(append(header, body...)); err != nil {
+	if _, err := tmp.Write(body); err != nil {
 		tmp.Close()
 		return err
 	}
@@ -80,4 +90,13 @@ func SaveKeysFile(path string, keys []Key) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// KeysFileBytes renders a keys file.
+func KeysFileBytes(keys []Key) ([]byte, error) {
+	body, err := yaml.Marshal(keysDoc{Keys: keys})
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte("# Managed by `promptgate keys` and the web UI. Only SHA-256 hashes are stored.\n"), body...), nil
 }

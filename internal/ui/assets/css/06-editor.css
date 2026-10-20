@@ -75,3 +75,8 @@ form.inline { display: inline; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 520px; }
 pre.answer { margin: 0; min-height: 60px; padding: 12px 14px; font-family: var(--sans); font-size: 14px; line-height: 1.6; white-space: pre-wrap; background: var(--bg-3); border-radius: var(--radius); }
 .facts.compact { padding: 0; }
+fieldset.field { border: none; margin: 0; padding: 0; }
+fieldset.field legend { margin-bottom: 6px; padding: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; }
+.narrow-page { max-width: 820px; }

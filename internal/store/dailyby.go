@@ -55,3 +55,23 @@ func (r *Reader) DailyBy(ctx context.Context, first, last, by string) ([]DayGrou
 	}
 	return out, rows.Err()
 }
+
+// LastDays returns the last day each key had traffic (YYYY-MM-DD in
+// budgets.timezone), from the per-day totals: cheap however many
+// requests were logged.
+func (r *Reader) LastDays(ctx context.Context) (map[string]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT key_name, MAX(day) FROM daily WHERE key_name != '' GROUP BY key_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, d string
+		if err := rows.Scan(&k, &d); err != nil {
+			return nil, err
+		}
+		out[k] = d
+	}
+	return out, rows.Err()
+}

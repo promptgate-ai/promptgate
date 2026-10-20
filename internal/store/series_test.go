@@ -132,4 +132,8 @@ func TestDailyBy(t *testing.T) {
 	if _, err := r.DailyBy(t.Context(), first, today, "status"); err == nil {
 		t.Error("unknown grouping must fail")
 	}
+	last, err := r.LastDays(t.Context())
+	if err != nil || last["shop"] != today || last["ops"] != today || len(last) != 2 {
+		t.Errorf("last days %v %v", last, err)
+	}
 }

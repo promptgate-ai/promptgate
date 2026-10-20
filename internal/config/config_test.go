@@ -276,3 +276,25 @@ func TestLoadRaw(t *testing.T) {
 		t.Errorf("an empty raw file is defaults: %v", err)
 	}
 }
+
+func TestKeysFileOverlay(t *testing.T) {
+	path := write(t, "version: 1\n")
+	keysPath := filepath.Join(filepath.Dir(path), "keys.yaml")
+	raw, err := KeysFileBytes([]Key{{Name: "app", Hash: "sha256:" + strings.Repeat("ab", 32)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := Load(Options{Path: path, Files: Overlay{keysPath: raw}})
+	if err != nil || len(cfg.Keys) != 1 || cfg.Keys[0].Name != "app" {
+		t.Fatalf("%v %v", cfg, err)
+	}
+	if keys, err := ParseKeysFile(raw); err != nil || len(keys) != 1 {
+		t.Errorf("parse: %v %v", keys, err)
+	}
+	if _, err := ParseKeysFile([]byte("keys: [{name: a, nope: 1}]\n")); err == nil {
+		t.Error("unknown fields are refused")
+	}
+	if _, _, err := Load(Options{Path: path, Files: Overlay{keysPath: []byte("keys: [{name: x, hash: nope}]\n")}}); err == nil {
+		t.Error("an overlaid keys file is validated")
+	}
+}

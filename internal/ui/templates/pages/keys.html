@@ -1,0 +1,27 @@
+{{/* pg_ keys. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn primary" href="{{link "/keys/new"}}">{{icon "plus" 14}}<span>New key</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Security" "Title" "Keys" "Desc" "pg_ keys let apps use the gateway's provider keys — limited to providers and endpoints, counted and budgeted by name." "Page" $p}}
+<div class="page-body stack">
+  <div class="card">
+    {{if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Key</th><th>Providers</th><th>Endpoints</th><th>End users</th><th>Last used</th><th class="num">Today</th><th class="num">Spend</th></tr></thead>
+      <tbody>{{range .Rows}}<tr>
+        <td><a class="mono" href="{{link "/keys/"}}{{.Name}}">{{.Name}}</a> {{if .Disabled}}{{template "status" dict "Status" "warn" "Label" "disabled"}}{{end}}{{if .Inline}}<span class="chip">config file</span>{{end}}</td>
+        <td class="small">{{.Providers}}</td><td class="small">{{.Endpoints}}</td><td class="small">{{.Users}}</td><td class="small">{{.LastUsed}}</td>
+        <td class="num mono">{{.Requests}}</td><td class="num mono">{{.Spend}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}
+    {{template "empty" dict "Title" "No keys yet" "Text" "Without keys, clients send their own provider keys (auth.mode: auto). Create a key to give an app the gateway's keys instead."}}
+    <div class="row center pad"><a class="btn primary" href="{{link "/keys/new"}}">{{icon "plus" 14}}<span>Create a key</span></a></div>
+    {{end}}
+  </div>
+  <div class="field-hint">Keys are stored in <code>{{.File}}</code> as SHA-256 hashes only — a key is shown once, when it is created or rotated. <code>promptgate keys</code> manages the same file.</div>
+</div>
+{{- end}}
+{{end}}

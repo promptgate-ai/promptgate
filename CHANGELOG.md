@@ -67,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guardrails, limits and budgets, logged and charged like any other.
 - **Web UI evals** — an endpoint's Evals tab runs `evals/<endpoint>.yaml`
   through the running gateway and shows each case's result.
+- **Web UI keys** — list with providers, endpoints, end-user policy,
+  last use, today's requests and spend; create a key (shown once),
+  change what it may use, rotate, disable, enable, delete — written to
+  the keys file through the checked write path. Keys in the config file
+  are read-only.
 - **`internal/configedit`** — the write path for every UI change, and a
   YAML editor by path that keeps comments, blank lines and the layout
   of unchanged lines (fuzzed), for the forms that follow.
@@ -85,8 +90,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline accepts requests from inside its own process with an
   identity carried in the request context (`pipeline.WithCaller`) —
   never settable over the network.
-- `config.Options.Files` lets a check see the config file, endpoint
-  files (also new or removed ones) as they are about to be.
+- `config.Options.Files` lets a check see the config file, the keys
+  file and endpoint files (also new or removed ones) as they are about
+  to be.
 - A reload asked for by the web UI is not repeated when the file
   watcher then notices the same change.
 

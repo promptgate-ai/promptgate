@@ -1,0 +1,46 @@
+{{/* One key, or a new one. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}{{with .Page}}{{$d := .Data}}{{if not $d.New}}
+<a class="btn" href="{{link "/logs"}}?since=all&amp;key={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
+<a class="btn" href="{{link "/cost"}}?by=key&amp;range=30d">{{icon "cost" 14}}<span>Cost</span></a>
+{{if not $d.Row.Inline}}
+<div class="menu">{{template "row-menu-button" "More actions"}}
+  <div class="menu-panel" role="menu">
+    <form method="post" action="{{link "/keys/"}}{{$d.Name}}/rotate" data-confirm="Rotate {{$d.Name}}?" data-confirm-body="A new secret is made and shown once; the current one stops working at once — hand the new one to its apps first." data-confirm-ok="Rotate">{{template "csrf" .}}<button class="menu-item" role="menuitem">Rotate secret</button></form>
+    {{if $d.Row.Disabled}}<form method="post" action="{{link "/keys/"}}{{$d.Name}}/enable">{{template "csrf" .}}<button class="menu-item" role="menuitem">Enable</button></form>
+    {{else}}<form method="post" action="{{link "/keys/"}}{{$d.Name}}/disable" data-confirm="Disable {{$d.Name}}?" data-confirm-body="Requests with it get 401 until it is enabled again." data-confirm-ok="Disable">{{template "csrf" .}}<button class="menu-item warn" role="menuitem">Disable</button></form>{{end}}
+    <div class="menu-divider"></div>
+    <form method="post" action="{{link "/keys/"}}{{$d.Name}}/delete" data-confirm="Delete {{$d.Name}}?" data-confirm-tone="err" data-confirm-body="Apps using it get 401. This can't be undone — a deleted key can't be restored, only replaced by a new one." data-confirm-ok="Delete">{{template "csrf" .}}<button class="menu-item err" role="menuitem">{{icon "trash" 13}}<span>Delete</span></button></form>
+  </div>
+</div>
+{{end}}{{end}}{{end}}{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Keys" "Title" $p.Title "Desc" (or (and .New "A new pg_ key — its secret is shown once.") (printf "%s · last used %s" (or (and .Row.Disabled "disabled") "active") .Row.LastUsed)) "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if not .New}}<div class="grid cols-4">
+    {{template "kpi" dict "Label" "Requests today" "Value" .Row.Requests "Accent" true}}
+    {{template "kpi" dict "Label" "Spend today" "Value" .Row.Spend}}
+    {{template "kpi" dict "Label" "Last used" "Value" .Row.LastUsed}}
+    {{template "kpi" dict "Label" "Status" "Value" (or (and .Row.Disabled "disabled") "active")}}
+  </div>{{end}}
+  {{if .Row.Inline}}<div class="alert info">This key is defined under <code>keys:</code> in the config file — change it there, or in the <a href="{{link "/config"}}">config editor</a>.</div>{{end}}
+  <form method="post" action="{{if .New}}{{link "/keys/new"}}{{else}}{{link "/keys/"}}{{.Name}}{{end}}" class="card pad stack">
+    {{template "csrf" $p}}
+    {{if .New}}<label class="field"><span class="field-label">Name <span class="req">*</span></span><input class="input mono" name="name" value="{{.Name}}" required autofocus pattern="[A-Za-z0-9][A-Za-z0-9._@\-]{0,63}" placeholder="support-app"><span class="field-hint">How logs, limits and budgets name it.</span></label>{{end}}
+    <fieldset class="field" {{if .Row.Inline}}disabled{{end}}><legend class="field-label">Providers it may use</legend>
+      <div class="checks">{{range .Providers}}<label><input type="checkbox" name="provider" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</div>
+      <span class="field-hint">None checked: all providers.</span></fieldset>
+    {{if .Endpoints}}<fieldset class="field" {{if .Row.Inline}}disabled{{end}}><legend class="field-label">AI Gateway endpoints it may call</legend>
+      <div class="checks">{{range .Endpoints}}<label><input type="checkbox" name="endpoint" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</div>
+      <span class="field-hint">None checked: all endpoints.</span></fieldset>{{end}}
+    <label class="field narrow"><span class="field-label">End user ids</span>
+      <select name="users" {{if .Row.Inline}}disabled{{end}}>{{$u := .Users}}{{range (list "optional" "required" "ignore")}}<option{{if eq . $u}} selected{{end}}>{{.}}</option>{{end}}</select>
+      <span class="field-hint">required refuses requests without one; ignore for keys held by end users themselves.</span></label>
+    {{if not .Row.Inline}}<div><button class="btn primary">{{if .New}}Create key{{else}}Save{{end}}</button></div>{{end}}
+  </form>
+</div>
+{{- end}}
+{{end}}

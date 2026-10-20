@@ -25,5 +25,6 @@ var nav = []navSection{
 		{Key: "logs", Label: "Logs", Icon: "logs", Path: "/logs"},
 		{Key: "cost", Label: "Cost", Icon: "cost", Path: "/cost"},
 	}},
+	{Label: "Security", Items: []navItem{{Key: "keys", Label: "Keys", Icon: "tokens", Path: "/keys"}}},
 	{Label: "Settings", Items: []navItem{{Key: "config", Label: "Config file", Icon: "file", Path: "/config"}}},
 }
