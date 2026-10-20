@@ -123,6 +123,18 @@ var migrations = []string{
 
 	// v8: answers served from the endpoint cache.
 	`ALTER TABLE requests ADD COLUMN cache_hit INTEGER NOT NULL DEFAULT 0;`,
+
+	// v9: request and response bodies (logging.bodies), and every
+	// endpoint version the gateway loaded, for history and diff.
+	`ALTER TABLE requests ADD COLUMN request_body BLOB;
+	ALTER TABLE requests ADD COLUMN response_body BLOB;
+	CREATE TABLE endpoint_versions (
+		endpoint   TEXT    NOT NULL,
+		version    TEXT    NOT NULL,
+		first_seen INTEGER NOT NULL,          -- unix milliseconds
+		config     TEXT    NOT NULL,          -- the definition as JSON
+		PRIMARY KEY (endpoint, version)
+	) WITHOUT ROWID;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

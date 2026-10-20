@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/server"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
 // watchInterval is how often the config, keys file and endpoints
@@ -100,7 +101,7 @@ func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- s
 
 // watchReload rebuilds the snapshot on every trigger; a broken config
 // keeps the previous one running.
-func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{}) {
+func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{}, loaded func(*snapshot.Snapshot)) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -110,6 +111,9 @@ func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Log
 				log.Error("reload failed — keeping the running config", "err", err)
 			} else {
 				srv.Reload(next)
+				if loaded != nil {
+					loaded(next)
+				}
 			}
 		}
 	}

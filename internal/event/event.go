@@ -33,12 +33,16 @@ type Event struct {
 	// CacheHit marks an answer served from the endpoint cache: no
 	// provider call, no tokens, no cost.
 	CacheHit bool
-	Stream   bool
-	Status   int
-	Bytes    int64
-	TTFB     time.Duration
-	Duration time.Duration
-	Err      error
+	// RequestBody and ResponseBody are kept with logging.bodies: the
+	// request as the provider got it (after guardrails) and its answer
+	// as sent, each cut at MaxBody bytes.
+	RequestBody, ResponseBody []byte
+	Stream                    bool
+	Status                    int
+	Bytes                     int64
+	TTFB                      time.Duration
+	Duration                  time.Duration
+	Err                       error
 	// Fallback lists the attempts that failed before this answer, e.g.
 	// "anthropic 529, openai rate-limited"; empty when the first served.
 	Fallback string
@@ -51,6 +55,17 @@ type Event struct {
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap
+}
+
+// MaxBody is the most of a request or response body the log keeps.
+const MaxBody = 1 << 20
+
+// Clip returns at most MaxBody bytes of b, copied.
+func Clip(b []byte) []byte {
+	if len(b) > MaxBody {
+		b = b[:MaxBody]
+	}
+	return append([]byte(nil), b...)
 }
 
 // Usage returns the token usage of the response, parsing it on first use.

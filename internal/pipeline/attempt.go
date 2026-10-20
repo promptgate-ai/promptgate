@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard/restore"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/translate"
@@ -25,7 +26,7 @@ func (h *Engine) forward(x *exchange) {
 	// Redacted values go back into the answer, whichever provider and
 	// format it comes from.
 	w := restore.NewWriter(x.w, x.vault)
-	if x.sess != nil || x.cached != "" {
+	if x.sess != nil || x.cached != "" || x.snap.Config.Logging.Bodies {
 		// Below the restore writer: sessions and the cache keep the
 		// answer as the provider sent it, redacted values still redacted.
 		x.tee = &tee{ResponseWriter: w}
@@ -73,6 +74,9 @@ func (h *Engine) forward(x *exchange) {
 		case res.Status != 0:
 			x.ev.Status, x.ev.Bytes, x.ev.Err = res.Status, res.Bytes, err
 			x.ev.TTFB, x.ev.Duration = offset+res.TTFB, offset+res.Duration
+			if x.snap.Config.Logging.Bodies {
+				x.ev.RequestBody, x.ev.ResponseBody = event.Clip(t.Body), event.Clip(x.tee.buf.Bytes())
+			}
 			x.checkOutput()
 			h.observe(x.ev)
 			return

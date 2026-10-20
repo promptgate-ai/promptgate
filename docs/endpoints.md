@@ -239,7 +239,12 @@ the log marks hits (`cache=hit`).
 
 Every endpoint has a version: the first 12 hex digits of a SHA-256 over
 its whole definition. Any change — prompt, model, a parameter, a
-variable — gives a new version; reformatting the YAML does not.
+variable — gives a new version; reformatting the YAML does not. Each
+request logs the version that answered, and the gateway records every
+version it loads in the request log, so `promptgate endpoints history`
+and `diff` show what changed and when. Restoring an old version is a
+change to the YAML (or `git revert`). To check a change before it goes
+live, run the endpoint's [evals](endpoint-evals.md).
 
 ## Keys
 
@@ -252,5 +257,9 @@ key may call every endpoint.
 ```
 promptgate endpoints list [--json]     # name, model, variables, version, status, source file
 promptgate endpoints show <name>       # prompts, variables, parameters
+promptgate endpoints history <name>    # versions with first sighting and requests served
+promptgate endpoints diff <name> [from] [to]   # what changed, default: the last change
+promptgate eval <name>                 # run evals/<name>.yaml, see endpoint-evals.md
+promptgate replay <request-id>         # send a logged request again (logging.bodies)
 promptgate validate                    # also compiles every template
 ```

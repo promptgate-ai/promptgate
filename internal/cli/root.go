@@ -72,6 +72,8 @@ func NewRootCommand(app *App) *cobra.Command {
 		newStartCommand(app),
 		newKeysCommand(app),
 		newEndpointsCommand(app),
+		newEvalCommand(app),
+		newReplayCommand(app),
 		newLogsCommand(app),
 		newStatsCommand(app),
 		newBudgetsCommand(app),

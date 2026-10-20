@@ -4,8 +4,10 @@
 package cli
 
 import (
+	"encoding/json"
 	"log/slog"
 	"path/filepath"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/budget"
 	"github.com/promptgate-ai/promptgate/internal/config"
@@ -47,6 +49,8 @@ type sinks struct {
 	live    bool               // request lines are printed
 	logPath string             // empty when the request log is off
 	closers []func()
+	// versions records the endpoint versions of a snapshot in the log.
+	versions func(*snapshot.Snapshot)
 }
 
 // close flushes the sinks; call it after the server has drained.
@@ -80,6 +84,11 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		}
 		s.closers = append(s.closers, func() { _ = w.Close() })
 		writer, s.logPath = w.Observe, path
+		s.versions = func(snap *snapshot.Snapshot) {
+			if err := w.RecordVersions(endpointVersions(snap)); err != nil {
+				log.Error("recording endpoint versions failed", "err", err)
+			}
+		}
 	}
 	// Opened after the writer, whose migration creates the database the
 	// tracker restores spend from; closed before it.
@@ -115,4 +124,15 @@ func costOf(snap *snapshot.Snapshot, e event.Event) (float64, bool) {
 		}
 	}
 	return 0, false
+}
+
+// endpointVersions lists a snapshot's endpoints for the version history.
+func endpointVersions(snap *snapshot.Snapshot) []store.Version {
+	now := time.Now()
+	var vs []store.Version
+	for _, e := range snap.Endpoints.All() {
+		cfg, _ := json.Marshal(e.Config)
+		vs = append(vs, store.Version{Endpoint: e.Slug, Version: e.Version, FirstSeen: now, Config: cfg})
+	}
+	return vs
 }

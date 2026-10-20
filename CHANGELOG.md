@@ -62,6 +62,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   values are restored per request. Streams are replayed; errors and
   schema failures aren't cached. `X-PromptGate-Cache: hit|miss`,
   `cache=hit` in logs (schema v8); bounded by `cache.max_bytes`.
+- **Versions, evals and replay** — the gateway records every endpoint
+  version it loads; `promptgate endpoints history` and `diff` show what
+  changed. `promptgate eval <endpoint>` runs `evals/<endpoint>.yaml`
+  (contains, not_contains, matches, status, latency and token bounds)
+  through the current config without a running gateway and exits 1
+  below `--min-pass`, for CI. `promptgate replay <id>` sends a logged
+  request again, optionally to another model.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate
@@ -69,9 +76,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `promptgate logs` shows each request's id (first column, `id` in JSON).
 - `promptgate validate` now also builds aliases, guardrails and endpoint
   templates, so it catches everything `start` would reject.
 - The endpoints directory is watched and reloaded like the config.
+
+### Fixed
+
+- `logging.bodies: true` had no effect. It now keeps each request as the
+  provider got it (after guardrails) and its answer, up to 1 MB each.
 
 ## [0.4.0] - 2026-10-19
 

@@ -26,7 +26,7 @@ func newEndpointsCommand(app *App) *cobra.Command {
 			"in the config or as one <name>.yaml each in endpoints_dir (default\n" +
 			"endpoints/ next to the config); a running gateway reloads them.",
 	}
-	cmd.AddCommand(newEndpointsList(app), newEndpointsShow(app))
+	cmd.AddCommand(newEndpointsList(app), newEndpointsShow(app), newEndpointsHistory(app), newEndpointsDiff(app))
 	return cmd
 }
 

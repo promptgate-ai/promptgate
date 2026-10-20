@@ -135,6 +135,7 @@ func followLog(ctx context.Context, r *store.Reader, f store.Filter, seen []stor
 }
 
 type jsonRow struct {
+	ID         int64     `json:"id"`
 	Time       time.Time `json:"time"`
 	Route      string    `json:"route"`
 	Provider   string    `json:"provider"`
@@ -164,7 +165,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.CacheHit, r.Stream, r.Status,
+			if err := enc.Encode(jsonRow{r.ID, r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.CacheHit, r.Stream, r.Status,
 				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}
@@ -197,7 +198,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		if r.CacheHit {
 			who += " cache=hit"
 		}
-		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
+		fmt.Fprintf(w, "#%d\t%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.ID, r.Time.Format("2006-01-02 15:04:05"), r.Status,
 			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, who, note)
 	}
 	return w.Flush()

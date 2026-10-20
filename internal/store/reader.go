@@ -14,6 +14,9 @@ import (
 	"time"
 )
 
+// ErrNoRow means no logged request has that id (or it was pruned).
+var ErrNoRow = errors.New("no logged request with that id — it may be older than logging.retention")
+
 // ErrNoLog means no request has been logged at that path yet.
 var ErrNoLog = errors.New("no request log yet — start the gateway and send a request")
 

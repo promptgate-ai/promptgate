@@ -15,10 +15,10 @@ const rowsPerInsert = 32
 
 const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
 	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id,
-	endpoint, endpoint_version, route_rule, session_id, cache_hit) VALUES `
+	endpoint, endpoint_version, route_rule, session_id, cache_hit, request_body, response_body) VALUES `
 
 // columns is the number of values per row in insertHead.
-const columns = 23
+const columns = 25
 
 var rowPlaceholders = "(" + strings.TrimSuffix(strings.Repeat("?, ", columns), ", ") + ")"
 
@@ -49,5 +49,13 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
 		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User,
-		e.Endpoint, e.EndpointVersion, e.Rule, e.Session, e.CacheHit), x
+		e.Endpoint, e.EndpointVersion, e.Rule, e.Session, e.CacheHit, nilIfEmpty(e.RequestBody), nilIfEmpty(e.ResponseBody)), x
+}
+
+// nilIfEmpty stores NULL rather than an empty blob.
+func nilIfEmpty(b []byte) any {
+	if len(b) == 0 {
+		return nil
+	}
+	return b
 }

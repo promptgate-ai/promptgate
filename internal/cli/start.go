@@ -67,6 +67,9 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer out.close() // runs after Serve has drained in-flight requests
+	if out.versions != nil {
+		out.versions(snap)
+	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
@@ -83,7 +86,7 @@ func (a *App) serve(ctx context.Context) error {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
 	trigger := make(chan struct{}, 1)
-	go a.watchReload(ctx, srv, log, trigger)
+	go a.watchReload(ctx, srv, log, trigger, out.versions)
 	go watchFiles(ctx, []string{l.path, l.src.KeysPath, l.src.EndpointsPath}, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)

@@ -111,3 +111,22 @@ func TestSessionKeepsGuardedText(t *testing.T) {
 		t.Errorf("history: %s", s.bodies[1])
 	}
 }
+
+// logging.bodies keeps the request as the provider got it — masked —
+// and the answer as sent.
+func TestLoggedBodiesAreGuarded(t *testing.T) {
+	s := newAnswererWith(t, sessionEndpoints(), func(c *config.Config) {
+		c.Logging.Bodies = true
+		c.Guardrails = config.Guardrails{Rules: config.GuardRules{"pii": {"action": "mask"}}}
+	}, "fine")
+	s.send(t, "/v1/chat/completions", `{"model":"m","messages":[{"role":"user","content":"I am ada@example.com"}]}`)
+	ev := s.events[0]
+	if len(ev.RequestBody) == 0 || strings.Contains(string(ev.RequestBody), "ada@example.com") ||
+		!strings.Contains(string(ev.ResponseBody), `"fine"`) {
+		t.Errorf("bodies: %s / %s", ev.RequestBody, ev.ResponseBody)
+	}
+	s.send(t, "/v1/chat/completions", `{"model":"m","messages":"not a list"}`)
+	if b := s.events[1].RequestBody; len(b) == 0 {
+		t.Error("forwarded requests keep their body even when the provider rejects them")
+	}
+}

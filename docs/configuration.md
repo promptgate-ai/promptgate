@@ -58,7 +58,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `users.forward` | `off` | `hashed` or `plain` sets the provider's own user field (OpenAI `safety_identifier` / `user`, Anthropic `metadata.user_id`) — see [end users](users.md#passing-the-user-on-to-the-provider) |
 | `users.passthrough` | `optional` | user policy for requests with a provider key |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
-| `logging.bodies` | `false` | also store request and response bodies |
+| `logging.bodies` | `false` | also store each request as the provider got it (after guardrails) and its answer, up to 1 MB each — needed by [`replay`](endpoint-evals.md#replay) |
 | `logging.retention` | `7d` | how long individual request rows are kept |
 | `logging.stats_retention` | `90d` | how long per-minute aggregates are kept (`promptgate stats`, budget history); at least `31d` with monthly budgets |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |

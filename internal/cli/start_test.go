@@ -173,7 +173,7 @@ func TestWatchReload(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan struct{}, 1)
 	done := make(chan struct{})
-	go func() { h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch); close(done) }()
+	go func() { h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch, nil); close(done) }()
 
 	h.app.flags.Provider = "groq"
 	ch <- struct{}{}
