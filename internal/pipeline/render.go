@@ -39,7 +39,7 @@ func render(_ *Engine, x *exchange) *rejection {
 	if m := x.dec.Managed; m != nil && !m.AllowsEndpoint(slug) {
 		return reject(http.StatusForbidden, "key "+m.Name+" may not use endpoint "+slug)
 	}
-	x.ev.Endpoint, x.ev.EndpointVersion, x.ep = e.Slug, e.Version, e
+	x.ev.Ext().Endpoint, x.ev.Ext().EndpointVersion, x.ep = e.Slug, e.Version, e
 	x.w.Header().Set(VersionHeader, e.Version)
 	body, vals, err := renderBody(x.body, e, x.rt.family)
 	if err != nil {
@@ -68,6 +68,14 @@ func (x *exchange) endpointName() (string, bool) {
 		return x.r.PathValue("endpoint"), true
 	}
 	return strings.CutPrefix(x.ev.Model, EndpointPrefix)
+}
+
+// endpointSlug is the endpoint the request is for, or "".
+func (x *exchange) endpointSlug() string {
+	if x.ep == nil {
+		return ""
+	}
+	return x.ep.Slug
 }
 
 func quote(s string) string { return `"` + s + `"` }

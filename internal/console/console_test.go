@@ -21,7 +21,7 @@ func TestFormat(t *testing.T) {
 	p := &Printer{cost: func(event.Event) (float64, bool) { return 0.00042, true }}
 	now := time.Date(2026, 10, 16, 10, 42, 13, 0, time.UTC)
 	line := p.format(event.Event{
-		Time: now, Tap: tap, Provider: "openai", Model: "gpt-4o-mini", Stream: true, Status: 200, Key: "team", User: "alice", Endpoint: "ticket",
+		Time: now, Tap: tap, Provider: "openai", Model: "gpt-4o-mini", Stream: true, Status: 200, Key: "team", User: "alice", Extra: &event.Extra{Endpoint: "ticket"},
 		TTFB: 270 * time.Microsecond, Duration: 1200 * time.Millisecond, Bytes: 4200, Fallback: "anthropic 529", Guard: "pii: masked email",
 	})
 	for _, want := range []string{"10:42:13", "200", "openai", "gpt-4o-mini", "sse", "ttfb 270µs", "total 1.20s", "4.1KB", "120→30 tok", "$0.000420", "key=team  user=alice  endpoint=ticket", "after anthropic 529", "pii: masked email"} {

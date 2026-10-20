@@ -29,7 +29,7 @@ func insertSQL(rows int) string {
 // appendRow adds the INSERT arguments of e and returns its rollup share;
 // usage and cost are computed once for both.
 func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
-	u := e.Usage()
+	u, g := e.Usage(), e.Extras()
 	usd, priced := w.opts.Cost(e)
 	var cost any // NULL when unpriced
 	if priced {
@@ -43,13 +43,13 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	}
 	x := row{
 		key: rollupKey{minute: e.Time.Unix() / 60, provider: e.Provider, model: e.Model, key: e.Key,
-			endpoint: e.Endpoint},
+			endpoint: g.Endpoint},
 		status: e.Status, input: u.Input, output: u.Output, cache: u.CacheRead + u.CacheWrite,
 		cost: usd, priced: priced, duration: e.Duration, ttfb: e.TTFB,
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
 		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User,
-		e.Endpoint, e.EndpointVersion, e.Rule, e.Session, e.CacheHit, nilIfEmpty(e.RequestBody), nilIfEmpty(e.ResponseBody)), x
+		g.Endpoint, g.EndpointVersion, g.Rule, g.Session, g.CacheHit, nilIfEmpty(g.RequestBody), nilIfEmpty(g.ResponseBody)), x
 }
 
 // nilIfEmpty stores NULL rather than an empty blob.

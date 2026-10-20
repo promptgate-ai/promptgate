@@ -23,26 +23,16 @@ type Event struct {
 	// User is the end user the request is for, as logged: the id or,
 	// with users.log: hashed, its keyed hash; empty when none was named.
 	User string
-	// Endpoint is the AI Gateway endpoint that served the request, and
-	// EndpointVersion its version; both empty for plain proxy traffic.
-	Endpoint, EndpointVersion string
-	// Rule is the endpoint route that picked the model, if any.
-	Rule string
-	// Session is the endpoint session the request belongs to, if any.
-	Session string
-	// CacheHit marks an answer served from the endpoint cache: no
-	// provider call, no tokens, no cost.
-	CacheHit bool
-	// RequestBody and ResponseBody are kept with logging.bodies: the
-	// request as the provider got it (after guardrails) and its answer
-	// as sent, each cut at MaxBody bytes.
-	RequestBody, ResponseBody []byte
-	Stream                    bool
-	Status                    int
-	Bytes                     int64
-	TTFB                      time.Duration
-	Duration                  time.Duration
-	Err                       error
+	// Extra holds what only some requests have — AI Gateway endpoint
+	// details and logged bodies — behind a pointer, so the events
+	// queued for every sink stay small. Nil when there is nothing.
+	Extra    *Extra
+	Stream   bool
+	Status   int
+	Bytes    int64
+	TTFB     time.Duration
+	Duration time.Duration
+	Err      error
 	// Fallback lists the attempts that failed before this answer, e.g.
 	// "anthropic 529, openai rate-limited"; empty when the first served.
 	Fallback string
@@ -55,6 +45,40 @@ type Event struct {
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap
+}
+
+// Extra is the less common part of an Event.
+type Extra struct {
+	// Endpoint is the AI Gateway endpoint that served the request, and
+	// EndpointVersion its version.
+	Endpoint, EndpointVersion string
+	// Rule is the endpoint route that picked the model, if any.
+	Rule string
+	// Session is the endpoint session the request belongs to, if any.
+	Session string
+	// CacheHit marks an answer served from the endpoint cache: no
+	// provider call, no tokens, no cost.
+	CacheHit bool
+	// RequestBody and ResponseBody are kept with logging.bodies: the
+	// request as the provider got it (after guardrails) and its answer
+	// as sent, each cut at MaxBody bytes.
+	RequestBody, ResponseBody []byte
+}
+
+// Ext returns e's Extra for writing, creating it on first use.
+func (e *Event) Ext() *Extra {
+	if e.Extra == nil {
+		e.Extra = &Extra{}
+	}
+	return e.Extra
+}
+
+// Extras returns e's Extra for reading; zero values when there is none.
+func (e Event) Extras() Extra {
+	if e.Extra == nil {
+		return Extra{}
+	}
+	return *e.Extra
 }
 
 // MaxBody is the most of a request or response body the log keeps.

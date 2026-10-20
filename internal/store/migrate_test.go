@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/event"
 )
 
 // A request log written by v0.1 (schema v1) is upgraded in place and keeps
@@ -30,7 +32,7 @@ func TestMigrateFromV1(t *testing.T) {
 
 	e := ev("openai", "gpt", 200, time.Millisecond, 1, 1)
 	e.Fallback, e.Guard, e.User = "anthropic 529", "pii: masked email×2", "alice"
-	e.Endpoint, e.EndpointVersion, e.Rule, e.Session, e.CacheHit = "summarize", "0123456789ab", "long", "s_x", true
+	e.Extra = &event.Extra{Endpoint: "summarize", EndpointVersion: "0123456789ab", Rule: "long", Session: "s_x", CacheHit: true}
 	w, err := Open(path, Options{})
 	if err != nil {
 		t.Fatal(err)

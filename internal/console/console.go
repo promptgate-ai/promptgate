@@ -97,14 +97,14 @@ func (p *Printer) format(e event.Event) string {
 	if e.User != "" {
 		b.WriteString("  user=" + e.User)
 	}
-	if e.Endpoint != "" {
-		b.WriteString("  endpoint=" + e.Endpoint)
-	}
-	if e.Rule != "" {
-		b.WriteString("  route=" + e.Rule)
-	}
-	if e.CacheHit {
-		b.WriteString("  cache=hit")
+	if g := e.Extras(); g.Endpoint != "" {
+		b.WriteString("  endpoint=" + g.Endpoint)
+		if g.Rule != "" {
+			b.WriteString("  route=" + g.Rule)
+		}
+		if g.CacheHit {
+			b.WriteString("  cache=hit")
+		}
 	}
 	if e.Fallback != "" {
 		b.WriteString("  " + p.paint("33", "after "+e.Fallback))

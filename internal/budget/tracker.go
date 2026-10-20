@@ -149,8 +149,8 @@ func (t *Tracker) charge(e event.Event) {
 	if e.Key != "" {
 		t.add(counterKey{ScopeKey, e.Key}, w, add)
 	}
-	if e.Endpoint != "" {
-		t.add(counterKey{ScopeEndpoint, e.Endpoint}, w, add)
+	if ep := e.Extras().Endpoint; ep != "" {
+		t.add(counterKey{ScopeEndpoint, ep}, w, add)
 	}
 	if e.User != "" {
 		t.sweepUsers(w)

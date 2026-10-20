@@ -49,7 +49,7 @@ func (h *Engine) serveCached(x *exchange, e *cache.Entry) {
 	if rw, ok := w.(*restore.Writer); ok {
 		_ = rw.Close()
 	}
-	x.ev.Status, x.ev.Bytes, x.ev.Err, x.ev.CacheHit = e.Status, int64(n), err, true
+	x.ev.Status, x.ev.Bytes, x.ev.Err, x.ev.Ext().CacheHit = e.Status, int64(n), err, true
 	x.ev.Provider, x.ev.Model = e.Provider, e.Model
 	x.ev.Duration = time.Since(x.start)
 	x.ev.TTFB = x.ev.Duration

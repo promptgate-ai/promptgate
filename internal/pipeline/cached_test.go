@@ -35,7 +35,7 @@ func TestCacheServesRepeats(t *testing.T) {
 		t.Fatalf("hit: %s %s %d", res.Header.Get(CacheHeader), body2, s.calls())
 	}
 	ev := s.events[1]
-	if !ev.CacheHit || ev.Tap != nil || ev.Provider != "openai" || ev.Status != 200 {
+	if !ev.Extras().CacheHit || ev.Tap != nil || ev.Provider != "openai" || ev.Status != 200 {
 		t.Errorf("hit event: %+v", ev)
 	}
 	// Another question, another key (passthrough credential), a stream:

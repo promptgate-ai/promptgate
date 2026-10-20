@@ -81,6 +81,23 @@ providers:
 #     ci: { keywords: { action: log }, ip_allowlist: { allow: [10.20.0.0/16] } }
 #     engineering: { time_window: { timezone: Europe/Berlin, windows: [{ days: mon-fri, from: "07:00", to: "20:00" }] } }
 
+# AI Gateway endpoints: named prompts apps call as POST /gw/<name> with
+# {"variables": …}, or as model "endpoint:<name>" from any SDK. One file
+# per endpoint in endpoints/ next to this config works too.
+# endpoints:
+#   summarize-ticket:
+#     model: gpt-4o-mini
+#     system: You summarise support tickets for {{"{{"}} product }}.
+#     template: "Ticket ({{"{{"}} priority }}): {{"{{"}} body }}"
+#     variables:
+#       product:  { default: Acme }
+#       priority: { type: enum, values: [low, normal, high] }
+#       body:     { type: text, max_length: 20000 }
+#     output_schema: { type: object, required: [summary], properties: { summary: { type: string } } }
+#     cache: { ttl: 10m }                       # or sessions: { ttl: 1h } for conversations
+#     routes:
+#       - { name: long, when: { input_tokens: { gt: 8000 } }, use: { model: "openai:gpt-4.1-mini" } }
+
 # Prometheus metrics on their own port (off by default).
 # metrics:
 #   listen: 127.0.0.1:9464
@@ -88,6 +105,6 @@ providers:
 
 logging:
   store: default     # SQLite file in the OS data directory
-  bodies: false      # also store request and response bodies
+  bodies: false      # also store requests (after guardrails) and answers — for promptgate replay
   retention: 7d
   console: auto      # one line per request: auto (terminal only), on, off

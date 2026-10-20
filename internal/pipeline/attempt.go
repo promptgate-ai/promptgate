@@ -75,7 +75,7 @@ func (h *Engine) forward(x *exchange) {
 			x.ev.Status, x.ev.Bytes, x.ev.Err = res.Status, res.Bytes, err
 			x.ev.TTFB, x.ev.Duration = offset+res.TTFB, offset+res.Duration
 			if x.snap.Config.Logging.Bodies {
-				x.ev.RequestBody, x.ev.ResponseBody = event.Clip(t.Body), event.Clip(x.tee.buf.Bytes())
+				x.ev.Ext().RequestBody, x.ev.Ext().ResponseBody = event.Clip(t.Body), event.Clip(x.tee.buf.Bytes())
 			}
 			x.checkOutput()
 			h.observe(x.ev)

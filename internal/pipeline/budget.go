@@ -36,7 +36,7 @@ func checkBudget(h *Engine, x *exchange) *rejection {
 			}
 		}
 	}
-	if ep := x.ev.Endpoint; ep != "" {
+	if ep := x.endpointSlug(); ep != "" {
 		if b, ok := bs.Endpoints.For(ep); ok {
 			if over := h.budgets.Check(budget.ScopeEndpoint, ep, b, x.start); over != nil {
 				return overBudget("endpoint "+ep, over)

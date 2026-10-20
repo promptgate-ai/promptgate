@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/event"
 )
 
 func TestVersionsAndBodies(t *testing.T) {
@@ -25,7 +27,7 @@ func TestVersionsAndBodies(t *testing.T) {
 	_ = w.RecordVersions([]Version{{Endpoint: "e", Version: "aaa", FirstSeen: time.Now(), Config: []byte(`{}`)},
 		{Endpoint: "e", Version: "bbb", FirstSeen: time.Now(), Config: []byte(`{"model":"b"}`)}})
 	e := ev("openai", "m", 200, time.Millisecond, 1, 1)
-	e.Endpoint, e.EndpointVersion, e.RequestBody, e.ResponseBody = "e", "bbb", []byte(`{"q":1}`), []byte(`{"a":2}`)
+	e.Extra = &event.Extra{Endpoint: "e", EndpointVersion: "bbb", RequestBody: []byte(`{"q":1}`), ResponseBody: []byte(`{"a":2}`)}
 	w.Observe(e)
 	plain := ev("openai", "m", 200, time.Millisecond, 1, 1)
 	w.Observe(plain)

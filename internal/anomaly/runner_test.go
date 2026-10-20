@@ -27,7 +27,7 @@ func TestRunnerFindsAnomalies(t *testing.T) {
 	now := time.Now()
 	current := now.Truncate(Width).Add(-Width)
 	add := func(at time.Time, endpoint string, status int, dur time.Duration) {
-		w.Observe(event.Event{Time: at, Route: "/gw/{endpoint}", Provider: "openai", Model: "m", Endpoint: endpoint,
+		w.Observe(event.Event{Time: at, Route: "/gw/{endpoint}", Provider: "openai", Model: "m", Extra: &event.Extra{Endpoint: endpoint},
 			Status: status, Duration: dur})
 	}
 	for i := 1; i <= 20; i++ { // 20 calm windows: 10 requests, 0–1 errors, ~200 ms

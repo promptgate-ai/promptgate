@@ -33,7 +33,7 @@ func limit(h *Engine, x *exchange) *rejection {
 			return rej
 		}
 	}
-	if ep := x.ev.Endpoint; ep != "" {
+	if ep := x.endpointSlug(); ep != "" {
 		if rej := h.take(x, ratelimit.ScopeEndpoint, ls.Endpoints, ep, "endpoint"); rej != nil {
 			h.refund(x)
 			return rej

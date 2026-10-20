@@ -30,7 +30,7 @@ func applyRoute(h *Engine, x *exchange) *rejection {
 	if r == nil {
 		return nil
 	}
-	x.ev.Rule = r.Name
+	x.ev.Ext().Rule = r.Name
 	body := x.body
 	var err error
 	if r.Model != "" {

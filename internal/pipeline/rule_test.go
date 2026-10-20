@@ -36,27 +36,27 @@ func TestEndpointRoutes(t *testing.T) {
 		return m
 	}
 	short := `{"variables":{"priority":"low","body":"x"}}`
-	if res, _ := f.do("POST", "/gw/ticket", f.open, short); res.StatusCode != 200 || sent()["model"] != "gpt-4o-mini" || f.lastEvent().Rule != "" {
-		t.Errorf("no route: %d %v %q", res.StatusCode, sent()["model"], f.lastEvent().Rule)
+	if res, _ := f.do("POST", "/gw/ticket", f.open, short); res.StatusCode != 200 || sent()["model"] != "gpt-4o-mini" || f.lastEvent().Extras().Rule != "" {
+		t.Errorf("no route: %d %v %q", res.StatusCode, sent()["model"], f.lastEvent().Extras().Rule)
 	}
 	f.do("POST", "/gw/ticket", f.key, short) // the "team" key
-	if f.last().provider != "anthropic" || f.lastEvent().Rule != "team" || f.lastEvent().Provider != "anthropic" {
+	if f.last().provider != "anthropic" || f.lastEvent().Extras().Rule != "team" || f.lastEvent().Provider != "anthropic" {
 		t.Errorf("key route: %+v %+v", f.last(), f.lastEvent())
 	}
 	f.do("POST", "/gw/ticket", f.open, `{"variables":{"priority":"low","body":"a long ticket text that is well over fifty tokens once the system prompt, the template and this body are counted together, as four characters make a token"}}`)
-	if sent()["model"] != "gpt-4.1" || f.lastEvent().Rule != "long" {
-		t.Errorf("long route: %v %q", sent()["model"], f.lastEvent().Rule)
+	if sent()["model"] != "gpt-4.1" || f.lastEvent().Extras().Rule != "long" {
+		t.Errorf("long route: %v %q", sent()["model"], f.lastEvent().Extras().Rule)
 	}
 	f.do("POST", "/gw/ticket", f.open, `{"variables":{"priority":"high","body":"x"}}`)
-	if m := sent(); m["temperature"] != 0.0 || m["model"] != "gpt-4o-mini" || f.lastEvent().Rule != "urgent" {
+	if m := sent(); m["temperature"] != 0.0 || m["model"] != "gpt-4o-mini" || f.lastEvent().Extras().Rule != "urgent" {
 		t.Errorf("params route: %v", m)
 	}
 	tap := usage.NewTap("application/json")
 	_, _ = tap.Write([]byte(`{"usage":{"prompt_tokens":60}}`))
-	tr.Observe(event.Event{Time: time.Now(), Provider: "openai", Endpoint: "ticket", Tap: tap})
+	tr.Observe(event.Event{Time: time.Now(), Provider: "openai", Extra: &event.Extra{Endpoint: "ticket"}, Tap: tap})
 	tr.Flush()
 	f.do("POST", "/gw/ticket", f.open, short)
-	if f.last().provider != "anthropic" || f.lastEvent().Model != "claude-saver" || f.lastEvent().Rule != "saver" {
-		t.Errorf("spend route: %s %q", f.last().provider, f.lastEvent().Rule)
+	if f.last().provider != "anthropic" || f.lastEvent().Model != "claude-saver" || f.lastEvent().Extras().Rule != "saver" {
+		t.Errorf("spend route: %s %q", f.last().provider, f.lastEvent().Extras().Rule)
 	}
 }

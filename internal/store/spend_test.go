@@ -17,7 +17,7 @@ func TestSpending(t *testing.T) {
 	month := day.Add(-48 * time.Hour)
 	at := func(e event.Event, ts time.Time, key string) event.Event { e.Time, e.Key = ts, key; return e }
 	viaEndpoint := at(ev("openai", "gpt", 200, time.Millisecond, 1, 1), now, "ci")
-	viaEndpoint.Endpoint = "summarize"
+	viaEndpoint.Ext().Endpoint = "summarize"
 	cost := func(e event.Event) (float64, bool) { return float64(e.Usage().Total()) / 100, true }
 	path := fill(t, Options{Cost: cost},
 		at(ev("openai", "gpt", 200, time.Millisecond, 10, 10), now, "ci"),                   // today

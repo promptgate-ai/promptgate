@@ -71,7 +71,7 @@ func TestSessionsCarryHistory(t *testing.T) {
 	if got := strings.Join(contents(t, s.bodies[2]), "|"); got != want {
 		t.Errorf("trimmed:\n got %s\nwant %s", got, want)
 	}
-	if s.events[2].Session != id || s.events[0].Session != id {
+	if s.events[2].Extras().Session != id || s.events[0].Extras().Session != id {
 		t.Errorf("events: %+v", s.events)
 	}
 }
@@ -120,13 +120,13 @@ func TestLoggedBodiesAreGuarded(t *testing.T) {
 		c.Guardrails = config.Guardrails{Rules: config.GuardRules{"pii": {"action": "mask"}}}
 	}, "fine")
 	s.send(t, "/v1/chat/completions", `{"model":"m","messages":[{"role":"user","content":"I am ada@example.com"}]}`)
-	ev := s.events[0]
+	ev := s.events[0].Extras()
 	if len(ev.RequestBody) == 0 || strings.Contains(string(ev.RequestBody), "ada@example.com") ||
 		!strings.Contains(string(ev.ResponseBody), `"fine"`) {
 		t.Errorf("bodies: %s / %s", ev.RequestBody, ev.ResponseBody)
 	}
 	s.send(t, "/v1/chat/completions", `{"model":"m","messages":"not a list"}`)
-	if b := s.events[1].RequestBody; len(b) == 0 {
+	if b := s.events[1].Extras().RequestBody; len(b) == 0 {
 		t.Error("forwarded requests keep their body even when the provider rejects them")
 	}
 }

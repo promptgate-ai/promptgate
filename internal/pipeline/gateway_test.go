@@ -90,8 +90,8 @@ func TestGatewayRendersVariables(t *testing.T) {
 		t.Errorf("upstream call %+v", got)
 	}
 	ev := f.lastEvent()
-	if ev.Endpoint != "ticket" || len(ev.EndpointVersion) != 12 || ev.Route != "/gw/{endpoint}" ||
-		res.Header.Get(VersionHeader) != ev.EndpointVersion || ev.Model != "gpt-4o-mini" {
+	if g := ev.Extras(); g.Endpoint != "ticket" || len(g.EndpointVersion) != 12 || ev.Route != "/gw/{endpoint}" ||
+		res.Header.Get(VersionHeader) != g.EndpointVersion || ev.Model != "gpt-4o-mini" {
 		t.Errorf("event %+v, header %q", ev, res.Header.Get(VersionHeader))
 	}
 }
@@ -186,7 +186,7 @@ func TestEndpointLimitsBudgetsGuardrails(t *testing.T) {
 	}
 	tap := usage.NewTap("application/json")
 	_, _ = tap.Write([]byte(`{"usage":{"prompt_tokens":10}}`))
-	tr.Observe(event.Event{Time: time.Now(), Provider: "openai", Endpoint: "ticket", Tap: tap})
+	tr.Observe(event.Event{Time: time.Now(), Provider: "openai", Extra: &event.Extra{Endpoint: "ticket"}, Tap: tap})
 	tr.Flush()
 	if res, body := f.do("POST", "/gw/ticket", f.open, `{"variables":{"priority":"low","body":"x"}}`); res.StatusCode != 402 ||
 		!strings.Contains(body, "budget exceeded for endpoint ticket: daily_tokens 10 tokens") {

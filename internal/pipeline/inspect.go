@@ -27,7 +27,7 @@ func inspect(h *Engine, x *exchange) *rejection {
 	if x.alias != nil {
 		alias = x.alias.Name
 	}
-	set, err := g.For(alias, x.ev.Endpoint, x.ev.Key)
+	set, err := g.For(alias, x.endpointSlug(), x.ev.Key)
 	if err != nil {
 		return reject(http.StatusInternalServerError, "guardrail configuration error: "+err.Error())
 	}

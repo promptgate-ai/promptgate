@@ -76,7 +76,7 @@ func loadSession(h *Engine, x *exchange) *rejection {
 			return reject(http.StatusBadRequest, "request body is not valid JSON")
 		}
 	}
-	x.sess, x.ev.Session = st, st.id
+	x.sess, x.ev.Ext().Session = st, st.id
 	x.w.Header().Set(SessionHeader, st.id)
 	return nil
 }
