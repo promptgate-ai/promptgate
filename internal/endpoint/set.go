@@ -6,6 +6,7 @@ package endpoint
 import (
 	"errors"
 	"sort"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 )
@@ -17,7 +18,11 @@ type Set struct {
 }
 
 // CompileAll compiles every endpoint and reports all errors at once.
-func CompileAll(cfg map[string]config.Endpoint) (*Set, error) {
+// Routes read times of day and weekdays in loc (nil: UTC).
+func CompileAll(cfg map[string]config.Endpoint, loc *time.Location) (*Set, error) {
+	if loc == nil {
+		loc = time.UTC
+	}
 	s := &Set{bySlug: make(map[string]*Endpoint, len(cfg))}
 	for slug := range cfg {
 		s.slugs = append(s.slugs, slug)
@@ -30,6 +35,7 @@ func CompileAll(cfg map[string]config.Endpoint) (*Set, error) {
 			errs = append(errs, err)
 			continue
 		}
+		e.loc = loc
 		s.bySlug[slug] = e
 	}
 	if len(errs) > 0 {

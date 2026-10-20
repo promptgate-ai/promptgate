@@ -100,6 +100,9 @@ func (p *Printer) format(e event.Event) string {
 	if e.Endpoint != "" {
 		b.WriteString("  endpoint=" + e.Endpoint)
 	}
+	if e.Rule != "" {
+		b.WriteString("  route=" + e.Rule)
+	}
 	if e.Fallback != "" {
 		b.WriteString("  " + p.paint("33", "after "+e.Fallback))
 	}

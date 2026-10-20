@@ -114,6 +114,9 @@ var migrations = []string{
 		output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist FROM rollups;
 	DROP TABLE rollups;
 	ALTER TABLE rollups_v5 RENAME TO rollups;`,
+
+	// v6: the endpoint route that picked the model.
+	`ALTER TABLE requests ADD COLUMN route_rule TEXT NOT NULL DEFAULT '';`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

@@ -163,3 +163,43 @@ endpoints:
 		}
 	}
 }
+
+func TestRouteValidation(t *testing.T) {
+	ok := `endpoints:
+  e:
+    model: m
+    template: "{{ p }}"
+    variables: { p: {} }
+    routes:
+      - name: long
+        when: { input_tokens: { gt: 8000 }, time_of_day: { between: ["22:00", "06:00"] }, weekdays: [mon, fri] }
+        use: { model: big }
+      - name: vip
+        when: { vars: { p: { in: [a, b] } }, keys: [k], users: [u] }
+        use: { params: { temperature: 0 } }
+`
+	if _, _, err := Load(Options{Path: write(t, ok), Getenv: env(nil)}); err != nil {
+		t.Fatal(err)
+	}
+	for name, route := range map[string]string{
+		"no name":       "{ use: { model: x } }",
+		"no use":        "{ name: r }",
+		"reserved":      "{ name: r, use: { params: { messages: [] } } }",
+		"empty compare": "{ name: r, when: { messages: {} }, use: { model: x } }",
+		"bad time":      `{ name: r, when: { time_of_day: { between: ["8:00", "25:00"] } }, use: { model: x } }`,
+		"one time":      `{ name: r, when: { time_of_day: { between: ["08:00"] } }, use: { model: x } }`,
+		"bad weekday":   "{ name: r, when: { weekdays: [monday] }, use: { model: x } }",
+		"two matchers":  "{ name: r, when: { vars: { p: { eq: a, in: [b] } } }, use: { model: x } }",
+		"bad regexp":    `{ name: r, when: { vars: { p: { matches: "(" } } }, use: { model: x } }`,
+		"unknown field": "{ name: r, when: { tokens: 1 }, use: { model: x } }",
+	} {
+		body := "endpoints: { e: { model: m, routes: [ " + route + " ] } }"
+		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
+			t.Errorf("%s: loaded", name)
+		}
+	}
+	dup := "endpoints: { e: { model: m, routes: [ { name: r, use: { model: x } }, { name: r, use: { model: y } } ] } }"
+	if _, _, err := Load(Options{Path: write(t, dup), Getenv: env(nil)}); err == nil {
+		t.Error("duplicate route names: loaded")
+	}
+}

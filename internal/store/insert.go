@@ -15,10 +15,10 @@ const rowsPerInsert = 32
 
 const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
 	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id,
-	endpoint, endpoint_version) VALUES `
+	endpoint, endpoint_version, route_rule) VALUES `
 
 // columns is the number of values per row in insertHead.
-const columns = 20
+const columns = 21
 
 var rowPlaceholders = "(" + strings.TrimSuffix(strings.Repeat("?, ", columns), ", ") + ")"
 
@@ -49,5 +49,5 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
 		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User,
-		e.Endpoint, e.EndpointVersion), x
+		e.Endpoint, e.EndpointVersion, e.Rule), x
 }

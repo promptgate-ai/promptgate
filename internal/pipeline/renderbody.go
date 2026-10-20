@@ -14,51 +14,51 @@ import (
 
 // renderBody builds the chat request an endpoint stands for, in the
 // route's wire format. Fields the endpoint doesn't own (tools,
-// response_format, user, …) pass through from the client.
-func renderBody(body []byte, e *endpoint.Endpoint, fam Family) ([]byte, error) {
+// response_format, user, …) pass through from the client. vals are the
+// variable values, for route conditions.
+func renderBody(body []byte, e *endpoint.Endpoint, fam Family) (out []byte, vals []string, err error) {
 	if len(bytes.TrimSpace(body)) == 0 {
 		body = []byte("{}")
 	}
 	var f [2]jsonsniff.Field
 	if err := jsonsniff.FindInto(body, f[:], "messages", "variables"); err != nil {
-		return nil, errors.New("the request body must be a JSON object")
+		return nil, nil, errors.New("the request body must be a JSON object")
 	}
 	msgs, vars := f[0], f[1]
 	hasMsgs := msgs.Found && !isEmpty(msgs.Raw(body))
-	var err error
 	if e.Messages {
 		switch {
 		case vars.Found:
-			return nil, errors.New("takes messages, not variables")
+			return nil, nil, errors.New("takes messages, not variables")
 		case !hasMsgs:
-			return nil, errors.New("messages are required")
+			return nil, nil, errors.New("messages are required")
 		}
 		if body, err = wrapUserMessages(body, msgs, e.Template); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if body, err = addSystem(body, e.System.Render(nil), fam); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	} else {
 		if hasMsgs {
-			return nil, errors.New("takes variables, not messages")
+			return nil, nil, errors.New("takes variables, not messages")
 		}
 		var raw []byte
 		if vars.Found {
 			raw = vars.Raw(body)
 		}
-		vals, err := e.Values(raw)
-		if err != nil {
-			return nil, err
+		if vals, err = e.Values(raw); err != nil {
+			return nil, nil, err
 		}
 		if body, err = jsonsniff.Remove(body, "variables"); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if body, err = setPrompt(body, e.System.Render(vals), e.Template.Render(vals), fam); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return applyEndpoint(body, e, fam)
+	body, err = applyEndpoint(body, e, fam)
+	return body, vals, err
 }
 
 // applyEndpoint sets the model and the endpoint's params; a client's own

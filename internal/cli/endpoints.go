@@ -36,7 +36,8 @@ func (a *App) openEndpoints() (*endpoint.Set, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	set, err := endpoint.CompileAll(l.cfg.Endpoints)
+	loc, _ := l.cfg.Budgets.Location() // validated on load
+	set, err := endpoint.CompileAll(l.cfg.Endpoints, loc)
 	return set, l.src.EndpointsPath, err
 }
 

@@ -26,12 +26,14 @@ type Event struct {
 	// Endpoint is the AI Gateway endpoint that served the request, and
 	// EndpointVersion its version; both empty for plain proxy traffic.
 	Endpoint, EndpointVersion string
-	Stream                    bool
-	Status                    int
-	Bytes                     int64
-	TTFB                      time.Duration
-	Duration                  time.Duration
-	Err                       error
+	// Rule is the endpoint route that picked the model, if any.
+	Rule     string
+	Stream   bool
+	Status   int
+	Bytes    int64
+	TTFB     time.Duration
+	Duration time.Duration
+	Err      error
 	// Fallback lists the attempts that failed before this answer, e.g.
 	// "anthropic 529, openai rate-limited"; empty when the first served.
 	Fallback string

@@ -154,14 +154,14 @@ func TestVersionTracksConfig(t *testing.T) {
 }
 
 func TestSet(t *testing.T) {
-	s, err := CompileAll(map[string]config.Endpoint{"b": {Model: "m"}, "a": {Model: "m"}})
+	s, err := CompileAll(map[string]config.Endpoint{"b": {Model: "m"}, "a": {Model: "m"}}, nil)
 	if err != nil || s.Len() != 2 || s.All()[0].Slug != "a" {
 		t.Fatalf("%v %+v", err, s)
 	}
 	if _, ok := s.Get("a"); !ok {
 		t.Error("Get")
 	}
-	if _, err := CompileAll(map[string]config.Endpoint{"x": {Model: "m", Template: "nope"}, "y": {Model: "m", Template: "{{ z }}"}}); err == nil ||
+	if _, err := CompileAll(map[string]config.Endpoint{"x": {Model: "m", Template: "nope"}, "y": {Model: "m", Template: "{{ z }}"}}, nil); err == nil ||
 		!strings.Contains(err.Error(), "endpoints.x") || !strings.Contains(err.Error(), "endpoints.y") {
 		t.Errorf("all errors at once: %v", err)
 	}

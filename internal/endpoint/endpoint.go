@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/jsonschema"
@@ -44,6 +45,9 @@ type Endpoint struct {
 	// input_schema; Output checks answers, OutputJSON is its JSON text.
 	Input, Output *jsonschema.Schema
 	OutputJSON    []byte
+	// Rules are the compiled routes, in order.
+	Rules []Rule
+	loc   *time.Location // where time_of_day and weekdays are read
 }
 
 // Param is one pre-encoded request field.
@@ -55,7 +59,7 @@ type Param struct {
 
 // Compile checks and compiles one endpoint config.
 func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
-	e := &Endpoint{Slug: slug, Config: c}
+	e := &Endpoint{Slug: slug, Config: c, loc: time.UTC}
 	canon, err := json.Marshal(c) // map keys sorted: stable across loads
 	if err != nil {
 		return nil, fmt.Errorf("endpoints.%s: %w", slug, err)
@@ -115,6 +119,11 @@ func Compile(slug string, c config.Endpoint) (*Endpoint, error) {
 			if !e.System.Uses(i) && !e.Template.Uses(i) {
 				errs = append(errs, fmt.Errorf("variables.%s: used in neither system nor template", n))
 			}
+		}
+	}
+	if len(errs) == 0 {
+		if err := e.compileRoutes(c.Routes); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	if len(errs) > 0 {

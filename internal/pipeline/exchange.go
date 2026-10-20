@@ -46,6 +46,7 @@ type exchange struct {
 	// ep is the AI Gateway endpoint the request is for, if any; capture
 	// holds its answer while it is checked against the output_schema.
 	ep      *endpoint.Endpoint
+	vals    []string // the endpoint's variable values
 	capture *capture
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains

@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PromptGate's own JSON Schema validator (draft 2020-12 keywords for
   structured output, unsupported keywords rejected at load), checked
   against the official test suite in CI — no new dependency.
+- **Routes for endpoints** — `routes:` send an endpoint's request to
+  another model, or with other params, by prompt size, message count,
+  the endpoint's monthly spend, streaming, time of day and weekday (in
+  `budgets.timezone`), key, end user and variable values; first match
+  wins, compiled at load. Limits, budgets and fallbacks follow the model
+  the route picked; the route is logged (schema v6) and shown as
+  `route=` in logs and the console.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

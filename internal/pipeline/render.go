@@ -41,7 +41,7 @@ func render(_ *Engine, x *exchange) *rejection {
 	}
 	x.ev.Endpoint, x.ev.EndpointVersion, x.ep = e.Slug, e.Version, e
 	x.w.Header().Set(VersionHeader, e.Version)
-	body, err := renderBody(x.body, e, x.rt.family)
+	body, vals, err := renderBody(x.body, e, x.rt.family)
 	if err != nil {
 		var ie *endpoint.InputError
 		if errors.As(err, &ie) {
@@ -49,7 +49,7 @@ func render(_ *Engine, x *exchange) *rejection {
 		}
 		return reject(http.StatusBadRequest, "endpoint "+slug+": "+err.Error())
 	}
-	x.body = body
+	x.body, x.vals = body, vals
 	if err := jsonsniff.FindInto(x.body, x.fields[:], sniffKeys...); err != nil {
 		return reject(http.StatusBadRequest, "request body is not valid JSON")
 	}

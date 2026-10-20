@@ -142,6 +142,7 @@ type jsonRow struct {
 	User       string    `json:"user,omitempty"`
 	Endpoint   string    `json:"endpoint,omitempty"`
 	Version    string    `json:"endpoint_version,omitempty"`
+	Rule       string    `json:"endpoint_route,omitempty"`
 	Stream     bool      `json:"stream"`
 	Status     int       `json:"status"`
 	TTFBMs     float64   `json:"ttfb_ms"`
@@ -160,7 +161,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Stream, r.Status,
+			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Stream, r.Status,
 				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}
@@ -186,6 +187,9 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		}
 		if r.Endpoint != "" {
 			who = strings.TrimSpace(who + " endpoint=" + r.Endpoint)
+		}
+		if r.Rule != "" {
+			who += " route=" + r.Rule
 		}
 		fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.Time.Format("2006-01-02 15:04:05"), r.Status,
 			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, who, note)

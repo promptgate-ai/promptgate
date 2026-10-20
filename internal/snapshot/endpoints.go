@@ -26,5 +26,6 @@ func buildEndpoints(cfg *config.Config, aliases map[string]*Alias) (*endpoint.Se
 			return nil, fmt.Errorf("endpoints.%s: model: unknown alias %q", slug, name)
 		}
 	}
-	return endpoint.CompileAll(cfg.Endpoints)
+	loc, _ := cfg.Budgets.Location() // validated on load
+	return endpoint.CompileAll(cfg.Endpoints, loc)
 }

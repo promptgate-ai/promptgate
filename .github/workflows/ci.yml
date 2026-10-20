@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: JSON Schema conformance
-        run: set -o pipefail; JSONSCHEMA_SUITE=.jsts go test -count=1 -run OfficialSuite -v ./internal/jsonschema | tail -3
+        run: JSONSCHEMA_SUITE="$PWD/.jsts" go test -count=1 -run OfficialSuite -v ./internal/jsonschema
 
   # Recall of the content guardrails and their false-positive rate,
   # measured with pgfuzz against the built binary. pgfuzz is a private
