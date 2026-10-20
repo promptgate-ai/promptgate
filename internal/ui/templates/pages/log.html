@@ -1,0 +1,37 @@
+{{/* One logged request. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn" href="{{link "/logs"}}">All logs</a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Logs" "Title" $p.Title "Desc" (printf "%s · %s %s" .Row.Date .Row.Provider .Row.Model) "Page" $p}}
+<div class="page-body stack">
+  <div class="row wrap">
+    <span class="chip status {{.Row.Tone}}"><span class="dot {{.Row.Tone}}"></span>{{.Row.Status}}</span>
+    {{if .Row.Stream}}<span class="chip">streamed</span>{{end}}
+    {{if .Row.Cache}}<span class="chip ok">from cache</span>{{end}}
+    {{range .Links}}<a class="chip link" href="{{.Href}}">{{.Label}}</a>{{end}}
+  </div>
+  {{with .Row.Error}}<div class="alert err"><b>Error:</b> <span class="mono">{{.}}</span></div>{{end}}
+  {{with .Fallback}}<div class="alert warn"><b>Fallback:</b> earlier attempts failed — <span class="mono">{{.}}</span></div>{{end}}
+  {{with .Guard}}<div class="alert info"><b>Guardrails:</b> <span class="mono">{{.}}</span></div>{{end}}
+
+  <div class="grid cols-2 align-start">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">Request</h2></div>
+      <dl class="facts">{{range .Facts}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}</dl>
+    </div>
+    <div class="card">
+      {{if .HasBodies}}
+      {{template "tabs" dict "Group" "body" "Active" "request" "Tabs" (list (dict "Key" "request" "Label" "Sent to the provider") (dict "Key" "response" "Label" "Answer"))}}
+      <div class="pad" data-panel="body:request">{{if .Request}}{{template "code-block" .Request}}{{else}}<div class="muted small">No request body.</div>{{end}}</div>
+      <div class="pad" data-panel="body:response" hidden>{{if .Response}}{{template "code-block" .Response}}{{else}}<div class="muted small">No answer body.</div>{{end}}</div>
+      {{else}}
+      {{if .Logging}}{{template "empty" dict "Title" "No bodies kept" "Text" "This request was logged before logging.bodies was turned on."}}
+      {{else}}{{template "empty" dict "Title" "No bodies kept" "Text" "Set logging.bodies: true to keep what the provider got and answered, up to 1 MB each."}}{{end}}
+      {{end}}
+    </div>
+  </div>
+</div>
+{{- end}}
+{{end}}

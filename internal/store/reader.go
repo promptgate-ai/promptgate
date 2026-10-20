@@ -62,6 +62,8 @@ type Filter struct {
 	// Follow returns only rows with an id above AfterID, oldest first.
 	Follow  bool
 	AfterID int64
+	// BeforeID returns only rows with an id below it, for paging back.
+	BeforeID int64
 }
 
 // Reader opens the log read-only; it never interferes with the writer.
@@ -119,6 +121,12 @@ func (r *Reader) Recent(ctx context.Context, f Filter, limit int) ([]Row, error)
 	return out, rows.Err()
 }
 
+// Validate reports a filter Recent would refuse, e.g. a bad status.
+func (f Filter) Validate() error {
+	_, _, err := f.sql()
+	return err
+}
+
 func (f Filter) sql() (string, []any, error) {
 	var conds []string
 	var args []any
@@ -146,6 +154,9 @@ func (f Filter) sql() (string, []any, error) {
 	}
 	if f.Follow {
 		add("id > ?", f.AfterID)
+	}
+	if f.BeforeID > 0 {
+		add("id < ?", f.BeforeID)
 	}
 	switch s := strings.ToLower(f.Status); {
 	case s == "":

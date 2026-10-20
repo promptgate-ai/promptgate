@@ -13,7 +13,7 @@ func TestFormat(t *testing.T) {
 	for got, want := range map[string]string{
 		count(0): "0", count(999): "999", count(1204): "1,204", count(-1234567): "-1,234,567",
 		usd(0): "$0.00", usd(0.004): "<$0.01", usd(4.2): "$4.20", usd(1234.5): "$1,235",
-		millis(0): "—", millis(84 * time.Millisecond): "84 ms", millis(420 * time.Microsecond): "0.4 ms", millis(1250 * time.Millisecond): "1.2 s", millis(90 * time.Second): "1m30s",
+		millis(0): "—", millis(84 * time.Millisecond): "84 ms", millis(420 * time.Microsecond): "0.4 ms", millis(30 * time.Microsecond): "<0.1 ms", millis(1250 * time.Millisecond): "1.2 s", millis(90 * time.Second): "1m30s",
 		percent(0): "0%", percent(0.0004): "<0.1%", percent(0.042): "4.2%", percent(0.5): "50%",
 		delta(1, 0): "", delta(112, 100): "+12%", delta(97, 100): "-3%", delta(100.2, 100): "±0%",
 		uptime(8 * time.Minute): "8 min", uptime(5*time.Hour + 12*time.Minute): "5 h 12 min", uptime(76 * time.Hour): "3 d 4 h",

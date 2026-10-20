@@ -90,6 +90,10 @@ func TestWriteAndRecent(t *testing.T) {
 	if len(follow) != 2 || follow[0].ID >= follow[1].ID {
 		t.Errorf("follow must return newer rows oldest-first: %+v", follow)
 	}
+	older, _ := reader(t, path).Recent(ctx, Filter{BeforeID: follow[1].ID}, 10)
+	if len(older) != 2 || older[0].ID != follow[0].ID || older[1].ID != oldest.ID {
+		t.Errorf("paging back must return older rows newest-first: %+v", older)
+	}
 	if _, err := reader(t, path).Recent(ctx, Filter{Status: "teapot"}, 10); err == nil {
 		t.Error("bad status filter must fail")
 	}

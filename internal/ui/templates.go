@@ -52,6 +52,8 @@ func (u *UI) funcs() template.FuncMap {
 			return m, nil
 		},
 		"upper": strings.ToUpper,
+		// list builds a slice, e.g. of tabs.
+		"list":  func(v ...any) []any { return v },
 		"meter": meter,
 		// initial is the first letter of a name, for avatars.
 		"initial": func(s string) string {

@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to their limit (the numbers of `promptgate budgets`); endpoint
   anomalies of the last hour; gateway facts. Refreshes itself every 30
   seconds while visible.
+- **Web UI logs** — every request, filtered by time, status, model,
+  provider, key, end user (hashed ids match plain input), endpoint and
+  session, 100 per page; a live view adds new requests as they are
+  logged (server-sent events reading the log once a second, never the
+  request path; 32 at most); each request's page shows all it logged,
+  links to related requests and, with `logging.bodies`, the bodies.
 - **Per-day totals in the request log** (schema v12) — per provider,
   model, key and endpoint in `budgets.timezone`, kept by the writer and
   filled from the existing per-minute stats (by UTC day) on upgrade.

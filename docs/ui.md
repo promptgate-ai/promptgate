@@ -5,9 +5,9 @@ little plain JavaScript, its fonts and icons — no Node, no CDN, no
 request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
-The UI is being built up during v0.6; the current build has the sign-in
-and the dashboard. Logs, cost, endpoints, keys and config editing
-follow.
+The UI is being built up during v0.6; the current build has the sign-in,
+the dashboard and the request log. Cost, endpoints, keys and config
+editing follow.
 
 ## First start
 
@@ -45,6 +45,28 @@ Everything comes from the request log's per-minute stats, so the page
 costs the same however many requests were logged. The 30-day chart is
 kept for five minutes. Charts are drawn on the server as SVG — no
 JavaScript library.
+
+## Logs
+
+**Logs** lists every request, newest first, 100 per page — the same log
+as `promptgate logs`. Filter by time (last hour, 24 hours, 7 days,
+everything), status (`429`, `5xx`), model, provider, key, end user,
+endpoint and session; the fields suggest the configured names. An end
+user is matched the way it is logged, so with `users.log: hashed` you
+can type the plain id. Each row shows tokens, cost, duration and what
+happened on the way: streamed, answered from the endpoint cache, a
+fallback, a guardrail finding, an endpoint route, an error.
+
+**Live** adds new requests on top as the gateway logs them, for the
+current filter. The page asks the log for rows newer than the last one
+once a second (server-sent events), so the live view never touches the
+request path; at most 32 live views are open at once, and they end on
+sign-out.
+
+A request's page shows everything logged about it, with links to the
+requests of the same key, end user, endpoint, session or model. With
+`logging.bodies: true` it also shows what the provider got (after
+guardrails) and what it answered, up to 1 MB each.
 
 ## Users
 

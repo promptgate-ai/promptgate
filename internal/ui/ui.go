@@ -46,6 +46,8 @@ type Options struct {
 	TrustedProxies []netip.Prefix
 	// PasswordChanged runs after a user chose a new password.
 	PasswordChanged func(user string)
+	// Done ends live views when the gateway shuts down.
+	Done <-chan struct{}
 	// Now is the clock; tests set it.
 	Now func() time.Time
 }
@@ -57,6 +59,7 @@ type UI struct {
 	pages    map[string]*pageTemplate
 	throttle *throttle
 	hashing  chan struct{} // bounds concurrent password hashing
+	streams  chan struct{} // bounds open live views
 	h        http.Handler
 }
 
@@ -102,7 +105,7 @@ func New(opts Options) (*UI, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &UI{opts: opts, assets: a, throttle: newThrottle(opts.Now), hashing: make(chan struct{}, 4)}
+	u := &UI{opts: opts, assets: a, throttle: newThrottle(opts.Now), hashing: make(chan struct{}, 4), streams: make(chan struct{}, maxStreams)}
 	if u.pages, err = u.parsePages(); err != nil {
 		return nil, err
 	}
@@ -114,6 +117,9 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /account/password", u.authed(u.passwordPage))
 	mux.Handle("POST /account/password", u.authed(u.changePassword))
 	mux.Handle("GET /{$}", u.authed(u.home))
+	mux.Handle("GET /logs", u.authed(u.logs))
+	mux.Handle("GET /logs/stream", u.authed(u.logStream))
+	mux.Handle("GET /logs/{id}", u.authed(u.logDetail))
 	// Unknown paths need a sign-in too: they reveal nothing to strangers.
 	mux.Handle("/", u.authed(u.notFound))
 	var h http.Handler = mux

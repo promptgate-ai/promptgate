@@ -1,0 +1,60 @@
+{{/* Request log. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}{{with .Page.Data.Stream}}<button type="button" class="btn" data-live="{{.}}" aria-pressed="false"><span class="pulse idle"></span><span>Live</span></button>{{end}}{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Observability" "Title" "Logs" "Desc" (printf "Every request through the gateway, newest first. Times in %s." .Zone) "Page" $p}}
+<div class="page-body stack">
+  <form method="get" action="{{link "/logs"}}" class="card pad filters">
+    <label class="field"><span class="field-label">Time</span>
+      <select name="since">{{$since := .Filter.Since}}{{range .Windows}}<option value="{{.Key}}"{{if eq .Key $since}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    {{template "filter-field" dict "Name" "status" "Label" "Status" "Value" .Filter.Status "Hint" "429 or 5xx" "Choices" (index .Choices "status")}}
+    {{template "filter-field" dict "Name" "model" "Label" "Model" "Value" .Filter.Model "Choices" (index .Choices "model")}}
+    {{template "filter-field" dict "Name" "provider" "Label" "Provider" "Value" .Filter.Provider "Choices" (index .Choices "provider")}}
+    {{template "filter-field" dict "Name" "key" "Label" "Key" "Value" .Filter.Key "Choices" (index .Choices "key")}}
+    {{template "filter-field" dict "Name" "user" "Label" "End user" "Value" .Filter.User}}
+    {{template "filter-field" dict "Name" "endpoint" "Label" "Endpoint" "Value" .Filter.Endpoint "Choices" (index .Choices "endpoint")}}
+    {{template "filter-field" dict "Name" "session" "Label" "Session" "Value" .Filter.Session}}
+    <div class="filter-actions"><button type="submit" class="btn primary">Filter</button><a class="btn ghost" href="{{link "/logs"}}">Reset</a></div>
+  </form>
+  {{template "form-error" .Error}}
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="table logs">
+        <thead><tr><th>Time</th><th>Status</th><th>Model</th><th>Key · user</th><th class="num">Tokens in → out</th><th class="num">Cost</th><th class="num">Duration</th><th></th></tr></thead>
+        <tbody data-log-rows>
+          {{range .Rows}}{{template "log-row" .}}{{end}}
+        </tbody>
+      </table>
+    </div>
+    {{if not .Rows}}{{template "empty" dict "Title" "No requests match" "Text" "Widen the time range or clear a filter — new requests show up live."}}{{end}}
+  </div>
+  {{with .Older}}<div><a class="btn" href="{{.}}">Older requests {{icon "arrow-right" 13}}</a></div>{{end}}
+  {{if not .Bodies}}<div class="field-hint">Request and response bodies are not kept. Set <code>logging.bodies: true</code> to see them on each request.</div>{{end}}
+</div>
+{{- end}}
+{{end}}
+
+{{define "filter-field"}}
+<label class="field"><span class="field-label">{{.Label}}</span>
+  <input class="input" name="{{.Name}}" value="{{.Value}}"{{with .Hint}} placeholder="{{.}}"{{end}}{{if .Choices}} list="choices-{{.Name}}"{{end}} autocomplete="off" spellcheck="false">
+  {{if .Choices}}<datalist id="choices-{{.Name}}">{{range .Choices}}<option value="{{.}}">{{end}}</datalist>{{end}}
+</label>
+{{end}}
+
+{{/* One request; also sent by the live stream, so keep it self-contained. */}}
+{{define "log-row"}}
+<tr data-id="{{.ID}}">
+<td class="mono nowrap"><a href="{{link "/logs/"}}{{.ID}}" title="{{.Date}}">{{.Time}}</a></td>
+<td><span class="chip status {{.Tone}}"><span class="dot {{.Tone}}"></span>{{.Status}}</span></td>
+<td><div class="mono small">{{.Model}}</div><div class="muted small">{{.Provider}}{{with .Endpoint}} · <span class="chip accent">{{.}}</span>{{end}}</div></td>
+<td class="small"><div class="mono">{{or .Key "—"}}</div>{{with .User}}<div class="muted mono truncate">{{.}}</div>{{end}}</td>
+<td class="num mono small">{{.Tokens}}</td>
+<td class="num mono small">{{.Cost}}</td>
+<td class="num mono small" title="first byte after {{.TTFB}}">{{.Duration}}</td>
+<td><div class="flags">{{if .Stream}}<span class="chip">stream</span>{{end}}{{if .Cache}}<span class="chip ok">cache</span>{{end}}{{if .Fallback}}<span class="chip warn">fallback</span>{{end}}{{if .Guard}}<span class="chip warn">guard</span>{{end}}{{if .Route}}<span class="chip">route</span>{{end}}{{with .Error}}<span class="chip err truncate" title="{{.}}">{{.}}</span>{{end}}</div></td>
+</tr>
+{{end}}

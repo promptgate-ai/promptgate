@@ -17,4 +17,5 @@ type navItem struct {
 // nav is the sidebar. Pages join it as they are built.
 var nav = []navSection{
 	{Items: []navItem{{Key: "dashboard", Label: "Dashboard", Icon: "dashboard", Path: "/"}}},
+	{Label: "Observability", Items: []navItem{{Key: "logs", Label: "Logs", Icon: "logs", Path: "/logs"}}},
 }
