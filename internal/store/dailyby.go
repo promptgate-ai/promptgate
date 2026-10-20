@@ -1,0 +1,57 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package store
+
+import (
+	"context"
+	"fmt"
+)
+
+// DayGroup is one group's traffic on one day.
+type DayGroup struct {
+	Day                                              string // YYYY-MM-DD in budgets.timezone
+	Group                                            string // the provider, model, key, endpoint or end user
+	Key                                              string // the pg_ key of an end user (by "user" only)
+	Requests, Errors, Input, Output, Cache, Unpriced int64
+	CostUSD                                          float64
+}
+
+// dailyColumns whitelists what DailyBy groups by.
+var dailyColumns = map[string]string{"": "''", "provider": "provider", "model": "model", "key": "key_name", "endpoint": "endpoint"}
+
+// DailyBy sums each day from first to last (YYYY-MM-DD, inclusive) per
+// provider, model, key, endpoint or end user ("" for no grouping),
+// oldest day first. It reads the per-day totals, so months cost a few
+// rows per day.
+func (r *Reader) DailyBy(ctx context.Context, first, last, by string) ([]DayGroup, error) {
+	var q string
+	if by == "user" {
+		q = `SELECT day, user_id, key_name, SUM(requests), SUM(errors), SUM(input_tokens), SUM(output_tokens),
+			SUM(cache_tokens), SUM(unpriced), SUM(cost_usd)
+			FROM user_daily WHERE day >= ? AND day <= ? GROUP BY day, user_id, key_name ORDER BY day`
+	} else {
+		col, ok := dailyColumns[by]
+		if !ok {
+			return nil, fmt.Errorf("cannot group by %q (use provider, model, key, endpoint or user)", by)
+		}
+		q = fmt.Sprintf(`SELECT day, %s, '', SUM(requests), SUM(errors), SUM(input_tokens), SUM(output_tokens),
+			SUM(cache_tokens), SUM(unpriced), SUM(cost_usd)
+			FROM daily WHERE day >= ? AND day <= ? GROUP BY day, %s ORDER BY day`, col, col)
+	}
+	rows, err := r.db.QueryContext(ctx, q, first, last)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DayGroup
+	for rows.Next() {
+		var g DayGroup
+		if err := rows.Scan(&g.Day, &g.Group, &g.Key, &g.Requests, &g.Errors, &g.Input, &g.Output,
+			&g.Cache, &g.Unpriced, &g.CostUSD); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}

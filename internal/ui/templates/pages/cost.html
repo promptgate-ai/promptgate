@@ -1,0 +1,52 @@
+{{/* Cost. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn" href="{{.Page.Data.CSV}}" download>{{icon "file" 14}}<span>Export CSV</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Observability" "Title" "Cost" "Desc" (printf "%s – %s, days in %s." .From .To .Zone) "Page" $p}}
+<div class="page-body stack">
+  <form method="get" action="{{link "/cost"}}" class="row wrap">
+    <div class="segmented" role="group" aria-label="Range">{{$r := .Range}}{{range .Ranges}}<button type="submit" name="range" value="{{.Key}}" class="seg{{if eq .Key $r}} active{{end}}">{{.Label}}</button>{{end}}</div>
+    <input type="hidden" name="by" value="{{.By}}">
+  </form>
+  {{if .BeyondRetention}}<div class="alert info">Per-day totals are kept for {{.RetentionDays}} days (<code>logging.stats_retention</code>); older days show nothing.</div>{{end}}
+  {{if .Unpriced}}<div class="alert warn">{{.Unpriced}} successful requests had no price and count as $0 — add their models under <code>pricing:</code>.</div>{{end}}
+
+  <div class="grid cols-4">
+    {{range .KPIs}}{{template "kpi" dict "Label" .Label "Value" .Value "Hint" .Hint "Delta" .Delta "Accent" .Accent}}{{end}}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Spend per day</h2></div>
+    <div class="chart-wrap">{{.Chart}}</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2 class="card-title grow">By {{.GroupLabel | lower}}</h2>
+      <div class="segmented" role="group" aria-label="Group by">{{$by := .By}}{{$rng := .Range}}{{range .Groups}}<a class="seg{{if eq .Key $by}} active{{end}}" href="{{link "/cost"}}?range={{$rng}}&amp;by={{.Key}}">{{.Label}}</a>{{end}}</div>
+    </div>
+    {{if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>{{.GroupLabel}}</th><th class="num">Requests</th><th class="num">Failed</th><th class="num">Tokens in → out</th><th class="num">Per request</th><th class="num">Cost</th><th class="share">Share</th></tr></thead>
+      <tbody>
+        {{range .Rows}}<tr><td><span class="mono">{{.Name}}</span>{{with .Sub}} <span class="muted small">key {{.}}</span>{{end}}</td><td class="num mono">{{.Requests}}</td><td class="num mono">{{.Errors}}</td><td class="num mono small">{{.Tokens}}</td><td class="num mono">{{.PerReq}}</td><td class="num mono">{{.Cost}}</td><td class="share">{{meter .Share ""}}</td></tr>{{end}}
+      </tbody>
+      <tfoot><tr><td>Total</td><td class="num mono">{{.Total.Requests}}</td><td class="num mono">{{.Total.Errors}}</td><td class="num mono small">{{.Total.Tokens}}</td><td class="num mono">{{.Total.PerReq}}</td><td class="num mono">{{.Total.Cost}}</td><td></td></tr></tfoot>
+    </table></div>
+    {{else}}{{template "empty" dict "Title" "No traffic in this range" "Text" (or (and (eq .By "user") "End users appear once requests name one (see users: in the config).") "")}}{{end}}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Budgets</h2><span class="micro">today and this month</span></div>
+    {{if .Budgets}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Scope</th><th>Name</th><th>Limit</th><th class="num">Used</th><th class="num">Of</th><th class="share">Used</th></tr></thead>
+      <tbody>{{range .Budgets}}<tr><td>{{.Scope}}</td><td class="mono">{{or .Name "—"}}</td><td class="mono small">{{.Field}}</td><td class="num mono">{{.Used}}</td><td class="num mono muted">{{.Limit}}</td><td class="share">{{meter .Share .Tone}}</td></tr>{{end}}</tbody>
+    </table></div>
+    {{else}}{{template "empty" dict "Title" "No budgets" "Text" "Add a budgets: section to cap spend per day or month — per key, end user, endpoint or provider."}}{{end}}
+  </div>
+</div>
+{{- end}}
+{{end}}

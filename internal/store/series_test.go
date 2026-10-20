@@ -95,3 +95,41 @@ func TestDailyBackfillsFromRollups(t *testing.T) {
 		t.Errorf("backfill: %+v %v", pts, err)
 	}
 }
+
+func TestDailyBy(t *testing.T) {
+	now := time.Now()
+	cost := func(event.Event) (float64, bool) { return 0.5, true }
+	a := ev("openai", "gpt-a", 200, time.Millisecond, 10, 5)
+	a.Key, a.User, a.Time = "shop", "alice", now
+	b := ev("groq", "llama", 500, time.Millisecond, 1, 1)
+	b.Key, b.Time = "ops", now
+	old := ev("openai", "gpt-a", 200, time.Millisecond, 1, 1)
+	old.Key, old.User, old.Time = "shop", "alice", now.AddDate(0, 0, -3)
+	r := reader(t, fill(t, Options{Cost: cost}, a, b, old))
+	today, first := Day(now, time.UTC), Day(now.AddDate(0, 0, -7), time.UTC)
+
+	byModel, err := r.DailyBy(t.Context(), first, today, "model")
+	if err != nil || len(byModel) != 3 || byModel[0].Day != Day(old.Time, time.UTC) {
+		t.Fatalf("%+v %v", byModel, err)
+	}
+	var gptToday DayGroup
+	for _, g := range byModel {
+		if g.Day == today && g.Group == "gpt-a" {
+			gptToday = g
+		}
+	}
+	if gptToday.Requests != 1 || gptToday.Input != 10 || gptToday.Output != 5 || gptToday.CostUSD != 0.5 {
+		t.Errorf("gpt-a today: %+v", gptToday)
+	}
+	users, _ := r.DailyBy(t.Context(), today, today, "user")
+	if len(users) != 1 || users[0].Group != "alice" || users[0].Key != "shop" {
+		t.Errorf("users: %+v", users)
+	}
+	total, _ := r.DailyBy(t.Context(), today, today, "")
+	if len(total) != 1 || total[0].Requests != 2 || total[0].Errors != 1 {
+		t.Errorf("total: %+v", total)
+	}
+	if _, err := r.DailyBy(t.Context(), first, today, "status"); err == nil {
+		t.Error("unknown grouping must fail")
+	}
+}

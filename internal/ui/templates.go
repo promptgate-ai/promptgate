@@ -52,6 +52,7 @@ func (u *UI) funcs() template.FuncMap {
 			return m, nil
 		},
 		"upper": strings.ToUpper,
+		"lower": strings.ToLower,
 		// list builds a slice, e.g. of tabs.
 		"list":  func(v ...any) []any { return v },
 		"meter": meter,

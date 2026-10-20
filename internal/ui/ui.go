@@ -118,6 +118,8 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("POST /account/password", u.authed(u.changePassword))
 	mux.Handle("GET /{$}", u.authed(u.home))
 	mux.Handle("GET /logs", u.authed(u.logs))
+	mux.Handle("GET /cost", u.authed(u.cost))
+	mux.Handle("GET /cost.csv", u.authed(u.costCSV))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))
 	mux.Handle("GET /logs/{id}", u.authed(u.logDetail))
 	// Unknown paths need a sign-in too: they reveal nothing to strangers.

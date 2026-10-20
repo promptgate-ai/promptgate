@@ -19,8 +19,11 @@ type bar struct {
 }
 
 // Chart geometry in viewBox units; the SVG scales to its container.
+// Charts across the full page width use wideChart, so labels keep the
+// size of half-width ones.
 const (
-	chartW    = 720.0
+	halfChart = 720.0
+	wideChart = 1440.0
 	chartH    = 180.0
 	plotTop   = 18.0
 	plotBot   = 150.0
@@ -32,7 +35,8 @@ const (
 // barChart draws bars as an SVG, server-side: no script, no library,
 // styled by CSS classes (the CSP allows no inline styles). top labels
 // the highest value, e.g. with usd or count.
-func barChart(label string, bars []bar, top func(float64) string) template.HTML {
+func barChart(label string, width float64, bars []bar, top func(float64) string) template.HTML {
+	chartW := width
 	var b strings.Builder
 	maxV := 0.0
 	for _, x := range bars {

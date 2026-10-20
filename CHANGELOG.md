@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   logged (server-sent events reading the log once a second, never the
   request path; 32 at most); each request's page shows all it logged,
   links to related requests and, with `logging.bodies`, the bodies.
+- **Web UI cost** — spend over 7, 30 or 90 days, this or last month,
+  against the period before; a bar per day; a table by model, provider,
+  key, endpoint or end user with shares and cost per request; unpriced
+  requests pointed out; every budget's use. **Export CSV** gives one row
+  per day and group, with formula-like names defused.
 - **Per-day totals in the request log** (schema v12) — per provider,
   model, key and endpoint in `budgets.timezone`, kept by the writer and
   filled from the existing per-minute stats (by UTC day) on upgrade.

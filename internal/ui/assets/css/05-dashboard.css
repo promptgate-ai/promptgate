@@ -47,3 +47,11 @@ table.logs td a:hover { text-decoration: underline; }
 .flags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 @keyframes fresh { from { background: var(--accent-dim); } to { background: transparent; } }
 tr.fresh td { animation: fresh 2.4s ease-out; }
+
+.segmented { display: inline-flex; border: 1px solid var(--border-2); border-radius: var(--radius); overflow: hidden; background: var(--bg-2); }
+.seg { padding: 6px 12px; font-size: 12px; font-weight: 500; color: var(--text-3); background: transparent; border: none; border-right: 1px solid var(--border); cursor: pointer; text-decoration: none; }
+.seg:last-child { border-right: none; }
+.seg:hover { color: var(--text); background: var(--bg-3); }
+.seg.active { color: var(--primary-fg); background: var(--primary-bg); }
+.table tfoot td { font-weight: 600; border-top: 1px solid var(--border-2); background: var(--bg-3); }
+.table .share { width: 140px; }

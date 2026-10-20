@@ -79,7 +79,7 @@ func (u *UI) dashboard(ctx context.Context) (*dashboard, error) {
 			yesterdayReq, yesterdayCost = yesterdayReq+float64(p.Requests), yesterdayCost+p.CostUSD
 		}
 	}
-	d.Hourly = barChart("Requests per hour, last 24 hours", hourlyBars(hours[max(0, len(hours)-24):], loc), func(v float64) string { return count(int64(v)) })
+	d.Hourly = barChart("Requests per hour, last 24 hours", halfChart, hourlyBars(hours[max(0, len(hours)-24):], loc), func(v float64) string { return count(int64(v)) })
 	month, err := u.daily(ctx, d, now, loc)
 	if err != nil {
 		return nil, err
@@ -109,7 +109,7 @@ func (u *UI) dashboard(ctx context.Context) (*dashboard, error) {
 	if d.Keys, err = top(ctx, r, today, "key"); err != nil {
 		return nil, err
 	}
-	if d.Budgets, err = u.budgets(ctx, now); err != nil {
+	if d.Budgets, err = u.budgets(ctx, now, 6); err != nil {
 		return nil, err
 	}
 	if d.Anomalies, err = r.Anomalies(ctx, now.Add(-time.Hour)); err != nil {
@@ -162,7 +162,7 @@ func (u *UI) daily(ctx context.Context, d *dashboard, now time.Time, loc *time.L
 			days[i].Tick = t.Format("2 Jan")
 		}
 	}
-	d.Daily = barChart("Spend per day, last 30 days", days, usd)
+	d.Daily = barChart("Spend per day, last 30 days", halfChart, days, usd)
 	return month, nil
 }
 
@@ -185,15 +185,19 @@ func top(ctx context.Context, r *store.Reader, since time.Time, by string) ([]to
 	return out, nil
 }
 
-// budgets lists the six budgets closest to their limits.
-func (u *UI) budgets(ctx context.Context, now time.Time) ([]budgetRow, error) {
-	lines, err := budget.Status(ctx, u.opts.Requests, u.opts.Snapshot().Config, now, 0)
+// budgets lists the budgets closest to their limits first; limit > 0
+// keeps that many, and as many end users.
+func (u *UI) budgets(ctx context.Context, now time.Time, limit int) ([]budgetRow, error) {
+	lines, err := budget.Status(ctx, u.opts.Requests, u.opts.Snapshot().Config, now, limit)
 	if err != nil || len(lines) == 0 {
 		return nil, err
 	}
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Share() > lines[j].Share() })
+	if limit > 0 {
+		lines = lines[:min(limit, len(lines))]
+	}
 	var out []budgetRow
-	for _, l := range lines[:min(6, len(lines))] {
+	for _, l := range lines {
 		row := budgetRow{Scope: l.Scope, Name: l.Name, Field: l.Field, Share: min(1, l.Share()), Tone: "ok"}
 		if l.Field == "daily_usd" || l.Field == "monthly_usd" {
 			row.Used, row.Limit = usd(l.Used), usd(l.Limit)

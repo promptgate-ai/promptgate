@@ -6,7 +6,7 @@ request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
 The UI is being built up during v0.6; the current build has the sign-in,
-the dashboard and the request log. Cost, endpoints, keys and config
+the dashboard, the request log and cost. Endpoints, keys and config
 editing follow.
 
 ## First start
@@ -67,6 +67,25 @@ A request's page shows everything logged about it, with links to the
 requests of the same key, end user, endpoint, session or model. With
 `logging.bodies: true` it also shows what the provider got (after
 guardrails) and what it answered, up to 1 MB each.
+
+## Cost
+
+**Cost** shows spend over the last 7, 30 or 90 days, this month or last
+month (days in `budgets.timezone`): total spend and requests against
+the period before, cost per request, tokens, a bar per day, and a table
+by model, provider, key, endpoint or end user with each one's share.
+Requests without a price count as $0 and are pointed out, so a missing
+`pricing:` entry doesn't hide spend. Below are all budgets with what
+they have used today and this month.
+
+**Export CSV** downloads the range as one row per day and group — day,
+name (and key, for end users), requests, errors, input, output and
+cached tokens, unpriced requests and cost in USD. Names that start like
+a spreadsheet formula (`=`, `+`, `-`, `@`) get a leading `'`, since
+model names and user ids come from clients.
+
+The page reads the per-day totals; they are kept as long as
+`logging.stats_retention` (90 days by default).
 
 ## Users
 

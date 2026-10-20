@@ -31,7 +31,7 @@ func TestFormat(t *testing.T) {
 }
 
 func TestBarChart(t *testing.T) {
-	svg := string(barChart("Req <x>", []bar{
+	svg := string(barChart("Req <x>", halfChart, []bar{
 		{Value: 10, Alert: 3, Title: `a "b" <c>`, Tick: "06:00"},
 		{Value: 0},
 		{Value: 0.001, Title: "tiny"},
@@ -48,7 +48,7 @@ func TestBarChart(t *testing.T) {
 	if strings.Contains(svg, "style=") {
 		t.Error("no inline styles")
 	}
-	if empty := string(barChart("x", nil, usd)); !strings.Contains(empty, "</svg>") || strings.Contains(empty, "<text") {
+	if empty := string(barChart("x", wideChart, nil, usd)); !strings.Contains(empty, "</svg>") || strings.Contains(empty, "<text") {
 		t.Errorf("empty chart: %s", empty)
 	}
 }
