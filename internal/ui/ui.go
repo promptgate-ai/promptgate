@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/version"
@@ -51,7 +52,7 @@ type Options struct {
 	ConfigPath string
 	// CheckConfig validates a would-be config file like promptgate
 	// validate; Reload makes the gateway load the written file.
-	CheckConfig func(path string, raw []byte) error
+	CheckConfig func(files config.Overlay) error
 	Reload      func(context.Context) error
 	// Done ends live views when the gateway shuts down.
 	Done <-chan struct{}
@@ -91,6 +92,11 @@ var done = map[string]string{
 	"password":  "Your password was changed.",
 	"config":    "Saved — the gateway runs the new config.",
 	"unchanged": "Nothing changed.",
+	"endpoint":  "Saved — the gateway serves the new version.",
+	"disabled":  "Disabled — the endpoint answers 404 until it is enabled.",
+	"enabled":   "Enabled.",
+	"deleted":   "Deleted. The previous file is kept in .promptgate-backups.",
+	"restored":  "Restored — the gateway serves that version again.",
 }
 
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -129,6 +135,13 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /logs", u.authed(u.logs))
 	mux.Handle("GET /cost", u.authed(u.cost))
 	mux.Handle("GET /cost.csv", u.authed(u.costCSV))
+	mux.Handle("GET /endpoints", u.authed(u.endpoints))
+	mux.Handle("GET /endpoints/new", u.authed(u.endpointEdit))
+	mux.Handle("POST /endpoints/new", u.authed(u.endpointSave))
+	mux.Handle("GET /endpoints/{name}", u.authed(u.endpointDetail))
+	mux.Handle("GET /endpoints/{name}/edit", u.authed(u.endpointEdit))
+	mux.Handle("POST /endpoints/{name}/edit", u.authed(u.endpointSave))
+	mux.Handle("POST /endpoints/{name}/{action}", u.authed(u.endpointAction))
 	mux.Handle("GET /config", u.authed(u.configEditor))
 	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))

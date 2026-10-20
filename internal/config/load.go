@@ -25,10 +25,26 @@ type Options struct {
 	Getenv func(string) string
 	// Flags are command-line overrides, highest precedence.
 	Flags Overrides
-	// Raw, when not nil, is used as the file's content instead of reading
-	// Path — to check a change before it is written. Path still anchors
-	// the keys file, endpoints directory and schema files.
-	Raw []byte
+	// Files overlay the disk: a file named here (by path) is read with
+	// this content instead — nil means it doesn't exist — to check a
+	// change to the config file or an endpoint file before it is
+	// written.
+	Files Overlay
+}
+
+// Overlay maps file paths to the content they are about to have; nil
+// content means the file is about to be removed.
+type Overlay map[string][]byte
+
+// read returns a file's content, from the overlay if it names the file.
+func (o Overlay) read(path string) ([]byte, error) {
+	if raw, ok := o[filepath.Clean(path)]; ok {
+		if raw == nil {
+			return nil, fs.ErrNotExist
+		}
+		return raw, nil
+	}
+	return os.ReadFile(path)
 }
 
 // Source describes where the active config came from.
@@ -50,10 +66,7 @@ func Load(opts Options) (*Config, Source, error) {
 	cfg := &Config{}
 	src := Source{}
 
-	raw, err := opts.Raw, error(nil)
-	if raw == nil {
-		raw, err = os.ReadFile(opts.Path)
-	}
+	raw, err := opts.Files.read(opts.Path)
 	switch {
 	case err == nil:
 		if err := decode(raw, getenv, cfg); err != nil {
@@ -77,7 +90,7 @@ func Load(opts Options) (*Config, Source, error) {
 	}
 	cfg.Keys = append(cfg.Keys, fileKeys...)
 	src.EndpointsPath = cfg.EndpointsPath(opts.Path)
-	fileEndpoints, err := LoadEndpointsDir(src.EndpointsPath, getenv)
+	fileEndpoints, err := loadEndpointsDir(src.EndpointsPath, getenv, opts.Files)
 	if err != nil {
 		return nil, src, err
 	}

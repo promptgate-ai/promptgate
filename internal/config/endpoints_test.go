@@ -207,3 +207,24 @@ func TestRouteValidation(t *testing.T) {
 		t.Error("duplicate route names: loaded")
 	}
 }
+
+func TestEndpointsOverlay(t *testing.T) {
+	path := write(t, "version: 1\n")
+	dir := filepath.Join(filepath.Dir(path), "endpoints")
+	writeIn(t, dir, "old.yaml", "model: m")
+	writeIn(t, dir, "keep.yaml", "model: m")
+	cfg, _, err := Load(Options{Path: path, Getenv: env(nil), Files: Overlay{
+		filepath.Join(dir, "new.yaml"): []byte("model: n\n"), // about to be created
+		filepath.Join(dir, "old.yaml"): nil,                  // about to be removed
+		filepath.Join(dir, "keep.yml"): nil,                  // no such file: ignored
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cfg.Endpoints["old"]; ok || cfg.Endpoints["new"].Model != "n" || cfg.Endpoints["keep"].Model != "m" {
+		t.Errorf("endpoints %v", cfg.Endpoints)
+	}
+	if _, _, err := Load(Options{Path: path, Getenv: env(nil), Files: Overlay{filepath.Join(dir, "keep.yaml"): []byte("nope: 1\n")}}); err == nil {
+		t.Error("an overlaid endpoint file is validated")
+	}
+}

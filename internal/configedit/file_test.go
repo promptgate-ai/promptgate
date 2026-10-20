@@ -89,3 +89,41 @@ func TestLines(t *testing.T) {
 		t.Errorf("%q", l)
 	}
 }
+
+func TestRemove(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chat.yaml")
+	_ = os.WriteFile(path, []byte("model: m\n"), 0o600)
+	refuse := true
+	w := &Writer{Check: func(p string, raw []byte) error {
+		if p != path || raw != nil {
+			t.Errorf("check %s %q", p, raw)
+		}
+		if refuse {
+			return errors.New("a key needs it")
+		}
+		return nil
+	}}
+	cur, _ := Read(path)
+	var invalid *InvalidError
+	if _, err := w.Remove(path, cur.Hash); !errors.As(err, &invalid) {
+		t.Errorf("refused: %v", err)
+	}
+	if _, err := w.Remove(path, "stale"); !errors.Is(err, ErrConflict) {
+		t.Errorf("conflict: %v", err)
+	}
+	refuse = false
+	res, err := w.Remove(path, cur.Hash)
+	if err != nil || res.Backup == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("still there")
+	}
+	if b, _ := os.ReadFile(res.Backup); string(b) != "model: m\n" {
+		t.Errorf("backup %q", b)
+	}
+	if _, err := w.Remove(path, ""); !errors.Is(err, ErrConflict) {
+		t.Error("removing a missing file is a conflict")
+	}
+}

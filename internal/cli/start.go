@@ -92,7 +92,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	reloads := make(chan chan error)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
-		Path: l.path, Check: a.checkConfig, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
+		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
 	})
 	if err != nil {
 		stopUI()

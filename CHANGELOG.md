@@ -53,6 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was opened, keeps the previous version in `.promptgate-backups/` (last
   20), writes atomically with the file's permissions and reloads the
   gateway once, reporting the outcome. Audited.
+- **Web UI endpoints** — list with today's numbers; each endpoint's
+  page with variables, call snippets, a prompt preview from sample
+  values (no provider call), versions with diff and restore, its
+  definition as written, disable/enable/delete. A form creates and edits
+  endpoints — fields, a variables table, the rest as YAML — writing only
+  what changed (new endpoints as their own file in the endpoints
+  directory) through the checked write path.
 - **`internal/configedit`** — the write path for every UI change, and a
   YAML editor by path that keeps comments, blank lines and the layout
   of unchanged lines (fuzzed), for the forms that follow.
@@ -66,6 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `promptgate licenses` also lists the embedded fonts (SIL Open Font
   License).
+- `config.Options.Files` lets a check see the config file, endpoint
+  files (also new or removed ones) as they are about to be.
 - A reload asked for by the web UI is not repeated when the file
   watcher then notices the same change.
 

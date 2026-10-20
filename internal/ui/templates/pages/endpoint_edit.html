@@ -1,0 +1,78 @@
+{{/* Endpoint editor. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Endpoints" "Title" $p.Title "Desc" (or .File "Written to the endpoints directory as <name>.yaml.") "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .Valid}}<div class="alert ok">The endpoint is valid. {{if or .Removed .Added}}Review the changes below, then save.{{else}}Nothing changes.{{end}}</div>{{end}}
+  <form method="post" action="{{if .New}}{{link "/endpoints/new"}}{{else}}{{link "/endpoints/"}}{{.Name}}/edit{{end}}" class="stack">
+    {{template "csrf" $p}}
+    <input type="hidden" name="base" value="{{.Base}}">
+    <div class="card pad stack">
+      <div class="grid cols-2">
+        <label class="field"><span class="field-label">Name <span class="req">*</span></span>
+          {{if .New}}<input class="input mono" name="name" value="{{.Name}}" pattern="[a-z0-9][a-z0-9_-]{0,63}" required autofocus placeholder="summarize-ticket">
+          <span class="field-hint">Lowercase letters, digits, - and _ — it is part of the URL.</span>
+          {{else}}<input class="input mono" value="{{.Name}}" disabled><input type="hidden" name="name" value="{{.Name}}">{{end}}
+        </label>
+        <label class="field"><span class="field-label">Model <span class="req">*</span></span>
+          <input class="input mono" name="model" value="{{.Model}}" list="models" required placeholder="fast, or openai:gpt-4.1-mini">
+          <datalist id="models">{{range .Models}}<option value="{{.}}">{{end}}</datalist>
+          <span class="field-hint">An alias, <code>provider:model</code> or a model of the default provider.</span>
+        </label>
+      </div>
+      <label class="field"><span class="field-label">Description</span><input class="input" name="description" value="{{.Description}}"></label>
+      <label class="field"><span class="field-label">System prompt</span><textarea class="textarea" name="system" rows="4" placeholder="You summarise support tickets for {{"{{"}} product {{"}}"}}.">{{.System}}</textarea></label>
+      <label class="field"><span class="field-label">Template — the user message</span><textarea class="textarea" name="template" rows="5" placeholder="Ticket ({{"{{"}} priority {{"}}"}}):&#10;{{"{{"}} body {{"}}"}}">{{.Template}}</textarea>
+        <span class="field-hint"><code>{{"{{"}} name {{"}}"}}</code> inserts a variable. Without variables, clients send messages and <code>{{"{{"}} input {{"}}"}}</code> wraps each one.</span></label>
+      <div class="grid cols-2">
+        <label class="field"><span class="field-label">Streaming</span>
+          <select name="stream"><option value=""{{if eq .Stream ""}} selected{{end}}>As the client asks (off with an output schema)</option><option value="on"{{if eq .Stream "on"}} selected{{end}}>Allowed</option><option value="off"{{if eq .Stream "off"}} selected{{end}}>Never</option></select></label>
+        <label class="field check"><input type="checkbox" name="disabled"{{if .Disabled}} checked{{end}}><span>Disabled — answers 404</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Variables</h2><button type="button" class="btn sm" data-add-row="var-row">{{icon "plus" 12}}<span>Add variable</span></button></div>
+      <div class="table-wrap"><table class="table vars">
+        <thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Default</th><th>Allowed values</th><th>Max length</th><th>Min</th><th>Max</th><th>Pattern</th><th>Description</th><th></th></tr></thead>
+        <tbody data-rows="var-row">{{$types := .Types}}{{range .Vars}}{{template "var-row" dict "V" . "Types" $types}}{{end}}</tbody>
+      </table></div>
+      <template id="var-row">{{template "var-row" dict "V" (dict "Type" "string") "Types" .Types}}</template>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Other settings</h2><span class="field-hint">YAML: params, client_params, input_schema, output_schema, output_retries, routes, sessions, cache</span></div>
+      <div class="editor short" data-editor>
+        <div class="editor-gutter" aria-hidden="true"></div><pre class="editor-hl" aria-hidden="true"></pre>
+        <textarea name="advanced" class="editor-input" spellcheck="false" autocapitalize="off" wrap="off" aria-label="Other settings">{{.Advanced}}</textarea>
+      </div>
+    </div>
+
+    <div class="row wrap">
+      <button type="submit" name="action" value="preview" class="btn">Check and show changes</button>
+      <button type="submit" name="action" value="save" class="btn primary" data-save>{{if .New}}Create{{else}}Save{{end}} and reload</button>
+      <a class="btn ghost" href="{{if .New}}{{link "/endpoints"}}{{else}}{{link "/endpoints/"}}{{.Name}}{{end}}">Cancel</a>
+    </div>
+  </form>
+  {{if .Diff}}<div class="card"><div class="card-head"><h2 class="card-title grow">Changes to {{.File}}</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>{{template "diff" .Diff}}</div>{{end}}
+</div>
+{{- end}}
+{{end}}
+
+{{define "var-row"}}{{$v := .V}}
+<tr>
+  <td><input class="input mono" name="var_name" value="{{$v.Name}}" pattern="[A-Za-z_][A-Za-z0-9_]{0,63}" aria-label="Name"></td>
+  <td><select name="var_type" aria-label="Type">{{range .Types}}<option{{if eq . $v.Type}} selected{{end}}>{{.}}</option>{{end}}</select></td>
+  <td><select name="var_required" aria-label="Required"><option value=""{{if not $v.Required}} selected{{end}}>auto</option><option value="yes"{{if eq $v.Required "yes"}} selected{{end}}>yes</option><option value="no"{{if eq $v.Required "no"}} selected{{end}}>no</option></select></td>
+  <td><input class="input" name="var_default" value="{{$v.Default}}" aria-label="Default"></td>
+  <td><input class="input" name="var_values" value="{{$v.Values}}" placeholder="enum: a, b" aria-label="Allowed values"></td>
+  <td><input class="input num-in" name="var_max_length" value="{{$v.MaxLength}}" inputmode="numeric" aria-label="Max length"></td>
+  <td><input class="input num-in" name="var_min" value="{{$v.Min}}" inputmode="decimal" aria-label="Min"></td>
+  <td><input class="input num-in" name="var_max" value="{{$v.Max}}" inputmode="decimal" aria-label="Max"></td>
+  <td><input class="input mono" name="var_pattern" value="{{$v.Pattern}}" aria-label="Pattern"></td>
+  <td><input class="input" name="var_description" value="{{$v.Description}}" aria-label="Description"></td>
+  <td><button type="button" class="btn ghost icon" data-remove-row aria-label="Remove">{{icon "trash" 13}}</button></td>
+</tr>
+{{end}}

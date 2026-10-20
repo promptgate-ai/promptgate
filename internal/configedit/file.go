@@ -122,6 +122,34 @@ func (w *Writer) Save(path, base string, raw []byte) (Result, error) {
 	return res, nil
 }
 
+// Remove deletes path if it still has the content base named — checked
+// as if it were gone, kept as a backup.
+func (w *Writer) Remove(path, base string) (Result, error) {
+	cur, err := Read(path)
+	if err != nil {
+		return Result{}, err
+	}
+	if cur.Hash != base || base == "" {
+		return Result{}, ErrConflict
+	}
+	if w.Check != nil {
+		if err := w.Check(path, nil); err != nil {
+			return Result{}, &InvalidError{err}
+		}
+	}
+	res := Result{Diff: textdiff.Lines(Lines(cur.Raw), nil)}
+	if res.Backup, err = w.backup(cur); err != nil {
+		return Result{}, fmt.Errorf("backup: %w", err)
+	}
+	if err := os.Remove(path); err != nil {
+		return Result{}, err
+	}
+	if w.Apply != nil {
+		res.ApplyErr = w.Apply()
+	}
+	return res, nil
+}
+
 // Lines splits a text into lines without their line breaks.
 func Lines(raw []byte) []string {
 	if len(raw) == 0 {

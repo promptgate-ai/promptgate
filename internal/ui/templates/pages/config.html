@@ -33,9 +33,7 @@
   {{if .Diff}}
   <div class="card">
     <div class="card-head"><h2 class="card-title grow">Changes</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>
-    <div class="table-wrap"><table class="diff">
-      {{range .Diff}}{{if eq .Op 0}}<tr class="gap"><td colspan="3">⋯</td></tr>{{else}}<tr class="{{diffClass .Op}}"><td class="ln">{{if .A}}{{.A}}{{end}}</td><td class="ln">{{if .B}}{{.B}}{{end}}</td><td><pre>{{printf "%c" .Op}} {{.Text}}</pre></td></tr>{{end}}{{end}}
-    </table></div>
+    {{template "diff" .Diff}}
   </div>
   {{end}}
 

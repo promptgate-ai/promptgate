@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
 	"github.com/promptgate-ai/promptgate/internal/textdiff"
 )
@@ -80,7 +81,7 @@ func (u *UI) configSave(w http.ResponseWriter, r *http.Request, s *session) {
 		answer()
 		return
 	}
-	wr := &configedit.Writer{Check: u.opts.CheckConfig, Now: u.opts.Now}
+	wr := &configedit.Writer{Check: u.checkFile, Now: u.opts.Now}
 	if u.opts.Reload != nil {
 		wr.Apply = func() error { return u.opts.Reload(r.Context()) }
 	}
@@ -116,11 +117,15 @@ func (u *UI) configSave(w http.ResponseWriter, r *http.Request, s *session) {
 	u.redirect(w, r, "/config?done=config")
 }
 
-func (u *UI) check(raw []byte) error {
+func (u *UI) check(raw []byte) error { return u.checkFile(u.opts.ConfigPath, raw) }
+
+// checkFile validates the config as it would be with one file changed;
+// nil raw checks it without the file.
+func (u *UI) checkFile(path string, raw []byte) error {
 	if u.opts.CheckConfig == nil {
 		return nil
 	}
-	return u.opts.CheckConfig(u.opts.ConfigPath, raw)
+	return u.opts.CheckConfig(config.Overlay{filepath.Clean(path): raw})
 }
 
 // lineEndings undoes the browser's CRLF line breaks unless the file

@@ -1,0 +1,33 @@
+{{/* AI Gateway endpoints. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn primary" href="{{link "/endpoints/new"}}">{{icon "plus" 14}}<span>New endpoint</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "AI Gateway" "Title" "Endpoints" "Desc" (printf "Named prompts with their own model, parameters and inputs, called at %s/<name> or as model endpoint:<name>." .Mount) "Page" $p}}
+<div class="page-body stack">
+  <div class="card">
+    {{if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Endpoint</th><th>Model</th><th>Input</th><th></th><th class="num">Today</th><th class="num">Failed</th><th class="num">p95</th><th class="num">Spend</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><a class="mono" href="{{link "/endpoints/"}}{{.Name}}">{{.Name}}</a>{{if .Disabled}} <span class="chip">disabled</span>{{end}}<div class="muted small truncate">{{.Description}}</div></td>
+        <td class="mono small">{{.Model}}<div class="muted">v {{.Version}}</div></td>
+        <td class="small">{{.Mode}}</td>
+        <td><div class="flags left">{{if .Schema}}<span class="chip">schema</span>{{end}}{{if .Route}}<span class="chip">routes</span>{{end}}{{if .Sessions}}<span class="chip">sessions</span>{{end}}{{if .Cache}}<span class="chip ok">cache</span>{{end}}</div></td>
+        <td class="num mono">{{.Requests}}</td><td class="num mono">{{.Errors}}</td><td class="num mono">{{.P95}}</td><td class="num mono">{{.Cost}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else}}
+    {{template "empty" dict "Title" "No endpoints yet" "Text" "An endpoint turns a prompt into an API: you own the system prompt, template and model, apps send variables."}}
+    <div class="row center pad"><a class="btn primary" href="{{link "/endpoints/new"}}">{{icon "plus" 14}}<span>Create the first endpoint</span></a></div>
+    {{end}}
+  </div>
+  <div class="field-hint">New endpoints are written to <code>{{.Dir}}</code>, one file each; endpoints under <code>endpoints:</code> in the config file are edited where they are.</div>
+</div>
+{{- end}}
+{{end}}

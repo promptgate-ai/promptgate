@@ -264,14 +264,14 @@ func TestConsoleModePrecedence(t *testing.T) {
 
 func TestLoadRaw(t *testing.T) {
 	path := write(t, "server:\n  listen: 127.0.0.1:1\n")
-	cfg, _, err := Load(Options{Path: path, Raw: []byte("server:\n  listen: 127.0.0.1:2\n")})
+	cfg, _, err := Load(Options{Path: path, Files: Overlay{path: []byte("server:\n  listen: 127.0.0.1:2\n")}})
 	if err != nil || cfg.Server.Listen != "127.0.0.1:2" {
 		t.Errorf("raw must replace the file: %v %v", cfg, err)
 	}
-	if _, _, err := Load(Options{Path: path, Raw: []byte("nope: 1\n")}); err == nil {
+	if _, _, err := Load(Options{Path: path, Files: Overlay{path: []byte("nope: 1\n")}}); err == nil {
 		t.Error("raw is validated")
 	}
-	cfg, _, err = Load(Options{Path: path, Raw: []byte{}})
+	cfg, _, err = Load(Options{Path: path, Files: Overlay{path: []byte{}}})
 	if err != nil || cfg.Server.Listen != DefaultListen {
 		t.Errorf("an empty raw file is defaults: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
 )
 
@@ -29,9 +30,10 @@ func editorHarness(t *testing.T, content string) (*harness, string, *int) {
 	}
 	reloads := 0
 	h.u.opts.ConfigPath = path
-	h.u.opts.CheckConfig = func(p string, raw []byte) error {
-		if p != path {
-			t.Errorf("checked %s", p)
+	h.u.opts.CheckConfig = func(files config.Overlay) error {
+		raw, ok := files[path]
+		if !ok || len(files) != 1 {
+			t.Errorf("checked %v", files)
 		}
 		if strings.Contains(string(raw), "bad:") {
 			return errors.New("bad: is not a config key")

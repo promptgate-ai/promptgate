@@ -6,8 +6,8 @@ request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
 The UI is being built up during v0.6; the current build has the sign-in,
-the dashboard, the request log, cost and the config file editor.
-Forms for endpoints, keys and policies follow.
+the dashboard, the request log, cost, AI Gateway endpoints and the
+config file editor. The playground, keys and policies follow.
 
 ## First start
 
@@ -86,6 +86,40 @@ model names and user ids come from clients.
 
 The page reads the per-day totals; they are kept as long as
 `logging.stats_retention` (90 days by default).
+
+## Endpoints
+
+**Endpoints** lists the [AI Gateway endpoints](endpoints.md) with their
+model, version, input mode, features and today's requests, failures,
+p95 and spend.
+
+An endpoint's page shows today's numbers, its variables with their
+rules, how to call it (curl to `/gw/<name>`, and as `model:
+"endpoint:<name>"` from any OpenAI SDK), and:
+
+- **Prompt preview** — fill in sample values and see the system prompt
+  and user message exactly as the endpoint builds them, or the problems
+  it would answer with. Nothing is sent to a provider.
+- **Versions** — every version the gateway loaded, with the requests it
+  served; compare one with the running version, or restore it (its
+  definition is written back).
+- **Definition** — the endpoint as written in its file, comments
+  included.
+- **Disable / enable / delete** from the ⋮ menu.
+
+**New endpoint** and **Edit** open a form: name, model, description,
+system prompt, template, streaming, disabled, a table of variables
+(type, required, default, allowed values, length and range, pattern,
+description), and the other settings — params, client_params, schemas,
+output_retries, routes, sessions, cache — as YAML. **Check and show
+changes** validates and lists the changed lines; saving goes through the
+same path as the config editor (checked like `promptgate validate`,
+conflicts refused, backup, atomic write, one reload).
+
+New endpoints are written to the endpoints directory as `<name>.yaml`;
+endpoints under `endpoints:` in the config file are changed in place.
+Only what changed is rewritten: values that stay the same keep their
+layout and comments.
 
 ## Config file
 

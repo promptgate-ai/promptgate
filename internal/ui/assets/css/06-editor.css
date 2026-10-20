@@ -62,3 +62,13 @@ table.diff { width: 100%; border-collapse: collapse; font-family: var(--mono); f
 .diff tr.gap td { color: var(--text-4); text-align: center; background: var(--bg-3); }
 .del { color: var(--err); }
 .ins { color: var(--ok); }
+
+.editor.short { height: 220px; }
+.field.check { flex-direction: row; align-items: center; gap: 8px; align-self: end; height: 34px; font-size: 13px; }
+table.vars td { padding: 6px 4px; }
+table.vars td:first-child { padding-left: 14px; }
+table.vars .input, table.vars select { height: 30px; font-size: 12px; min-width: 90px; }
+table.vars .num-in { min-width: 64px; width: 70px; }
+form.inline { display: inline; }
+.flags.left { justify-content: flex-start; }
+.row.center { justify-content: center; }

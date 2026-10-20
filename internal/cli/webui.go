@@ -41,15 +41,20 @@ type webUI struct {
 // uiEdit lets the web UI change the config file.
 type uiEdit struct {
 	Path   string
-	Check  func(path string, raw []byte) error
+	Check  func(files config.Overlay) error
 	Reload func(context.Context) error
 }
 
-// checkConfig loads raw as the config file at path — with the keys
-// file, endpoints directory, environment and flags — and builds what
-// start builds, so it refuses exactly what promptgate validate refuses.
-func (a *App) checkConfig(path string, raw []byte) error {
-	cfg, _, err := config.Load(config.Options{Path: path, Explicit: true, Getenv: a.Getenv, Flags: a.flags, Raw: raw})
+// checkConfig loads the config as it would be with files changed — the
+// config file, keys file or endpoint files, with environment and flags —
+// and builds what start builds, so it refuses exactly what promptgate
+// validate would refuse after the change.
+func (a *App) checkConfig(path string, files config.Overlay) error {
+	clean := make(config.Overlay, len(files))
+	for p, raw := range files {
+		clean[filepath.Clean(p)] = raw
+	}
+	cfg, _, err := config.Load(config.Options{Path: path, Explicit: true, Getenv: a.Getenv, Flags: a.flags, Files: clean})
 	if err != nil {
 		return err
 	}

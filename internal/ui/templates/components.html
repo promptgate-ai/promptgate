@@ -80,3 +80,10 @@
 {{define "row-menu-button"}}
 <button type="button" class="btn ghost icon" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="{{or . "Actions"}}">{{icon "dots" 14}}</button>
 {{end}}
+
+{{/* diff: lines from textdiff.Hunks, with line numbers old | new */}}
+{{define "diff"}}
+<div class="table-wrap"><table class="diff">
+  {{range .}}{{if eq .Op 0}}<tr class="gap"><td colspan="3">⋯</td></tr>{{else}}<tr class="{{diffClass .Op}}"><td class="ln">{{if .A}}{{.A}}{{end}}</td><td class="ln">{{if .B}}{{.B}}{{end}}</td><td><pre>{{printf "%c" .Op}} {{.Text}}</pre></td></tr>{{end}}{{end}}
+</table></div>
+{{end}}

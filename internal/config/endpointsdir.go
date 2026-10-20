@@ -32,26 +32,49 @@ func (c *Config) EndpointsPath(configPath string) string {
 // A missing directory yields none. Files are read like the config:
 // strictly, with ${ENV} references expanded.
 func LoadEndpointsDir(dir string, getenv func(string) string) (map[string]Endpoint, error) {
+	return loadEndpointsDir(dir, getenv, nil)
+}
+
+func loadEndpointsDir(dir string, getenv func(string) string, files Overlay) (map[string]Endpoint, error) {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read endpoints_dir: %w", err)
 	}
-	out := map[string]Endpoint{}
+	names := map[string]bool{}
 	for _, e := range entries {
-		slug, ok := endpointFile(e)
+		if !e.IsDir() {
+			names[e.Name()] = true
+		}
+	}
+	for p := range files { // files about to be created
+		if filepath.Dir(p) == filepath.Clean(dir) {
+			names[filepath.Base(p)] = true
+		}
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	sorted := make([]string, 0, len(names))
+	for n := range names {
+		sorted = append(sorted, n)
+	}
+	sort.Strings(sorted)
+	out := map[string]Endpoint{}
+	for _, name := range sorted {
+		slug, ok := endpointFile(name)
 		if !ok {
 			continue
 		}
-		if _, dup := out[slug]; dup {
-			return nil, fmt.Errorf("%s: endpoint %q is defined by both %s.yaml and %s.yml", dir, slug, slug, slug)
+		path := filepath.Join(dir, name)
+		raw, err := files.read(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // about to be removed
 		}
-		path := filepath.Join(dir, e.Name())
-		raw, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
+		}
+		if _, dup := out[slug]; dup {
+			return nil, fmt.Errorf("%s: endpoint %q is defined by both %s.yaml and %s.yml", dir, slug, slug, slug)
 		}
 		var ep Endpoint
 		if err := decode(raw, getenv, &ep); err != nil {
@@ -62,15 +85,16 @@ func LoadEndpointsDir(dir string, getenv func(string) string) (map[string]Endpoi
 	return out, nil
 }
 
-func endpointFile(e fs.DirEntry) (string, bool) {
-	if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+// endpointFile returns the slug of an endpoint file name.
+func endpointFile(name string) (string, bool) {
+	if strings.HasPrefix(name, ".") {
 		return "", false
 	}
-	ext := filepath.Ext(e.Name())
+	ext := filepath.Ext(name)
 	if ext != ".yaml" && ext != ".yml" {
 		return "", false
 	}
-	return strings.TrimSuffix(e.Name(), ext), true
+	return strings.TrimSuffix(name, ext), true
 }
 
 // mergeEndpoints adds the directory's endpoints to the inline ones; a
