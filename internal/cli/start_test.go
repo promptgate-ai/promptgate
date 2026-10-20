@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/bench/mockllm"
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -62,10 +63,17 @@ type runningGateway struct {
 
 func startGateway(t *testing.T, extra string, args ...string) *runningGateway {
 	t.Helper()
+	// A free port: parallel tests can't share the UI's default one.
+	return startGatewayEnv(t, map[string]string{config.EnvUI: "127.0.0.1:0"}, extra, args...)
+}
+
+// startGatewayEnv starts the gateway with env as its environment.
+func startGatewayEnv(t *testing.T, env map[string]string, extra string, args ...string) *runningGateway {
+	t.Helper()
 	mock := httptest.NewServer(mockllm.New(mockllm.DefaultOptions()))
 	t.Cleanup(mock.Close)
 
-	h := newHarness(t, nil)
+	h := newHarness(t, env)
 	out, errs := &syncBuffer{}, &syncBuffer{}
 	h.app.Out, h.app.Err = out, errs
 	cfgPath := filepath.Join(h.home, "pg.yaml")

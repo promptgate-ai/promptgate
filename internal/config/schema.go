@@ -35,6 +35,7 @@ type Config struct {
 	Guardrails   Guardrails `yaml:"guardrails"`
 	Logging      Logging    `yaml:"logging"`
 	Metrics      Metrics    `yaml:"metrics"`
+	UI           UI         `yaml:"ui"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`

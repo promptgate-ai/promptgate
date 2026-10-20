@@ -19,7 +19,7 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Cl
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -78,6 +78,7 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 | `internal/ratelimit/` | Sharded in-memory token buckets |
 | `internal/budget/` | Day and month spend counters per key and provider |
 | `internal/metrics/` | Prometheus exporter on its own port |
+| `internal/ui/` | embedded web UI: html/template pages, CSS, JS and fonts in the binary |
 | `internal/guard/` | Guardrail framework, content walker, built-in guards |
 | `internal/store/` | SQLite request log: batched writer, reader, stats |
 | `internal/console/` | Live request lines in the terminal |

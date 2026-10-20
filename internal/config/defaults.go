@@ -82,6 +82,7 @@ func (c *Config) applyDefaults() {
 	}
 	c.Surfaces.applyDefaults()
 	c.Anomalies.applyDefaults()
+	c.UI.applyDefaults()
 	if c.Cache.MaxBytes == 0 {
 		c.Cache.MaxBytes = DefaultCacheBytes
 	}

@@ -1,0 +1,20 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package ui
+
+// navSection groups sidebar links under a label.
+type navSection struct {
+	Label string
+	Items []navItem
+}
+
+// navItem is one sidebar link; Key matches page.Active.
+type navItem struct {
+	Key, Label, Icon, Path string
+}
+
+// nav is the sidebar. Pages join it as they are built.
+var nav = []navSection{
+	{Items: []navItem{{Key: "dashboard", Label: "Dashboard", Icon: "dashboard", Path: "/"}}},
+}

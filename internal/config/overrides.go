@@ -10,6 +10,7 @@ const (
 	EnvAuthMode = "PROMPTGATE_AUTH_MODE"
 	EnvConsole  = "PROMPTGATE_CONSOLE"
 	EnvMetrics  = "PROMPTGATE_METRICS_LISTEN"
+	EnvUI       = "PROMPTGATE_UI_LISTEN"
 )
 
 // Overrides holds values that replace config file settings. Empty fields
@@ -21,6 +22,7 @@ type Overrides struct {
 	AuthMode string
 	Console  string
 	Metrics  string // metrics.listen
+	UI       string // ui.listen; "off" disables the UI
 }
 
 // FromEnv reads the PROMPTGATE_* override variables.
@@ -31,6 +33,7 @@ func FromEnv(getenv func(string) string) Overrides {
 		AuthMode: getenv(EnvAuthMode),
 		Console:  getenv(EnvConsole),
 		Metrics:  getenv(EnvMetrics),
+		UI:       getenv(EnvUI),
 	}
 }
 
@@ -49,5 +52,12 @@ func (o Overrides) apply(c *Config) {
 	}
 	if o.Metrics != "" {
 		c.Metrics.Listen = o.Metrics
+	}
+	if o.UI != "" {
+		on := o.UI != "off"
+		c.UI.Enabled = &on
+		if on {
+			c.UI.Listen, c.UI.Mount = o.UI, ""
+		}
 	}
 }

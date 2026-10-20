@@ -73,7 +73,7 @@ func TestStartMetricsPortInUse(t *testing.T) {
 	}
 	defer busy.Close()
 	h := newHarness(t, nil)
-	if code := h.run("start", "--listen", "127.0.0.1:0", "--metrics", busy.Addr().String()); code != 1 ||
+	if code := h.run("start", "--listen", "127.0.0.1:0", "--ui", "off", "--metrics", busy.Addr().String()); code != 1 ||
 		!strings.Contains(h.err.String(), "metrics.listen") {
 		t.Errorf("a busy metrics port must fail start: %d %s", code, h.err)
 	}

@@ -64,6 +64,28 @@ func TestReloadSwapsSnapshot(t *testing.T) {
 	if !strings.Contains(logs.String(), "metrics settings changed") {
 		t.Errorf("metrics change not flagged: %s", logs.String())
 	}
+	logs.Reset()
+	srv.Reload(build(t, func(c *config.Config) {
+		c.DefaultProvider, c.Server.Listen, c.Metrics.Listen, c.UI.Mount = "groq", "127.0.0.1:9999", "127.0.0.1:9464", "/ui"
+	}))
+	if !strings.Contains(logs.String(), "ui settings changed") || strings.Contains(logs.String(), "metrics settings changed") {
+		t.Errorf("ui change not flagged alone: %s", logs.String())
+	}
+}
+
+func TestMount(t *testing.T) {
+	srv := New(build(t, nil), slog.New(slog.DiscardHandler), nil)
+	srv.Mount("/ui", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ui " + r.URL.Path)) }))
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/ui/x", nil))
+	if rec.Body.String() != "ui /ui/x" {
+		t.Errorf("mounted: %d %s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/ui", nil))
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/ui/" {
+		t.Errorf("redirect: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
 }
 
 func TestWrap(t *testing.T) {

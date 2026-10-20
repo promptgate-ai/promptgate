@@ -1,0 +1,71 @@
+{{/* PromptGate web UI — page shell. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}PromptGate</title>
+<link rel="icon" type="image/png" href="{{asset "logo.png"}}">
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "theme.js"}}"></script>
+<script src="{{asset "app.js"}}" defer></script>
+</head>
+<body class="shell">
+{{template "sidebar" .}}
+<div class="main-col">
+{{template "topbar" .}}
+<main id="main">
+{{template "content" .}}
+</main>
+</div>
+{{template "confirm-dialog"}}
+<div id="toasts" class="toasts" aria-live="polite"></div>
+{{range .Flash}}<div data-flash="{{.Kind}}" hidden>{{.Text}}</div>{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "sidebar"}}
+<aside class="sidebar" aria-label="Navigation">
+  <a class="wordmark" href="{{link "/"}}">
+    <img src="{{asset "logo.png"}}" alt="">
+    <span>PromptGate</span>
+    <span class="ver">{{.Version}}</span>
+  </a>
+  <nav class="nav">
+    {{- $active := .Active}}
+    {{- range .Nav}}
+    {{- if .Label}}<div class="micro nav-section">{{.Label}}</div>{{end}}
+    {{- range .Items}}
+    <a class="nav-item{{if eq .Key $active}} active{{end}}" href="{{link .Path}}"{{if eq .Key $active}} aria-current="page"{{end}}>{{icon .Icon 15}}<span>{{.Label}}</span></a>
+    {{- end}}
+    {{- end}}
+  </nav>
+</aside>
+{{end}}
+
+{{define "topbar"}}
+<header class="topbar">
+  <button type="button" class="btn ghost icon menu-toggle" data-nav-toggle aria-label="Menu">{{icon "menu" 17}}</button>
+  <div class="topbar-title">{{.Title}}</div>
+  <button type="button" class="btn ghost icon" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
+    <span class="theme-icon-light">{{icon "sun" 17}}</span><span class="theme-icon-dark">{{icon "moon" 17}}</span>
+  </button>
+</header>
+{{end}}
+
+{{define "confirm-dialog"}}
+<dialog id="confirm" class="dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <div class="dialog-head">
+      <div class="dialog-icon warn">{{icon "warn" 18}}</div>
+      <div><div class="dialog-title" id="confirm-title" data-confirm-title></div></div>
+    </div>
+    <div class="dialog-body" data-confirm-body></div>
+    <div class="dialog-foot">
+      <button type="submit" value="" class="btn">Cancel</button>
+      <button type="submit" value="ok" class="btn warn" data-confirm-ok>Confirm</button>
+    </div>
+  </form>
+</dialog>
+{{end}}

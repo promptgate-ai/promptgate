@@ -8,10 +8,10 @@ built-in defaults; `promptgate setup` writes a commented starting point.
 Every setting resolves in this order — the first one that is set wins:
 
 1. command-line flag (`--listen`, `--provider`, `--auth-mode`, `--config`,
-   `start --metrics`)
+   `start --metrics`, `start --ui`)
 2. environment variable (`PROMPTGATE_LISTEN`, `PROMPTGATE_PROVIDER`,
    `PROMPTGATE_AUTH_MODE`, `PROMPTGATE_CONFIG`, `PROMPTGATE_DATA_DIR`,
-   `PROMPTGATE_METRICS_LISTEN`)
+   `PROMPTGATE_METRICS_LISTEN`, `PROMPTGATE_UI_LISTEN`)
 3. the config file
 4. the built-in default
 
@@ -71,6 +71,9 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `metrics.max_series` | `10000` | label combinations per metric; more are counted as `_overflow` |
 | `metrics.user_label` | `false` | add the [end user](users.md) as a label to request, token and cost counters; mind cardinality |
 | `metrics.buckets` | 5 ms … 300 s | latency histogram bounds in seconds, strictly increasing |
+| `ui.enabled` | `true` | serve the [web UI](ui.md); env `PROMPTGATE_UI_LISTEN=off`, flag `start --ui off` turn it off |
+| `ui.listen` | `127.0.0.1:7879` | the UI's own `host:port`, apart from API traffic; env `PROMPTGATE_UI_LISTEN`, flag `start --ui`; restart to apply |
+| `ui.mount` | — | serve the UI on the gateway's port under this path (e.g. `/ui`) instead of on `ui.listen`; restart to apply |
 | `pricing.<provider>/<model>` | built-in table | USD per million tokens: `input`, `output`, `cache_read`, `cache_write`; adds or overrides prices |
 
 Durations accept Go notation (`250ms`, `30s`, `2h`) and whole days (`7d`).

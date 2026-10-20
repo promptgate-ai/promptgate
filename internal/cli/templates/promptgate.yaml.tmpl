@@ -98,6 +98,12 @@ providers:
 #     routes:
 #       - { name: long, when: { input_tokens: { gt: 8000 } }, use: { model: "openai:gpt-4.1-mini" } }
 
+# The web UI listens on its own port, localhost only (on by default).
+# ui:
+#   enabled: true
+#   listen: 127.0.0.1:7879
+#   mount: /ui         # or serve it on the gateway's port under /ui
+
 # Prometheus metrics on their own port (off by default).
 # metrics:
 #   listen: 127.0.0.1:9464

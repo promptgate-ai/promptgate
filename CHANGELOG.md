@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Web UI (foundation)** — the binary now serves a web UI, on by
+  default on its own port, localhost only (`ui.listen`, default
+  `127.0.0.1:7879`), or under a path of the gateway's port (`ui.mount`);
+  `ui.enabled: false`, `PROMPTGATE_UI_LISTEN=off` or `start --ui off`
+  turn it off. Page shell, navigation, light and dark theme and the v1
+  components; fonts and assets embedded, no external requests, strict
+  Content-Security-Policy. Pages follow during v0.6. See `docs/ui.md`.
+
+### Changed
+
+- `promptgate licenses` also lists the embedded fonts (SIL Open Font
+  License).
+
 ## [0.5.0] - 2026-10-20
 
 The AI Gateway release: prompts become named, versioned endpoints. You

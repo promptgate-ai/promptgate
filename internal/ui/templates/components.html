@@ -1,0 +1,76 @@
+{{/* PromptGate web UI — shared components. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1
+
+   Call them with dict, e.g.
+     {{template "page-header" dict "Eyebrow" "Overview" "Title" "Dashboard" "Desc" "…"}}
+   A page adds header buttons by defining "header-actions"; it gets the
+   same dict, so pass "Page" . when the buttons need page data. */}}
+
+{{define "header-actions"}}{{end}}
+
+{{define "page-header"}}
+<div class="page-header">
+  {{with .Eyebrow}}<div class="micro">{{.}}</div>{{end}}
+  <div class="page-header-row">
+    <div class="grow">
+      <h1>{{.Title}}</h1>
+      {{with .Desc}}<div class="desc">{{.}}</div>{{end}}
+    </div>
+    <div class="actions">{{template "header-actions" .}}</div>
+  </div>
+</div>
+{{end}}
+
+{{/* kpi: Label, Value, Hint, Delta ("+3%" / "-2%"), Accent */}}
+{{define "kpi"}}
+<div class="card kpi{{if .Accent}} accent{{end}}">
+  <div class="micro">{{.Label}}</div>
+  <div class="num kpi-value">{{.Value}}</div>
+  {{if or .Hint .Delta}}<div class="kpi-hint">
+    {{with .Delta}}<span class="{{if eq (slice . 0 1) "-"}}down{{else}}up{{end}}">{{.}}</span>{{end}}
+    {{with .Hint}}<span>{{.}}</span>{{end}}
+  </div>{{end}}
+</div>
+{{end}}
+
+{{/* status: Status (ok|warn|err|idle), Label */}}
+{{define "status"}}
+<span class="chip status {{.Status}}"><span class="dot {{.Status}}"></span>{{.Label}}</span>
+{{end}}
+
+{{/* tabs: Group, Active, Tabs (list of dicts with Key, Label and optional Href) */}}
+{{define "tabs"}}
+<div class="tabs" role="tablist" data-tabs="{{.Group}}">
+  {{- $active := .Active}}
+  {{- range .Tabs}}
+  {{- if .Href}}
+  <a class="tab{{if eq .Key $active}} active{{end}}" href="{{.Href}}">{{.Label}}</a>
+  {{- else}}
+  <button type="button" role="tab" class="tab{{if eq .Key $active}} active{{end}}" data-tab="{{.Key}}" aria-selected="{{if eq .Key $active}}true{{else}}false{{end}}">{{.Label}}</button>
+  {{- end}}
+  {{- end}}
+</div>
+{{end}}
+
+{{/* code-block: the text to show and copy */}}
+{{define "code-block"}}
+<div class="code-block">
+  <button type="button" class="btn ghost sm copy" data-copy aria-label="Copy to clipboard">{{icon "copy" 11}}<span>Copy</span></button>
+  <pre>{{.}}</pre>
+</div>
+{{end}}
+
+{{/* empty: Title, Text */}}
+{{define "empty"}}
+<div class="empty">
+  <div class="empty-title">{{.Title}}</div>
+  {{with .Text}}<div>{{.}}</div>{{end}}
+</div>
+{{end}}
+
+{{/* row-menu-button: the ⋮ trigger of a row menu; aria label optional.
+     <div class="menu">{{template "row-menu-button"}}
+       <div class="menu-panel" role="menu"><a class="menu-item" role="menuitem" href="…">Edit</a></div>
+     </div> */}}
+{{define "row-menu-button"}}
+<button type="button" class="btn ghost icon" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="{{or . "Actions"}}">{{icon "dots" 14}}</button>
+{{end}}

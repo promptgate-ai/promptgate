@@ -46,6 +46,13 @@ func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, o
 	return s
 }
 
+// Mount serves h under prefix on the gateway's own port, e.g. the web
+// UI on /ui. Call it before Serve.
+func (s *Server) Mount(prefix string, h http.Handler) {
+	s.mux.Handle(prefix+"/", h)
+	s.mux.Handle(prefix, http.RedirectHandler(prefix+"/", http.StatusMovedPermanently))
+}
+
 // Wrap puts middleware around every route, e.g. request tracking. Call
 // it before Serve.
 func (s *Server) Wrap(mw func(http.Handler) http.Handler) { s.h = mw(s.h) }
@@ -65,6 +72,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	}
 	if prev.Config.Surfaces != next.Config.Surfaces {
 		s.log.Warn("surfaces changed — restart to apply")
+	}
+	if !reflect.DeepEqual(prev.Config.UI, next.Config.UI) {
+		s.log.Warn("ui settings changed — restart to apply")
 	}
 	if !reflect.DeepEqual(prev.Config.Metrics, next.Config.Metrics) {
 		s.log.Warn("metrics settings changed — restart to apply")

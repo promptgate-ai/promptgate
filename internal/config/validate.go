@@ -54,6 +54,7 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Guardrails.validate(c.Models, c.Endpoints)...)
 	errs = append(errs, c.validateEndpoints()...)
 	errs = append(errs, c.Surfaces.validate()...)
+	errs = append(errs, c.validateUI()...)
 	if err := c.Anomalies.validate(); err != nil {
 		errs = append(errs, err)
 	}

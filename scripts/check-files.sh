@@ -11,7 +11,7 @@ set -eu
 MAX_LINES="${MAX_LINES:-300}"
 status=0
 
-for f in $(git ls-files -co --exclude-standard -- '*.go' '*.md' '*.yml' '*.yaml' '*.sh'); do
+for f in $(git ls-files -co --exclude-standard -- '*.go' '*.md' '*.yml' '*.yaml' '*.sh' '*.css' '*.js' '*.html'); do
   case "$f" in LICENSE | THIRD_PARTY_NOTICES.md | */THIRD_PARTY_NOTICES.md) continue ;; esac
   lines=$(wc -l < "$f" | tr -d ' ')
   if [ "$lines" -gt "$MAX_LINES" ]; then

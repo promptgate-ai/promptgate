@@ -33,6 +33,13 @@ var dataSources = []struct{ name, use, license, url string }{
 		"https://github.com/BerriAI/litellm/blob/main/LICENSE"},
 }
 
+// fonts are typefaces embedded in the web UI. The SIL Open Font License
+// asks for its full text to ship with the fonts.
+var fonts = []struct{ name, use, license string }{
+	{"Space Grotesk", "web UI text (internal/ui/assets/fonts/space-grotesk.woff2)", "internal/ui/licenses/space-grotesk-OFL.txt"},
+	{"JetBrains Mono", "web UI code and labels (internal/ui/assets/fonts/jetbrains-mono.woff2)", "internal/ui/licenses/jetbrains-mono-OFL.txt"},
+}
+
 type module struct{ path, dir, version string }
 
 // targets are the platforms releases are built for (.goreleaser.yaml).
@@ -80,7 +87,9 @@ func licenseText(dir string) (string, error) {
 	return "", errors.New("no license file in " + dir)
 }
 
-func render(mods []module, texts map[string]string) []byte {
+// render writes the notices; texts holds each module's license and
+// fontTexts each font's, in the order of fonts.
+func render(mods []module, texts map[string]string, fontTexts []string) []byte {
 	var b bytes.Buffer
 	b.WriteString("# Third-party notices\n\nPromptGate is © Akyros Labs LLC under the Business Source License 1.1 (see\n" +
 		"LICENSE). The promptgate binary also contains the following third-party\n" +
@@ -88,6 +97,10 @@ func render(mods []module, texts map[string]string) []byte {
 		"`go run ./tools/gennotices`.\n\n## Data\n\n")
 	for _, d := range dataSources {
 		fmt.Fprintf(&b, "- **%s** — %s. %s (%s).\n", d.name, d.use, d.license, d.url)
+	}
+	b.WriteString("\n## Fonts\n")
+	for i, f := range fonts {
+		fmt.Fprintf(&b, "\n### %s\n\n%s.\n\n```\n%s\n```\n", f.name, f.use, fontTexts[i])
 	}
 	b.WriteString("\n## Go modules\n")
 	for _, m := range mods {
@@ -118,7 +131,15 @@ func run(outs []string, check bool) error {
 			return fmt.Errorf("%s: %w", m.path, err)
 		}
 	}
-	want := render(mods, texts)
+	fontTexts := make([]string, len(fonts))
+	for i, f := range fonts {
+		b, err := os.ReadFile(f.license)
+		if err != nil {
+			return err
+		}
+		fontTexts[i] = strings.TrimSpace(string(b))
+	}
+	want := render(mods, texts, fontTexts)
 	for _, out := range outs {
 		if check {
 			if have, _ := os.ReadFile(out); !bytes.Equal(have, want) {

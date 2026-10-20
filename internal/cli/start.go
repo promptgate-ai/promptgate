@@ -47,6 +47,7 @@ func newStartCommand(app *App) *cobra.Command {
 	}
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "don't print a line per request (same as logging.console: off)")
 	cmd.Flags().StringVar(&app.flags.Metrics, "metrics", "", "serve Prometheus metrics on host:port (same as metrics.listen)")
+	cmd.Flags().StringVar(&app.flags.UI, "ui", "", "serve the web UI on host:port, or off (same as ui.listen / ui.enabled)")
 	return cmd
 }
 
@@ -86,12 +87,21 @@ func (a *App) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	metricsAddr, err := a.startMetrics(ctx, l.cfg.Metrics, srv, out, log)
+	web, err := prepareUI(ctx, l.cfg.UI, srv, ln.Addr().String(), log)
 	if err != nil {
 		_ = ln.Close()
 		return err
 	}
-	a.printBanner(ln.Addr().String(), metricsAddr, snap, out)
+	metricsAddr, err := a.startMetrics(ctx, l.cfg.Metrics, srv, out, log)
+	if err != nil {
+		web.close()
+		_ = ln.Close()
+		return err
+	}
+	if web.run != nil {
+		go web.run()
+	}
+	a.printBanner(ln.Addr().String(), metricsAddr, web.url, snap, out)
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
@@ -161,7 +171,7 @@ func displayAddr(addr string) string {
 	return addr
 }
 
-func (a *App) printBanner(addr, metricsAddr string, snap *snapshot.Snapshot, out *sinks) {
+func (a *App) printBanner(addr, metricsAddr, uiURL string, snap *snapshot.Snapshot, out *sinks) {
 	scope := ""
 	if shown := displayAddr(addr); shown != addr {
 		addr, scope = shown, " (all interfaces)"
@@ -172,6 +182,9 @@ func (a *App) printBanner(addr, metricsAddr string, snap *snapshot.Snapshot, out
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
+	if uiURL != "" {
+		fmt.Fprintf(a.Out, "  web UI            %s\n", uiURL)
+	}
 	if out.logPath != "" {
 		fmt.Fprintf(a.Out, "  request log       %s\n", out.logPath)
 	}

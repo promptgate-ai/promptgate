@@ -22,8 +22,8 @@ func TestLicenseText(t *testing.T) {
 }
 
 func TestRender(t *testing.T) {
-	out := string(render([]module{{path: "example.com/a", version: "v1.0.0"}}, map[string]string{"example.com/a": "MIT A"}))
-	for _, want := range []string{"# Third-party notices", "**gitleaks**", "**LiteLLM**", "### example.com/a v1.0.0", "```\nMIT A\n```"} {
+	out := string(render([]module{{path: "example.com/a", version: "v1.0.0"}}, map[string]string{"example.com/a": "MIT A"}, []string{"OFL SG", "OFL JBM"}))
+	for _, want := range []string{"# Third-party notices", "**gitleaks**", "**LiteLLM**", "### example.com/a v1.0.0", "```\nMIT A\n```", "### Space Grotesk", "```\nOFL JBM\n```"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
