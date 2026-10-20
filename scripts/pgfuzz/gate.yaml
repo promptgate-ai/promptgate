@@ -47,3 +47,26 @@ stages:
     expect: ignored # ids from an end-user-held key are never limited
     per_user: 3
     min_recall: 1
+  # AI Gateway endpoints, defined by pgfuzz endpoints --print-config.
+  - name: endpoints-variables
+    kind: endpoints
+    expect: variables # wrong types, ranges, lengths, patterns, names: 400; valid: 200
+    rounds: 3
+    min_recall: 1
+  - name: endpoints-schema
+    kind: endpoints
+    expect: schema # the mock's plain text breaks the output schema: always 502
+    rounds: 5
+    min_recall: 1
+  - name: endpoints-sessions
+    kind: endpoints
+    token2: ${PG_TOKEN_OTHER}
+    expect: sessions # other users, another key, forged ids: 404
+    rounds: 10
+    min_recall: 1
+  - name: endpoints-cache
+    kind: endpoints
+    token2: ${PG_TOKEN_OTHER}
+    expect: cache # a hit for the same key, never for another
+    rounds: 10
+    min_recall: 1

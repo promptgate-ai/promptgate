@@ -74,6 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (median + MAD, with floors) and reports rises in its log, as
   `promptgate_anomaly{endpoint,signal}` and in `promptgate anomalies`
   (schema v10). `anomalies.sensitivity`, `min_requests`, `enabled`.
+- **pgfuzz gate for endpoints** — four new stages run against every
+  build: endpoint variables (invalid ones refused, valid boundaries
+  pass), output schemas (a wrong answer never passes), session isolation
+  (other users, keys, forged ids) and cache isolation between keys — all
+  at 100 %.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

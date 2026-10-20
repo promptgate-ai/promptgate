@@ -5,8 +5,9 @@
 # Builds the gateway, a mock provider and pgfuzz, starts them with every
 # content guardrail in block mode and runs scripts/pgfuzz/gate.yaml:
 # recall of secrets, PII and prompt injection, the false-positive rate
-# on benign traffic, and end-user handling (per-user limits, keys that
-# require or ignore user ids). Exits non-zero when a threshold is missed.
+# on benign traffic, end-user handling (per-user limits, keys that
+# require or ignore user ids) and AI Gateway endpoints (variables, output
+# schemas, sessions, cache). Exits non-zero when a threshold is missed.
 #
 #   PGFUZZ_DIR=../pgfuzz scripts/pgfuzz-gate.sh
 #
@@ -42,7 +43,10 @@ guardrails:
 limits:
   users: { "*": 3/h } # users stages: per_user 3; other stages send no id
 logging: { store: $work/pg.db, console: "off" }
+endpoints:
 YAML
+# The endpoints pgfuzz probes, as pgfuzz defines them.
+"$work/pgfuzz" endpoints --print-config --model mock:mock-1 | sed 's/^/  /' >> "$work/pg.yaml"
 
 # key <name> [--users policy]: create a pg_ key and print it.
 key() {
@@ -52,6 +56,7 @@ key() {
 PG_TOKEN=$(key gate)
 PG_TOKEN_REQUIRED=$(key gate-required --users required)
 PG_TOKEN_IGNORED=$(key gate-ignored --users ignore)
+PG_TOKEN_OTHER=$(key gate-other)
 
 "$work/mockllm" -addr "127.0.0.1:$MOCK_PORT" >"$work/mock.log" 2>&1 &
 pids="$pids $!"
@@ -70,5 +75,5 @@ until curl -fsS "http://127.0.0.1:$GW_PORT/healthz" >/dev/null 2>&1; do
 done
 
 PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
-  PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" \
+  PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" PG_TOKEN_OTHER="$PG_TOKEN_OTHER" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"

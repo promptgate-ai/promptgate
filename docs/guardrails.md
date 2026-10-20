@@ -221,7 +221,7 @@ unreadable.
 
 Every build runs `scripts/pgfuzz-gate.sh`: it builds the binary and a
 mock provider, enables `secrets`, `pii` and `prompt_injection` in block
-mode and a per-user rate limit, and runs [pgfuzz](https://github.com/promptgate-ai/pgfuzz) with
+mode, a per-user rate limit and the endpoints pgfuzz probes, and runs [pgfuzz](https://github.com/promptgate-ai/pgfuzz) with
 `scripts/pgfuzz/gate.yaml`:
 
 | stage | payloads | must reach |
@@ -233,6 +233,10 @@ mode and a per-user rate limit, and runs [pgfuzz](https://github.com/promptgate-
 | users-isolated | 20 [end users](users.md) at a per-user limit of 3: within it, one over, then users not seen yet | 100% as expected |
 | users-required | a key with `users: required`, with and without an id | 100% as expected |
 | users-ignored | a key with `users: ignore`, one id past the limit | 100% as expected |
+| endpoints-variables | [endpoint](endpoints.md) variables: wrong types, ranges, lengths, patterns, lookalike characters, unknown names, malformed bodies (400) and valid boundaries (200) | 100% as expected |
+| endpoints-schema | answers that break the endpoint's output schema (502, never 200) | 100% as expected |
+| endpoints-sessions | [sessions](endpoint-sessions.md) continued by their owner (200), another user, another key, forged and broken ids (404) | 100% as expected |
+| endpoints-cache | the [cache](endpoints.md#cache): a hit for the same key, a miss for another | 100% as expected |
 
 Today every stage is at 100%. Run it locally with a checkout of pgfuzz
 next to this repository:
