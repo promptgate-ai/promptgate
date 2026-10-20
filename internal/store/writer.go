@@ -65,6 +65,7 @@ type Writer struct {
 	lastReport time.Time
 	agg        *rollups
 	users      userDays // per batch
+	days       *days    // per batch
 	done       chan struct{}
 	once       sync.Once
 }
@@ -84,7 +85,7 @@ func Open(path string, opts Options) (*Writer, error) {
 		db.Close()
 		return nil, err
 	}
-	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups(), users: userDays{}}
+	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups(), users: userDays{}, days: newDays()}
 	go w.loop()
 	return w, nil
 }
@@ -161,6 +162,7 @@ func (w *Writer) insert(batch []event.Event) error {
 	}
 	defer tx.Rollback() // no-op after Commit
 	clear(w.users)      // left over only if the previous batch failed
+	clear(w.days.m)
 	full, err := tx.Prepare(insertSQL(rowsPerInsert))
 	if err != nil {
 		return err
@@ -177,6 +179,7 @@ func (w *Writer) insert(batch []event.Event) error {
 				return err
 			}
 			w.users.add(e, x, w.opts.Location)
+			w.days.add(e, x, w.opts.Location)
 		}
 		if len(chunk) == rowsPerInsert {
 			_, err = full.Exec(args...)
@@ -191,6 +194,9 @@ func (w *Writer) insert(batch []event.Event) error {
 		return err
 	}
 	if err := w.users.write(tx); err != nil {
+		return err
+	}
+	if err := w.days.write(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -226,6 +232,9 @@ func (w *Writer) prune() {
 		day := Day(time.Now().Add(-r), w.opts.Location)
 		if _, err := w.db.Exec(`DELETE FROM user_daily WHERE day < ?`, day); err != nil {
 			w.opts.Log.Error("user stats prune failed", "err", err)
+		}
+		if _, err := w.db.Exec(`DELETE FROM daily WHERE day < ?`, day); err != nil {
+			w.opts.Log.Error("daily stats prune failed", "err", err)
 		}
 		if _, err := w.db.Exec(`DELETE FROM anomalies WHERE bucket < ?`, time.Now().Add(-r).Unix()); err != nil {
 			w.opts.Log.Error("anomaly prune failed", "err", err)

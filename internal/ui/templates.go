@@ -52,6 +52,7 @@ func (u *UI) funcs() template.FuncMap {
 			return m, nil
 		},
 		"upper": strings.ToUpper,
+		"meter": meter,
 		// initial is the first letter of a name, for avatars.
 		"initial": func(s string) string {
 			for _, r := range s {

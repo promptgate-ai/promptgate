@@ -15,7 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/password"
+	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -26,25 +29,46 @@ type harness struct {
 	t       *testing.T
 	u       *UI
 	acc     *store.Accounts
+	db      string
+	snap    *snapshot.Snapshot
 	now     time.Time
 	changed []string // users whose password changed
 }
 
 func newHarness(t *testing.T, mount string) *harness {
 	t.Helper()
-	acc, err := store.OpenAccounts(filepath.Join(t.TempDir(), "pg.db"))
+	db := filepath.Join(t.TempDir(), "pg.db")
+	acc, err := store.OpenAccounts(db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { acc.Close() })
-	h := &harness{t: t, acc: acc, now: time.Now()}
-	h.u, err = New(Options{Mount: mount, Accounts: acc, Now: func() time.Time { return h.now },
+	r, err := store.OpenReader(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.Close() })
+	h := &harness{t: t, acc: acc, db: db, now: time.Now()}
+	h.setConfig(config.Default())
+	h.u, err = New(Options{Mount: mount, Accounts: acc, Requests: r, GatewayURL: "http://127.0.0.1:7878",
+		Snapshot: func() *snapshot.Snapshot { return h.snap }, Started: h.now.Add(-90 * time.Minute),
+		Now:             func() time.Time { return h.now },
 		PasswordChanged: func(u string) { h.changed = append(h.changed, u) }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.addUser("admin", false)
 	return h
+}
+
+// setConfig swaps the live config, as a reload would.
+func (h *harness) setConfig(cfg *config.Config) {
+	h.t.Helper()
+	snap, err := snapshot.Build(cfg, catalog.Builtin(), func(string) string { return "" })
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.snap = snap
 }
 
 func (h *harness) addUser(name string, mustChange bool) {

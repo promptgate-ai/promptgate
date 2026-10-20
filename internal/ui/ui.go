@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
@@ -28,6 +29,14 @@ type Options struct {
 	Log   *slog.Logger
 	// Accounts holds users and sessions; required.
 	Accounts *store.Accounts
+	// Requests reads the request log for statistics; required.
+	Requests *store.Reader
+	// Snapshot returns the gateway's live config; required.
+	Snapshot func() *snapshot.Snapshot
+	// GatewayURL is where clients reach the gateway.
+	GatewayURL string
+	// Started is when the gateway started.
+	Started time.Time
 	// SessionTTL ends an idle sign-in (default 12h).
 	SessionTTL time.Duration
 	// SecureCookies marks the session cookie Secure (HTTPS only).
@@ -77,8 +86,8 @@ var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 // New builds the UI; templates and assets are checked here, so a broken
 // build fails at start rather than on the first request.
 func New(opts Options) (*UI, error) {
-	if opts.Accounts == nil {
-		return nil, errors.New("ui: no accounts store")
+	if opts.Accounts == nil || opts.Requests == nil || opts.Snapshot == nil {
+		return nil, errors.New("ui: accounts, log and snapshot are required")
 	}
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.DiscardHandler)
@@ -155,10 +164,6 @@ func (u *UI) write(w http.ResponseWriter, status int, name string, p page) {
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
-}
-
-func (u *UI) home(w http.ResponseWriter, r *http.Request, s *session) {
-	u.render(w, r, s, http.StatusOK, "home", page{Title: "Dashboard", Active: "dashboard"})
 }
 
 func (u *UI) notFound(w http.ResponseWriter, r *http.Request, s *session) {

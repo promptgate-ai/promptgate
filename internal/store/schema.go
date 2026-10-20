@@ -172,6 +172,28 @@ var migrations = []string{
 		ip     TEXT    NOT NULL DEFAULT ''
 	);
 	CREATE INDEX ui_audit_ts ON ui_audit (ts);`,
+
+	// v12: per-day totals per provider, model, key and endpoint, in
+	// budgets.timezone — charts over months read a few rows per day
+	// instead of every minute. Existing minutes are summed by UTC day.
+	`CREATE TABLE daily (
+		day           TEXT    NOT NULL,          -- YYYY-MM-DD
+		provider      TEXT    NOT NULL,
+		model         TEXT    NOT NULL,
+		key_name      TEXT    NOT NULL,
+		endpoint      TEXT    NOT NULL,
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		PRIMARY KEY (day, provider, model, key_name, endpoint)
+	) WITHOUT ROWID;
+	INSERT INTO daily SELECT date(minute * 60, 'unixepoch'), provider, model, key_name, endpoint,
+		SUM(requests), SUM(errors), SUM(input_tokens), SUM(output_tokens), SUM(cache_tokens), SUM(cost_usd), SUM(unpriced)
+		FROM rollups GROUP BY 1, 2, 3, 4, 5;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

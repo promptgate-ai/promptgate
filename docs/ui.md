@@ -5,9 +5,9 @@ little plain JavaScript, its fonts and icons — no Node, no CDN, no
 request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
-The UI is being built up during v0.6; the current build has the page
-shell and the sign-in. Dashboard, logs, cost, endpoints, keys and config
-editing follow.
+The UI is being built up during v0.6; the current build has the sign-in
+and the dashboard. Logs, cost, endpoints, keys and config editing
+follow.
 
 ## First start
 
@@ -24,6 +24,27 @@ The password is also saved next to the database (`ui-initial-password`,
 readable only by the gateway's user), for services whose output nobody
 watches. After signing in, `admin` must choose a password of their own;
 the file is deleted then.
+
+## Dashboard
+
+The home page shows the gateway at a glance and refreshes itself every
+30 seconds while the tab is visible:
+
+- **today** (from midnight in `budgets.timezone`): requests with the
+  change against yesterday by the same hour, error rate, p95 and p50
+  latency, spend, and this month's spend
+- **requests per hour** over the last 24 hours, failed ones in red, and
+  **spend per day** over the last 30 days — hover a bar for its numbers
+- the five **busiest models and keys** today
+- the six **budgets** closest to their limit (amber from 80 %, red when
+  used up) — the same numbers as `promptgate budgets`
+- endpoint **anomalies** of the last hour, and the **gateway**: address,
+  default provider, auth mode, keys, aliases, endpoints, uptime
+
+Everything comes from the request log's per-minute stats, so the page
+costs the same however many requests were logged. The 30-day chart is
+kept for five minutes. Charts are drawn on the server as SVG — no
+JavaScript library.
 
 ## Users
 

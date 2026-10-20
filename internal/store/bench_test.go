@@ -79,3 +79,39 @@ func BenchmarkStatsOneMillion(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSeriesThirtyDays: a month of per-minute stats with 20 active
+// combinations every minute (864,000 rollup rows), folded into hours —
+// why charts over days read the daily table instead.
+func BenchmarkSeriesThirtyDays(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "series.db")
+	w, err := Open(path, Options{})
+	if err != nil {
+		b.Fatal(err)
+	}
+	now := time.Now()
+	first := now.Add(-30*24*time.Hour).Unix() / 60
+	tx, _ := w.db.Begin()
+	ins, _ := tx.Prepare(`INSERT INTO rollups (minute, provider, model, key_name, endpoint, requests, errors,
+		input_tokens, output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist) VALUES (?, 'p', ?, 'k', '', 3, 0, 10, 5, 0, 0.01, 0, x'', x'')`)
+	for m := first; m <= now.Unix()/60; m++ {
+		for c := 0; c < 20; c++ {
+			if _, err := ins.Exec(m, strconv.Itoa(c)); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	_ = tx.Commit()
+	_ = w.Close()
+	r, err := OpenReader(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer r.Close()
+	for b.Loop() {
+		pts, err := r.Series(context.Background(), now.Add(-30*24*time.Hour), now, time.Hour)
+		if err != nil || len(pts) < 720 || pts[1].Requests != 3*20*60 {
+			b.Fatalf("%d points, %+v, %v", len(pts), pts[1], err)
+		}
+	}
+}

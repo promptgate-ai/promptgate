@@ -108,31 +108,9 @@ func TestBudgetsEndToEnd(t *testing.T) {
 		}
 	}
 	h.run("budgets", "--json")
-	var lines []budgetLine
+	var lines []budget.Line
 	if err := json.Unmarshal(h.out.Bytes(), &lines); err != nil || len(lines) != 2 || lines[1].Name != "groq" || lines[1].Used < 1 {
 		t.Errorf("budgets json = %s (%v)", h.out, err)
-	}
-}
-
-func TestBudgetLinesExpandWildcards(t *testing.T) {
-	cfg := config.Default()
-	cfg.Keys = []config.Key{{Name: "a"}, {Name: "b"}}
-	cfg.Endpoints = map[string]config.Endpoint{"chat": {Model: "m"}}
-	cfg.Budgets = config.Budgets{
-		Keys:      map[string]config.Budget{"*": {DailyUSD: 1}, "b": {MonthlyTokens: 10}},
-		Providers: map[string]config.Budget{"*": {DailyTokens: 5}},
-		Endpoints: map[string]config.Budget{"*": {MonthlyUSD: 3}},
-	}
-	lines := budgetLines(cfg, store.Spending{Keys: map[string]store.Spend{"a": {DayUSD: 0.5}},
-		Providers: map[string]store.Spend{"openai": {DayTokens: 3}, "groq": {DayTokens: 1}},
-		Endpoints: map[string]store.Spend{"chat": {MonthUSD: 1}}})
-	got := []string{}
-	for _, l := range lines {
-		got = append(got, l.Scope+":"+l.Name+":"+l.Field)
-	}
-	want := "key:a:daily_usd key:b:monthly_tokens provider:groq:daily_tokens provider:openai:daily_tokens endpoint:chat:monthly_usd"
-	if strings.Join(got, " ") != want {
-		t.Errorf("lines = %v", got)
 	}
 }
 
@@ -179,14 +157,14 @@ func TestUserBudgetsRestoreAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, l := range userBudgetLines(cfg, spend, 0) {
+	for _, l := range budget.UserLines(cfg, spend, 0) {
 		got = append(got, l.Name+" "+l.Field)
 	}
 	// Most used first: alice 90 % (of "*"), carl 50 %, bob 50 % (own entry), dora unused.
 	if strings.Join(got, ", ") != "shop/alice daily_usd, /carl daily_usd, shop/bob daily_tokens, dora daily_usd" {
 		t.Errorf("lines: %v", got)
 	}
-	if n := len(userBudgetLines(cfg, spend, 2)); n != 2 {
+	if n := len(budget.UserLines(cfg, spend, 2)); n != 2 {
 		t.Errorf("top 2: %d lines", n)
 	}
 }

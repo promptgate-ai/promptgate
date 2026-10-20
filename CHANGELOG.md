@@ -29,6 +29,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with or without a running gateway. With `logging.store: off` the UI
   stays off.
 - The Docker image serves the UI on port 7879.
+- **Web UI dashboard** — today's requests (against yesterday by the same
+  hour), error rate, p95/p50 latency and spend; requests per hour over
+  24 hours (failed in red) and spend per day over 30 days as SVG charts
+  drawn on the server; the busiest models and keys; the budgets closest
+  to their limit (the numbers of `promptgate budgets`); endpoint
+  anomalies of the last hour; gateway facts. Refreshes itself every 30
+  seconds while visible.
+- **Per-day totals in the request log** (schema v12) — per provider,
+  model, key and endpoint in `budgets.timezone`, kept by the writer and
+  filled from the existing per-minute stats (by UTC day) on upgrade.
+  Charts over days read a few rows per day: 30 days take milliseconds
+  instead of ≈ 1 s with 20 active combinations per minute.
 
 ### Changed
 

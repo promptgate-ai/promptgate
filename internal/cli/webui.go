@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
@@ -32,6 +33,7 @@ type webUI struct {
 	run      func()       // serves on its own listener; nil when mounted
 	ln       net.Listener // its own listener, closed on an early error
 	accounts *store.Accounts
+	requests *store.Reader
 	done     chan struct{} // closed when run returns; nil until started
 }
 
@@ -51,6 +53,10 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		return nil, fmt.Errorf("web UI: %w", err)
 	}
 	w := &webUI{accounts: acc, pwFile: filepath.Join(filepath.Dir(storePath), initialPasswordFile)}
+	if w.requests, err = store.OpenReader(storePath); err != nil {
+		w.close()
+		return nil, fmt.Errorf("web UI: %w", err)
+	}
 	if w.password, err = ui.EnsureAdmin(ctx, acc); err != nil {
 		w.close()
 		return nil, fmt.Errorf("web UI: %w", err)
@@ -62,7 +68,8 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 	}
 	trusted, _ := clientip.ParsePrefixes(cfg.Server.TrustedProxies) // validated with the config
 	h, err := ui.New(ui.Options{
-		Mount: c.Mount, Log: log, Accounts: acc, SessionTTL: c.SessionTTL.Std(),
+		Mount: c.Mount, Log: log, Accounts: acc, Requests: w.requests, Snapshot: srv.Current,
+		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
 	})
@@ -110,6 +117,9 @@ func (w *webUI) close() {
 	}
 	if w.accounts != nil {
 		_ = w.accounts.Close()
+	}
+	if w.requests != nil {
+		_ = w.requests.Close()
 	}
 }
 

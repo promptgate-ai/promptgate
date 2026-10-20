@@ -1,9 +1,87 @@
 {{/* Dashboard. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<span class="chip"><span class="pulse"></span>live · every 30 s</span>{{end}}
+
 {{define "content"}}
-{{template "page-header" dict "Eyebrow" "Overview" "Title" "Dashboard" "Desc" "Requests, cost and health of this gateway."}}
-<div class="page-body stack">
-  <div class="card">
-    {{template "empty" dict "Title" "The dashboard is on its way" "Text" "This build serves the web UI's foundation; requests, cost and logs follow."}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Overview" "Title" "Dashboard" "Desc" (printf "Today since 00:00 %s." .Zone)}}
+<div class="page-body stack" data-refresh="30">
+  {{if .Empty}}
+  <div class="card pad stack">
+    <div>
+      <div class="card-title">No requests yet</div>
+      <div class="muted small">Point an SDK or agent at the gateway, and requests show up here within seconds.</div>
+    </div>
+    {{template "code-block" (printf "export OPENAI_BASE_URL=%s/v1\nexport ANTHROPIC_BASE_URL=%s" .GatewayURL .GatewayURL)}}
   </div>
+  {{end}}
+
+  <div class="grid cols-4">
+    {{range .KPIs}}{{template "kpi" dict "Label" .Label "Value" .Value "Hint" .Hint "Delta" .Delta "Accent" .Accent}}{{end}}
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Requests</h2><span class="micro">last 24 h · failed in red</span></div>
+      <div class="chart-wrap">{{.Hourly}}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Spend</h2><span class="micro">last 30 days</span></div>
+      <div class="chart-wrap">{{.Daily}}</div>
+    </div>
+  </div>
+
+  <div class="grid cols-3">
+    {{template "top-list" dict "Title" "Top models" "Rows" .Models}}
+    {{template "top-list" dict "Title" "Top keys" "Rows" .Keys}}
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Budgets</h2><span class="micro">closest to the limit</span></div>
+      {{if .Budgets}}
+      <div class="list">
+        {{range .Budgets}}
+        <div class="list-row">
+          <div class="row"><span class="grow small">{{.Scope}}{{with .Name}} <b>{{.}}</b>{{end}}</span><span class="mono small muted">{{.Field}}</span></div>
+          {{meter .Share .Tone}}
+          <div class="mono small muted">{{.Used}} of {{.Limit}}</div>
+        </div>
+        {{end}}
+      </div>
+      {{else}}{{template "empty" dict "Title" "No budgets" "Text" "Add a budgets: section to cap spend per day or month."}}{{end}}
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Anomalies</h2><span class="micro">last hour</span></div>
+      {{if .Anomalies}}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Endpoint</th><th>Signal</th><th class="num">Now</th><th class="num">Usual</th></tr></thead>
+        <tbody>{{range .Anomalies}}<tr><td class="mono">{{.Endpoint}}</td><td>{{template "status" dict "Status" "warn" "Label" .Signal}}</td><td class="num mono">{{printf "%.3g" .Value}}</td><td class="num mono muted">{{printf "%.3g" .Median}}</td></tr>{{end}}</tbody>
+      </table></div>
+      {{else}}{{template "empty" dict "Title" "All quiet" "Text" "No endpoint stands out against its past week."}}{{end}}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Gateway</h2>{{template "status" dict "Status" "ok" "Label" "running"}}</div>
+      <dl class="facts">
+        {{range .Info}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}
+      </dl>
+    </div>
+  </div>
+</div>
+{{- end}}
+{{end}}
+
+{{define "top-list"}}
+<div class="card">
+  <div class="card-head"><h2 class="card-title grow">{{.Title}}</h2><span class="micro">today</span></div>
+  {{if .Rows}}
+  <div class="list">
+    {{range .Rows}}
+    <div class="list-row">
+      <div class="row"><span class="grow mono small truncate">{{.Name}}</span><span class="mono small">{{.Requests}}</span><span class="mono small muted">{{.Cost}}</span></div>
+      {{meter .Share ""}}
+    </div>
+    {{end}}
+  </div>
+  {{else}}{{template "empty" dict "Title" "Nothing yet today"}}{{end}}
 </div>
 {{end}}
