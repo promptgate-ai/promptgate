@@ -56,6 +56,13 @@ func (c *capture) send(w http.ResponseWriter) {
 // output_retries times. Every attempt is logged on its own.
 func (h *Engine) respond(x *exchange) {
 	ep := x.ep
+	if x.sess != nil {
+		defer func() {
+			if x.tee != nil {
+				h.saveTurn(x, x.tee.answer(x.rt.family))
+			}
+		}()
+	}
 	if ep == nil || ep.Output == nil || x.ev.Stream {
 		h.forward(x)
 		return
@@ -70,6 +77,7 @@ func (h *Engine) respond(x *exchange) {
 			if c.mismatch == nil {
 				c.send(client)
 			} else {
+				x.tee = nil // a refused answer doesn't join the session
 				writeError(client, x.rt.family, http.StatusBadGateway, c.mismatch.Error())
 			}
 			return

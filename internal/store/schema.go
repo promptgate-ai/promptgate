@@ -117,6 +117,9 @@ var migrations = []string{
 
 	// v6: the endpoint route that picked the model.
 	`ALTER TABLE requests ADD COLUMN route_rule TEXT NOT NULL DEFAULT '';`,
+
+	// v7: the endpoint session a request belongs to.
+	`ALTER TABLE requests ADD COLUMN session_id TEXT NOT NULL DEFAULT '';`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

@@ -60,6 +60,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	if prev.Config.Server.Listen != next.Config.Server.Listen {
 		s.log.Warn("server.listen changed — restart to apply", "old", prev.Config.Server.Listen, "new", next.Config.Server.Listen)
 	}
+	if prev.Config.Sessions != next.Config.Sessions {
+		s.log.Warn("sessions.max changed — restart to apply")
+	}
 	if prev.Config.Surfaces != next.Config.Surfaces {
 		s.log.Warn("surfaces changed — restart to apply")
 	}

@@ -41,6 +41,7 @@ type Row struct {
 	// Endpoint and EndpointVersion name the AI Gateway endpoint.
 	Endpoint, EndpointVersion string
 	Rule                      string // endpoint route that picked the model
+	Session                   string // endpoint session
 }
 
 // Filter narrows Recent. Zero values match everything.
@@ -51,6 +52,7 @@ type Filter struct {
 	Key      string
 	User     string // as logged: hash it first with users.log: hashed
 	Endpoint string
+	Session  string
 	// Status is an exact code ("429") or a class ("2xx", "4xx", "5xx").
 	Status string
 	// Follow returns only rows with an id above AfterID, oldest first.
@@ -77,7 +79,7 @@ func OpenReader(path string) (*Reader, error) {
 func (r *Reader) Close() error { return r.db.Close() }
 
 const rowCols = `id, ts, route, provider, model, key_name, stream, status, bytes, ttfb_us, duration_us,
-	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id, endpoint, endpoint_version, route_rule`
+	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id, endpoint, endpoint_version, route_rule, session_id`
 
 // Recent returns up to limit rows, newest first — or, with Follow set,
 // the rows after AfterID, oldest first.
@@ -102,7 +104,7 @@ func (r *Reader) Recent(ctx context.Context, f Filter, limit int) ([]Row, error)
 		var ts, ttfb, dur int64
 		if err := rows.Scan(&row.ID, &ts, &row.Route, &row.Provider, &row.Model, &row.Key, &row.Stream,
 			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback, &row.Guard, &row.User,
-			&row.Endpoint, &row.EndpointVersion, &row.Rule); err != nil {
+			&row.Endpoint, &row.EndpointVersion, &row.Rule, &row.Session); err != nil {
 			return nil, err
 		}
 		row.Time = time.UnixMilli(ts)
@@ -133,6 +135,9 @@ func (f Filter) sql() (string, []any, error) {
 	}
 	if f.Endpoint != "" {
 		add("endpoint = ?", f.Endpoint)
+	}
+	if f.Session != "" {
+		add("session_id = ?", f.Session)
 	}
 	if f.Follow {
 		add("id > ?", f.AfterID)

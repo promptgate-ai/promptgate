@@ -94,6 +94,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.Key, "key", "", "filter by pg_ key name")
 	fl.StringVar(&f.User, "user", "", "filter by end user id")
 	fl.StringVar(&f.Endpoint, "endpoint", "", "filter by AI Gateway endpoint")
+	fl.StringVar(&f.Session, "session", "", "filter by endpoint session id")
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
@@ -143,6 +144,7 @@ type jsonRow struct {
 	Endpoint   string    `json:"endpoint,omitempty"`
 	Version    string    `json:"endpoint_version,omitempty"`
 	Rule       string    `json:"endpoint_route,omitempty"`
+	Session    string    `json:"session,omitempty"`
 	Stream     bool      `json:"stream"`
 	Status     int       `json:"status"`
 	TTFBMs     float64   `json:"ttfb_ms"`
@@ -161,7 +163,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Stream, r.Status,
+			if err := enc.Encode(jsonRow{r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.Stream, r.Status,
 				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
 				return err
 			}

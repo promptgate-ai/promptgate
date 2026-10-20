@@ -13,6 +13,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
+	"github.com/promptgate-ai/promptgate/internal/session"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -27,7 +28,9 @@ type Engine struct {
 	observe event.Observer
 	limiter *ratelimit.Limiter // outlives snapshots: reloads keep counters
 	budgets *budget.Tracker    // nil: budgets are not enforced
-	stages  []stage
+	// sessions outlive snapshots too; sessions.max applies at start.
+	sessions *session.Store
+	stages   []stage
 }
 
 // New returns an Engine reading the live snapshot through current.
@@ -37,11 +40,12 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 	}
 	h := &Engine{
 		current: current, fwd: fwd, observe: observe, limiter: ratelimit.New(),
+		sessions: session.New(current().Config.Sessions.Max),
 		// Order matters: cheap checks first, body work only for callers
 		// that passed authentication, guardrails before any provider is
 		// chosen, and rate limits only for requests that would otherwise
 		// be served (a refusal costs no token).
-		stages: []stage{authenticate, readBody, render, identify, applyRoute, resolve, inspect, admit, checkBudget, limit},
+		stages: []stage{authenticate, readBody, render, identify, loadSession, applyRoute, resolve, inspect, admit, checkBudget, limit},
 	}
 	for _, o := range opts {
 		o(h)

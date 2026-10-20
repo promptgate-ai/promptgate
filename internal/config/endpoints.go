@@ -47,6 +47,8 @@ type Endpoint struct {
 	// Routes send the request to another model when their conditions
 	// hold; the first matching route wins.
 	Routes []Route `yaml:"routes,omitempty" json:"routes,omitempty"`
+	// Sessions keeps the conversation between requests; off when nil.
+	Sessions *EndpointSessions `yaml:"sessions,omitempty" json:"sessions,omitempty"`
 	// Disabled answers 404 without removing the endpoint.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 }
@@ -126,6 +128,11 @@ func (e *Endpoint) validate() []error {
 		errs = append(errs, errors.New("stream: an answer checked against output_schema can't be streamed"))
 	}
 	errs = append(errs, validateRoutes(e.Routes)...)
+	if e.Sessions != nil {
+		if err := e.Sessions.validate(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	for _, name := range sortedKeys(e.Variables) {
 		if err := e.Variables[name].validate(name); err != nil {
 			errs = append(errs, fmt.Errorf("variables.%s: %w", name, err))

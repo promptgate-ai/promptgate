@@ -27,7 +27,9 @@ type Event struct {
 	// EndpointVersion its version; both empty for plain proxy traffic.
 	Endpoint, EndpointVersion string
 	// Rule is the endpoint route that picked the model, if any.
-	Rule     string
+	Rule string
+	// Session is the endpoint session the request belongs to, if any.
+	Session  string
 	Stream   bool
 	Status   int
 	Bytes    int64

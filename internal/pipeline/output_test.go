@@ -30,6 +30,10 @@ type answerer struct {
 }
 
 func newAnswerer(t *testing.T, eps map[string]config.Endpoint, answers ...string) *answerer {
+	return newAnswererWith(t, eps, nil, answers...)
+}
+
+func newAnswererWith(t *testing.T, eps map[string]config.Endpoint, mut func(*config.Config), answers ...string) *answerer {
 	t.Helper()
 	s := &answerer{answers: answers}
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +51,15 @@ func newAnswerer(t *testing.T, eps map[string]config.Endpoint, answers ...string
 			return
 		}
 		text, _ := json.Marshal(a)
+		if strings.Contains(string(b), `"stream":true`) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			if strings.HasSuffix(r.URL.Path, "/messages") {
+				_, _ = io.WriteString(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"text\":"+string(text)+"}}\n\n")
+				return
+			}
+			_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":"+string(text)+"}}]}\n\ndata: [DONE]\n\n")
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/messages") {
 			_, _ = io.WriteString(w, `{"type":"message","content":[{"type":"text","text":`+string(text)+`}]}`)
@@ -61,6 +74,9 @@ func newAnswerer(t *testing.T, eps map[string]config.Endpoint, answers ...string
 		"anthropic": {BaseURL: up.URL + "/v1", APIKey: "sk-a"},
 	}
 	cfg.Endpoints = eps
+	if mut != nil {
+		mut(cfg)
+	}
 	snap, err := snapshot.Build(cfg, catalog.Builtin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)

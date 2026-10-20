@@ -157,6 +157,9 @@ endpoints:
 		"retries w/o":      "endpoints: { e: { model: m, output_retries: 1 } }",
 		"too many retries": "endpoints: { e: { model: m, output_schema: {}, output_retries: 4 } }",
 		"stream + schema":  "endpoints: { e: { model: m, output_schema: {}, stream: true } }",
+		"bad overflow":     "endpoints: { e: { model: m, sessions: { overflow: drop } } }",
+		"negative ttl":     "endpoints: { e: { model: m, sessions: { ttl: -1s } } }",
+		"negative max":     "sessions: { max: -1 }",
 	} {
 		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
 			t.Errorf("%s: loaded", name)

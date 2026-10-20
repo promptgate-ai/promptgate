@@ -25,6 +25,12 @@ func (h *Engine) forward(x *exchange) {
 	// Redacted values go back into the answer, whichever provider and
 	// format it comes from.
 	w := restore.NewWriter(x.w, x.vault)
+	if x.sess != nil {
+		// Below the restore writer: the session keeps the answer as the
+		// provider sent it, redacted values still redacted.
+		x.tee = &tee{ResponseWriter: w}
+		w = x.tee
+	}
 	var (
 		skipped   *rejection // first local refusal (provider rate limit)
 		failures  []string   // what went wrong before the answer, for the log

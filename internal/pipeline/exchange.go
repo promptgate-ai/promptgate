@@ -48,6 +48,8 @@ type exchange struct {
 	ep      *endpoint.Endpoint
 	vals    []string // the endpoint's variable values
 	capture *capture
+	sess    *sessionState // endpoint session, if any
+	tee     *tee          // copy of the answer for the session
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains
 	takenBuf [3]ratelimit.Key

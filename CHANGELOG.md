@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wins, compiled at load. Limits, budgets and fallbacks follow the model
   the route picked; the route is logged (schema v6) and shown as
   `route=` in logs and the console.
+- **Sessions for endpoints** — `sessions:` keeps the conversation: the
+  response's `X-PromptGate-Session` id, sent back as header or
+  `session_id`, puts the history before the new message; streamed
+  answers join too. Scoped to endpoint, key, end user and format (404
+  otherwise); the history holds the guarded text; `max_messages`,
+  `max_tokens` and `ttl` are checked before the provider is called,
+  with `overflow: trim` or `reject` (409). In memory, bounded by
+  `sessions.max`. `promptgate logs --session` (schema v7).
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

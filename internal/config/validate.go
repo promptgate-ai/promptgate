@@ -54,6 +54,9 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Guardrails.validate(c.Models, c.Endpoints)...)
 	errs = append(errs, c.validateEndpoints()...)
 	errs = append(errs, c.Surfaces.validate()...)
+	if c.Sessions.Max < 0 {
+		errs = append(errs, errors.New("sessions.max: must not be negative"))
+	}
 	for key, p := range c.Pricing {
 		if !strings.Contains(key, "/") {
 			errs = append(errs, fmt.Errorf("pricing.%s: key must be provider/model", key))
