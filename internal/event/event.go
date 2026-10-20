@@ -29,7 +29,10 @@ type Event struct {
 	// Rule is the endpoint route that picked the model, if any.
 	Rule string
 	// Session is the endpoint session the request belongs to, if any.
-	Session  string
+	Session string
+	// CacheHit marks an answer served from the endpoint cache: no
+	// provider call, no tokens, no cost.
+	CacheHit bool
 	Stream   bool
 	Status   int
 	Bytes    int64

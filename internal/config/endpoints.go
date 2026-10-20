@@ -49,6 +49,8 @@ type Endpoint struct {
 	Routes []Route `yaml:"routes,omitempty" json:"routes,omitempty"`
 	// Sessions keeps the conversation between requests; off when nil.
 	Sessions *EndpointSessions `yaml:"sessions,omitempty" json:"sessions,omitempty"`
+	// Cache reuses answers to identical requests; off when nil.
+	Cache *EndpointCache `yaml:"cache,omitempty" json:"cache,omitempty"`
 	// Disabled answers 404 without removing the endpoint.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 }
@@ -130,6 +132,11 @@ func (e *Endpoint) validate() []error {
 	errs = append(errs, validateRoutes(e.Routes)...)
 	if e.Sessions != nil {
 		if err := e.Sessions.validate(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if e.Cache != nil {
+		if err := e.Cache.validate(e.Sessions != nil); err != nil {
 			errs = append(errs, err)
 		}
 	}

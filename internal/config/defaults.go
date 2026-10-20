@@ -81,6 +81,9 @@ func (c *Config) applyDefaults() {
 		c.Logging.StatsRetention = defaultStatsRetention
 	}
 	c.Surfaces.applyDefaults()
+	if c.Cache.MaxBytes == 0 {
+		c.Cache.MaxBytes = DefaultCacheBytes
+	}
 	if c.Sessions.Max == 0 {
 		c.Sessions.Max = DefaultMaxSessions
 	}

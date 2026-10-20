@@ -25,6 +25,7 @@ type Config struct {
 	Users           Users               `yaml:"users"`
 	Surfaces        Surfaces            `yaml:"surfaces"`
 	Sessions        Sessions            `yaml:"sessions"`
+	Cache           Cache               `yaml:"cache"`
 	// Endpoints are the AI Gateway's named prompts, keyed by slug.
 	Endpoints map[string]Endpoint `yaml:"endpoints"`
 	// EndpointsDir holds one <slug>.yaml per endpoint; "default" is

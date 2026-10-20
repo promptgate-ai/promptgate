@@ -120,6 +120,9 @@ var migrations = []string{
 
 	// v7: the endpoint session a request belongs to.
 	`ALTER TABLE requests ADD COLUMN session_id TEXT NOT NULL DEFAULT '';`,
+
+	// v8: answers served from the endpoint cache.
+	`ALTER TABLE requests ADD COLUMN cache_hit INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

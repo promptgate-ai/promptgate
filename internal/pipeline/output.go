@@ -63,6 +63,12 @@ func (h *Engine) respond(x *exchange) {
 			}
 		}()
 	}
+	if ep != nil && ep.Config.Cache != nil {
+		if h.lookupCache(x) {
+			return
+		}
+		defer h.storeCache(x)
+	}
 	if ep == nil || ep.Output == nil || x.ev.Stream {
 		h.forward(x)
 		return

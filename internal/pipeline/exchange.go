@@ -49,7 +49,8 @@ type exchange struct {
 	vals    []string // the endpoint's variable values
 	capture *capture
 	sess    *sessionState // endpoint session, if any
-	tee     *tee          // copy of the answer for the session
+	tee     *tee          // copy of the answer for the session or cache
+	cached  string        // cache key the answer is stored under
 
 	candBuf  [4]selection // backing arrays: no allocation for short chains
 	takenBuf [3]ratelimit.Key

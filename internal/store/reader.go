@@ -42,6 +42,7 @@ type Row struct {
 	Endpoint, EndpointVersion string
 	Rule                      string // endpoint route that picked the model
 	Session                   string // endpoint session
+	CacheHit                  bool   // served from the endpoint cache
 }
 
 // Filter narrows Recent. Zero values match everything.
@@ -79,7 +80,7 @@ func OpenReader(path string) (*Reader, error) {
 func (r *Reader) Close() error { return r.db.Close() }
 
 const rowCols = `id, ts, route, provider, model, key_name, stream, status, bytes, ttfb_us, duration_us,
-	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id, endpoint, endpoint_version, route_rule, session_id`
+	input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id, endpoint, endpoint_version, route_rule, session_id, cache_hit`
 
 // Recent returns up to limit rows, newest first — or, with Follow set,
 // the rows after AfterID, oldest first.
@@ -104,7 +105,8 @@ func (r *Reader) Recent(ctx context.Context, f Filter, limit int) ([]Row, error)
 		var ts, ttfb, dur int64
 		if err := rows.Scan(&row.ID, &ts, &row.Route, &row.Provider, &row.Model, &row.Key, &row.Stream,
 			&row.Status, &row.Bytes, &ttfb, &dur, &row.Input, &row.Output, &row.Cache, &row.Cost, &row.Error, &row.Fallback, &row.Guard, &row.User,
-			&row.Endpoint, &row.EndpointVersion, &row.Rule, &row.Session); err != nil {
+			&row.Endpoint, &row.EndpointVersion, &row.Rule, &row.Session,
+			&row.CacheHit); err != nil {
 			return nil, err
 		}
 		row.Time = time.UnixMilli(ts)

@@ -55,6 +55,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `max_tokens` and `ttl` are checked before the provider is called,
   with `overflow: trim` or `reject` (409). In memory, bounded by
   `sessions.max`. `promptgate logs --session` (schema v7).
+- **Answer cache for endpoints** — `cache: { ttl, scope }` answers
+  identical requests from memory (key, user or endpoint scope; never
+  across provider credentials): no provider call, no cost, not charged
+  to budgets. Answers are kept as the provider sent them, so redacted
+  values are restored per request. Streams are replayed; errors and
+  schema failures aren't cached. `X-PromptGate-Cache: hit|miss`,
+  `cache=hit` in logs (schema v8); bounded by `cache.max_bytes`.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

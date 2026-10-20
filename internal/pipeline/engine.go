@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/budget"
+	"github.com/promptgate-ai/promptgate/internal/cache"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
@@ -30,6 +31,7 @@ type Engine struct {
 	budgets *budget.Tracker    // nil: budgets are not enforced
 	// sessions outlive snapshots too; sessions.max applies at start.
 	sessions *session.Store
+	cache    *cache.Cache // sized by cache.max_bytes at start
 	stages   []stage
 }
 
@@ -41,6 +43,7 @@ func New(current func() *snapshot.Snapshot, fwd *proxy.Forwarder, observe event.
 	h := &Engine{
 		current: current, fwd: fwd, observe: observe, limiter: ratelimit.New(),
 		sessions: session.New(current().Config.Sessions.Max),
+		cache:    cache.New(current().Config.Cache.MaxBytes),
 		// Order matters: cheap checks first, body work only for callers
 		// that passed authentication, guardrails before any provider is
 		// chosen, and rate limits only for requests that would otherwise

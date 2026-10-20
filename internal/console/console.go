@@ -103,6 +103,9 @@ func (p *Printer) format(e event.Event) string {
 	if e.Rule != "" {
 		b.WriteString("  route=" + e.Rule)
 	}
+	if e.CacheHit {
+		b.WriteString("  cache=hit")
+	}
 	if e.Fallback != "" {
 		b.WriteString("  " + p.paint("33", "after "+e.Fallback))
 	}

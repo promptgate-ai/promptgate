@@ -50,6 +50,15 @@ func newAnswererWith(t *testing.T, eps map[string]config.Endpoint, mut func(*con
 			_, _ = io.WriteString(w, `{"error":{"message":"boom"}}`)
 			return
 		}
+		if a == "ECHO" { // answer with the last message the provider got
+			var req struct {
+				Messages []struct {
+					Content string `json:"content"`
+				} `json:"messages"`
+			}
+			_ = json.Unmarshal(b, &req)
+			a = "you said: " + req.Messages[len(req.Messages)-1].Content
+		}
 		text, _ := json.Marshal(a)
 		if strings.Contains(string(b), `"stream":true`) {
 			w.Header().Set("Content-Type", "text/event-stream")

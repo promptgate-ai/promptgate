@@ -196,12 +196,44 @@ Schema files are read when the config loads; after editing one, reload
 
 The supported keywords are listed in [JSON Schema](json-schema.md).
 
-## Routes and sessions
+## Routes, sessions and cache
 
 - [Routes](endpoint-routes.md) send a request to another model by prompt
   size, spend, time, key, user or variable values.
 - [Sessions](endpoint-sessions.md) keep the conversation between
   requests.
+- The [cache](#cache) answers repeated requests without a provider call.
+
+## Cache
+
+```yaml
+endpoints:
+  faq:
+    cache: { ttl: 10m, scope: key }   # scope: key (default), user, endpoint
+cache:
+  max_bytes: 67108864                 # 64 MiB for all endpoints, least recently used out first
+```
+
+A request identical to an earlier one — same endpoint version, same
+model, same request after guardrails — is answered from memory: no
+provider call, no tokens, no cost, and nothing charged to budgets (v1
+charged cache hits). Responses say `X-PromptGate-Cache: hit` or `miss`;
+the log marks hits (`cache=hit`).
+
+- **Scope** is who shares answers: `key` — callers with the same `pg_`
+  key; `user` — the same key and [end user](users.md); `endpoint` —
+  everyone. Callers with their own provider key never share answers
+  across keys.
+- Answers are kept **as the provider sent them**. With [reversible
+  redaction](guardrails.md#reversible-redaction), two callers whose
+  masked requests are identical share the answer, and each gets *their
+  own* values restored — never another caller's.
+- Streams are cached too and replayed as streams. Errors, answers that
+  fail the [output schema](#schemas), and answers over 4 MB are not
+  cached. Endpoints with sessions can't use the cache (every turn is
+  new).
+- The cache lives in memory: it survives config reloads, not restarts.
+  A new endpoint version starts with an empty cache.
 
 ## Versions
 

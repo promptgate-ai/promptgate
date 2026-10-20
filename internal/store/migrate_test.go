@@ -13,7 +13,7 @@ import (
 
 // A request log written by v0.1 (schema v1) is upgraded in place and keeps
 // its rows and rollups; new rows carry the fallback note, guard findings,
-// user, endpoint, route and session (v2–v7).
+// user, endpoint, route, session and cache hits (v2–v8).
 func TestMigrateFromV1(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "promptgate.db")
 	minute := strconv.FormatInt(time.Now().Unix()/60-10, 10)
@@ -30,7 +30,7 @@ func TestMigrateFromV1(t *testing.T) {
 
 	e := ev("openai", "gpt", 200, time.Millisecond, 1, 1)
 	e.Fallback, e.Guard, e.User = "anthropic 529", "pii: masked email×2", "alice"
-	e.Endpoint, e.EndpointVersion, e.Rule, e.Session = "summarize", "0123456789ab", "long", "s_x"
+	e.Endpoint, e.EndpointVersion, e.Rule, e.Session, e.CacheHit = "summarize", "0123456789ab", "long", "s_x", true
 	w, err := Open(path, Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestMigrateFromV1(t *testing.T) {
 	rows, err := reader(t, path).Recent(context.Background(), Filter{}, 10)
 	if err != nil || len(rows) != 2 || rows[0].Fallback != "anthropic 529" || rows[1].Fallback != "" ||
 		rows[0].Guard != "pii: masked email×2" || rows[1].Guard != "" || rows[0].User != "alice" || rows[1].User != "" ||
-		rows[0].Endpoint != "summarize" || rows[0].EndpointVersion != "0123456789ab" || rows[0].Rule != "long" || rows[0].Session != "s_x" || rows[1].Endpoint != "" {
+		rows[0].Endpoint != "summarize" || rows[0].EndpointVersion != "0123456789ab" || rows[0].Rule != "long" || rows[0].Session != "s_x" || !rows[0].CacheHit || rows[1].CacheHit || rows[1].Endpoint != "" {
 		t.Errorf("rows = %+v, err = %v", rows, err)
 	}
 	stats, err := reader(t, path).Stats(context.Background(), time.Now().Add(-time.Hour), "endpoint")
