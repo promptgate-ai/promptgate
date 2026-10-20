@@ -126,10 +126,3 @@ func mockWord(t *testing.T, _ *harness) string {
 	t.Helper()
 	return strings.TrimSpace(mockllm.Token)
 }
-
-func TestDiffLines(t *testing.T) {
-	got := strings.Join(diffLines([]string{"a", "b", "c"}, []string{"a", "x", "c", "d"}), "|")
-	if got != "  a|- b|+ x|  c|+ d" {
-		t.Errorf("diff: %s", got)
-	}
-}

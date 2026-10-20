@@ -1,0 +1,64 @@
+/* PromptGate web UI — YAML editor and diff.
+   Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */
+
+.editor {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  height: min(70vh, 720px);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  background: var(--bg-2);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  overflow: hidden;
+}
+.editor-gutter {
+  padding: 12px 10px 12px 14px;
+  text-align: right;
+  color: var(--text-4);
+  background: var(--bg-3);
+  border-right: 1px solid var(--border);
+  white-space: pre;
+  overflow: hidden;
+  user-select: none;
+  min-width: 48px;
+}
+.editor-hl, .editor-input {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 12px 14px;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  border: none;
+}
+.editor-hl { color: var(--text); pointer-events: none; overflow: hidden; }
+.editor-input {
+  color: transparent;
+  background: transparent;
+  caret-color: var(--text);
+  resize: none;
+  outline: none;
+}
+.editor-input::selection { background: color-mix(in oklch, var(--accent) 35%, transparent); color: transparent; }
+.editor:focus-within { box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent); }
+.hl-c { color: var(--text-4); font-style: italic; }
+.hl-k { color: var(--info); }
+.hl-s { color: color-mix(in oklch, var(--ok) 70%, var(--text)); }
+.hl-n { color: var(--warn); }
+.hl-e { color: var(--accent-text); background: var(--accent-dim); border-radius: 2px; }
+
+table.diff { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+.diff td { padding: 0 8px; vertical-align: top; }
+.diff td.ln { width: 1%; color: var(--text-4); text-align: right; user-select: none; }
+.diff pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+.diff tr.line-del { background: color-mix(in oklch, var(--err) 12%, transparent); }
+.diff tr.line-ins { background: color-mix(in oklch, var(--ok) 14%, transparent); }
+.diff tr.gap td { color: var(--text-4); text-align: center; background: var(--bg-3); }
+.del { color: var(--err); }
+.ins { color: var(--ok); }

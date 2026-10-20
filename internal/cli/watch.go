@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/server"
@@ -100,21 +101,66 @@ func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- s
 }
 
 // watchReload rebuilds the snapshot on every trigger; a broken config
-// keeps the previous one running.
-func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{}, loaded func(*snapshot.Snapshot)) {
+// keeps the previous one running. reqs are reloads the web UI asks for
+// after writing a file: it gets the outcome, and the file watcher's
+// trigger for that same change is skipped, so a save reloads once.
+func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{},
+	reqs <-chan chan error, paths []string, loaded func(*snapshot.Snapshot)) {
+	reload := func() error {
+		next, err := a.rebuild()
+		if err != nil {
+			log.Error("reload failed — keeping the running config", "err", err)
+			return err
+		}
+		srv.Reload(next)
+		if loaded != nil {
+			loaded(next)
+		}
+		return nil
+	}
+	var seen []stamp // the files as the last requested reload read them
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-trigger:
-			if next, err := a.rebuild(); err != nil {
-				log.Error("reload failed — keeping the running config", "err", err)
-			} else {
-				srv.Reload(next)
-				if loaded != nil {
-					loaded(next)
-				}
+			if seen != nil && slices.Equal(stamps(paths), seen) {
+				seen = nil // our own change, loaded already
+				continue
 			}
+			seen = nil
+			_ = reload()
+		case reply := <-reqs:
+			seen = stamps(paths)
+			err := reload()
+			if err != nil {
+				seen = nil
+			}
+			reply <- err
 		}
+	}
+}
+
+func stamps(paths []string) []stamp {
+	out := make([]stamp, len(paths))
+	for i, p := range paths {
+		out[i] = stampOf(p)
+	}
+	return out
+}
+
+// reloadNow asks watchReload for a reload and waits for its outcome.
+func reloadNow(ctx context.Context, reqs chan<- chan error) error {
+	reply := make(chan error, 1)
+	select {
+	case reqs <- reply:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case err := <-reply:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }

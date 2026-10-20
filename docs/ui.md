@@ -6,8 +6,8 @@ request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
 The UI is being built up during v0.6; the current build has the sign-in,
-the dashboard, the request log and cost. Endpoints, keys and config
-editing follow.
+the dashboard, the request log, cost and the config file editor.
+Forms for endpoints, keys and policies follow.
 
 ## First start
 
@@ -86,6 +86,33 @@ model names and user ids come from clients.
 
 The page reads the per-day totals; they are kept as long as
 `logging.stats_retention` (90 days by default).
+
+## Config file
+
+**Config file** edits `promptgate.yaml` as text, with line numbers and
+colours for keys, values, comments and `${NAME}` references. What you
+type is what is written — comments, blank lines and layout stay yours.
+
+- **Check and show changes** validates the text and lists the changed
+  lines against the file on disk.
+- **Save and reload** (⌘/Ctrl-S) checks the file exactly like
+  `promptgate validate` — with the keys file, endpoints directory,
+  environment and flags — and refuses it with the reason when the
+  gateway couldn't run it. A valid file is written atomically (a reader
+  never sees half of it), with its permissions kept, and the gateway
+  reloads it at once; the page says if that reload fails.
+- **Conflicts:** the editor remembers which version of the file it
+  opened. If the file changed since — edited by hand, by `promptgate
+  keys`, or in another tab — saving is refused instead of overwriting
+  that change, and the changes are shown against the current file.
+- **Backups:** every save keeps the previous version in
+  `.promptgate-backups/` next to the file (the last 20); the page lists
+  them.
+- `${NAME}` references are never expanded into the file: secrets stay
+  in the environment.
+
+Each save is recorded in the audit trail with the number of changed
+lines.
 
 ## Users
 

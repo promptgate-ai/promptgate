@@ -47,6 +47,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key, endpoint or end user with shares and cost per request; unpriced
   requests pointed out; every budget's use. **Export CSV** gives one row
   per day and group, with formula-like names defused.
+- **Web UI config editor** — edit `promptgate.yaml` in the browser with
+  highlighting and line numbers; check and preview the changes; saving
+  validates like `promptgate validate`, refuses a file changed since it
+  was opened, keeps the previous version in `.promptgate-backups/` (last
+  20), writes atomically with the file's permissions and reloads the
+  gateway once, reporting the outcome. Audited.
+- **`internal/configedit`** — the write path for every UI change, and a
+  YAML editor by path that keeps comments, blank lines and the layout
+  of unchanged lines (fuzzed), for the forms that follow.
 - **Per-day totals in the request log** (schema v12) — per provider,
   model, key and endpoint in `budgets.timezone`, kept by the writer and
   filled from the existing per-minute stats (by UTC day) on upgrade.
@@ -57,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `promptgate licenses` also lists the embedded fonts (SIL Open Font
   License).
+- A reload asked for by the web UI is not repeated when the file
+  watcher then notices the same change.
 
 ## [0.5.0] - 2026-10-20
 

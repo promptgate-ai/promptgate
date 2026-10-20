@@ -17,6 +17,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/server"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/ui"
 )
@@ -37,9 +38,29 @@ type webUI struct {
 	done     chan struct{} // closed when run returns; nil until started
 }
 
+// uiEdit lets the web UI change the config file.
+type uiEdit struct {
+	Path   string
+	Check  func(path string, raw []byte) error
+	Reload func(context.Context) error
+}
+
+// checkConfig loads raw as the config file at path — with the keys
+// file, endpoints directory, environment and flags — and builds what
+// start builds, so it refuses exactly what promptgate validate refuses.
+func (a *App) checkConfig(path string, raw []byte) error {
+	cfg, _, err := config.Load(config.Options{Path: path, Explicit: true, Getenv: a.Getenv, Flags: a.flags, Raw: raw})
+	if err != nil {
+		return err
+	}
+	_, err = snapshot.Build(cfg, a.Catalog, a.Getenv)
+	return err
+}
+
 // prepareUI opens the UI's accounts, creates the first admin, builds the
 // UI and binds its listener or mounts it on the gateway's port.
-func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *server.Server, gatewayAddr string, log *slog.Logger) (*webUI, error) {
+func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *server.Server, gatewayAddr string,
+	log *slog.Logger, edit uiEdit) (*webUI, error) {
 	c := cfg.UI
 	if !c.On() {
 		return &webUI{}, nil
@@ -72,6 +93,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
+		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload,
 	})
 	if err != nil {
 		w.close()

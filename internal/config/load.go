@@ -25,6 +25,10 @@ type Options struct {
 	Getenv func(string) string
 	// Flags are command-line overrides, highest precedence.
 	Flags Overrides
+	// Raw, when not nil, is used as the file's content instead of reading
+	// Path — to check a change before it is written. Path still anchors
+	// the keys file, endpoints directory and schema files.
+	Raw []byte
 }
 
 // Source describes where the active config came from.
@@ -46,7 +50,10 @@ func Load(opts Options) (*Config, Source, error) {
 	cfg := &Config{}
 	src := Source{}
 
-	raw, err := os.ReadFile(opts.Path)
+	raw, err := opts.Raw, error(nil)
+	if raw == nil {
+		raw, err = os.ReadFile(opts.Path)
+	}
 	switch {
 	case err == nil:
 		if err := decode(raw, getenv, cfg); err != nil {

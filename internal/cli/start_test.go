@@ -57,6 +57,7 @@ func TestStartServesAndStops(t *testing.T) {
 // runningGateway is a `promptgate start` running in the background.
 type runningGateway struct {
 	addr      string
+	cfgPath   string
 	out, errs *syncBuffer
 	stop      func() error // cancels start and waits for it
 }
@@ -103,7 +104,7 @@ func startGatewayEnv(t *testing.T, env map[string]string, extra string, args ...
 		cancel()
 		t.Fatalf("no banner; start=%v out=%s err=%s", <-done, out, errs)
 	}
-	return &runningGateway{addr: addr, out: out, errs: errs, stop: func() error {
+	return &runningGateway{addr: addr, cfgPath: cfgPath, out: out, errs: errs, stop: func() error {
 		cancel()
 		select {
 		case err := <-done:
@@ -186,7 +187,10 @@ func TestWatchReload(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan struct{}, 1)
 	done := make(chan struct{})
-	go func() { h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch, nil); close(done) }()
+	go func() {
+		h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch, nil, nil, nil)
+		close(done)
+	}()
 
 	h.app.flags.Provider = "groq"
 	ch <- struct{}{}
@@ -221,5 +225,39 @@ func TestIsLoopback(t *testing.T) {
 	}
 	if len(reloadSignals()) == 0 && os.PathSeparator == '/' {
 		t.Error("Unix builds must reload on SIGHUP")
+	}
+}
+
+func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
+	h := newHarness(t, nil)
+	cfg := filepath.Join(h.home, "pg.yaml")
+	_ = os.WriteFile(cfg, []byte("default_provider: openai\n"), 0o600)
+	h.app.configPath = cfg
+	l, _ := h.app.load()
+	snap, _ := snapshot.Build(l.cfg, h.app.Catalog, h.app.Getenv)
+	logs := &syncBuffer{}
+	log := slog.New(slog.NewTextHandler(logs, nil))
+	srv := server.New(snap, log, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	trigger, reqs := make(chan struct{}, 1), make(chan chan error)
+	go h.app.watchReload(ctx, srv, log, trigger, reqs, []string{cfg}, nil)
+
+	_ = os.WriteFile(cfg, []byte("default_provider: groq\n"), 0o600)
+	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {
+		t.Fatalf("requested reload: %v", err)
+	}
+	trigger <- struct{}{} // the watcher noticing the same write
+	trigger <- struct{}{} // a later change: reloads
+	waitFor(t, func() bool { return strings.Count(logs.String(), "config reloaded") == 2 })
+
+	_ = os.WriteFile(cfg, []byte("default_provider: nope\n"), 0o600)
+	if err := reloadNow(ctx, reqs); err == nil {
+		t.Error("a broken file must report its error")
+	}
+	cancelled, stop := context.WithCancel(context.Background())
+	stop()
+	if err := reloadNow(cancelled, make(chan chan error)); err == nil {
+		t.Error("a cancelled request returns")
 	}
 }

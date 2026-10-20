@@ -90,7 +90,10 @@ func (a *App) serve(ctx context.Context) error {
 	// The UI stops whenever serve returns, also when the gateway's own
 	// server fails first.
 	uiCtx, stopUI := context.WithCancel(ctx)
-	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log)
+	reloads := make(chan chan error)
+	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
+		Path: l.path, Check: a.checkConfig, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
+	})
 	if err != nil {
 		stopUI()
 		_ = ln.Close()
@@ -108,8 +111,9 @@ func (a *App) serve(ctx context.Context) error {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
 	trigger := make(chan struct{}, 1)
-	go a.watchReload(ctx, srv, log, trigger, out.versions)
-	go watchFiles(ctx, []string{l.path, l.src.KeysPath, l.src.EndpointsPath}, watchInterval, trigger)
+	watched := []string{l.path, l.src.KeysPath, l.src.EndpointsPath}
+	go a.watchReload(ctx, srv, log, trigger, reloads, watched, out.versions)
+	go watchFiles(ctx, watched, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
 		signal.Notify(ch, sigs...)

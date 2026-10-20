@@ -12,6 +12,8 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+
+	"github.com/promptgate-ai/promptgate/internal/textdiff"
 )
 
 //go:embed templates
@@ -56,6 +58,16 @@ func (u *UI) funcs() template.FuncMap {
 		// list builds a slice, e.g. of tabs.
 		"list":  func(v ...any) []any { return v },
 		"meter": meter,
+		// diffClass names a diff line's row style.
+		"diffClass": func(op textdiff.Op) string {
+			switch op {
+			case textdiff.Delete:
+				return "line-del"
+			case textdiff.Insert:
+				return "line-ins"
+			}
+			return "line-eq"
+		},
 		// initial is the first letter of a name, for avatars.
 		"initial": func(s string) string {
 			for _, r := range s {

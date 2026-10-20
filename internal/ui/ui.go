@@ -9,6 +9,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -46,6 +47,12 @@ type Options struct {
 	TrustedProxies []netip.Prefix
 	// PasswordChanged runs after a user chose a new password.
 	PasswordChanged func(user string)
+	// ConfigPath is the config file the editor changes.
+	ConfigPath string
+	// CheckConfig validates a would-be config file like promptgate
+	// validate; Reload makes the gateway load the written file.
+	CheckConfig func(path string, raw []byte) error
+	Reload      func(context.Context) error
 	// Done ends live views when the gateway shuts down.
 	Done <-chan struct{}
 	// Now is the clock; tests set it.
@@ -81,7 +88,9 @@ type flash struct{ Kind, Text string }
 // done maps ?done=<key> after a redirect to its message; only these
 // fixed texts can appear, never request input.
 var done = map[string]string{
-	"password": "Your password was changed.",
+	"password":  "Your password was changed.",
+	"config":    "Saved — the gateway runs the new config.",
+	"unchanged": "Nothing changed.",
 }
 
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -120,6 +129,8 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /logs", u.authed(u.logs))
 	mux.Handle("GET /cost", u.authed(u.cost))
 	mux.Handle("GET /cost.csv", u.authed(u.costCSV))
+	mux.Handle("GET /config", u.authed(u.configEditor))
+	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))
 	mux.Handle("GET /logs/{id}", u.authed(u.logDetail))
 	// Unknown paths need a sign-in too: they reveal nothing to strangers.

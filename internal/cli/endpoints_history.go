@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/promptgate-ai/promptgate/internal/store"
+	"github.com/promptgate-ai/promptgate/internal/textdiff"
 )
 
 func newEndpointsHistory(app *App) *cobra.Command {
@@ -80,8 +81,8 @@ func newEndpointsDiff(app *App) *cobra.Command {
 			}
 			fmt.Fprintf(app.Out, "--- %s %s (%s)\n+++ %s %s (%s)\n", args[0], from.Version, from.FirstSeen.Format("2006-01-02 15:04"),
 				args[0], to.Version, to.FirstSeen.Format("2006-01-02 15:04"))
-			for _, l := range diffLines(asYAML(from.Config), asYAML(to.Config)) {
-				fmt.Fprintln(app.Out, l)
+			for _, l := range textdiff.Lines(asYAML(from.Config), asYAML(to.Config)) {
+				fmt.Fprintf(app.Out, "%c %s\n", l.Op, l.Text)
 			}
 			return nil
 		},
@@ -125,39 +126,4 @@ func asYAML(cfg []byte) []string {
 	}
 	out, _ := yaml.Marshal(v)
 	return strings.Split(strings.TrimRight(string(out), "\n"), "\n")
-}
-
-// diffLines is a line diff (longest common subsequence): "  " kept,
-// "- " removed, "+ " added.
-func diffLines(a, b []string) []string {
-	n, m := len(a), len(b)
-	lcs := make([][]int, n+1)
-	for i := range lcs {
-		lcs[i] = make([]int, m+1)
-	}
-	for i := n - 1; i >= 0; i-- {
-		for j := m - 1; j >= 0; j-- {
-			if a[i] == b[j] {
-				lcs[i][j] = lcs[i+1][j+1] + 1
-			} else {
-				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
-			}
-		}
-	}
-	var out []string
-	i, j := 0, 0
-	for i < n || j < m {
-		switch {
-		case i < n && j < m && a[i] == b[j]:
-			out = append(out, "  "+a[i])
-			i, j = i+1, j+1
-		case i < n && (j == m || lcs[i+1][j] >= lcs[i][j+1]):
-			out = append(out, "- "+a[i])
-			i++
-		default:
-			out = append(out, "+ "+b[j])
-			j++
-		}
-	}
-	return out
 }
