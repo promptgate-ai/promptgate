@@ -8,11 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
+	"github.com/promptgate-ai/promptgate/internal/evals"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -45,7 +44,7 @@ func newReplayCommand(app *App) *cobra.Command {
 			if len(reqBody) == 0 {
 				return errors.New("request " + args[0] + " was logged without its body — turn on logging.bodies to replay")
 			}
-			path, body, err := replayRequest(row, reqBody, model)
+			path, body, err := evals.Replay(row, reqBody, model)
 			if err != nil {
 				return err
 			}
@@ -65,27 +64,6 @@ func newReplayCommand(app *App) *cobra.Command {
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
 	cmd.Flags().StringVar(&providerKey, "provider-key", "", "send this provider key (passthrough) when the config has no server-side key")
 	return cmd
-}
-
-// replayRequest picks the route and model for a logged request: the
-// provider it went to, unless --model says otherwise; never streamed.
-func replayRequest(row store.Row, body []byte, model string) (string, []byte, error) {
-	path := row.Route
-	if strings.Contains(path, "{endpoint}") || path == "" { // logged after rendering: a chat request
-		path = "/v1/chat/completions"
-	}
-	if model == "" {
-		model = row.Provider + ":" + row.Model
-	}
-	raw, _ := json.Marshal(model)
-	body, err := jsonsniff.Set(body, "model", raw)
-	if err == nil {
-		body, err = jsonsniff.Set(body, "stream", []byte("false"))
-	}
-	if err != nil {
-		return "", nil, fmt.Errorf("the logged body is not a JSON request: %w", err)
-	}
-	return path, body, nil
 }
 
 func printReplay(app *App, row store.Row, c call, asJSON bool) error {

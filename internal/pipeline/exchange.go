@@ -70,6 +70,11 @@ type stage func(h *Engine, x *exchange) *rejection
 
 // authenticate classifies the caller's credential.
 func authenticate(_ *Engine, x *exchange) *rejection {
+	if c := callerOf(x.r.Context()); c != nil && c.Key != nil {
+		x.dec = auth.Decision{Managed: c.Key}
+		x.ev.Key = c.Key.Name
+		return nil
+	}
 	dec, err := auth.Decide(x.snap.Config.Auth.Mode, auth.Credential(x.r.Header), x.snap.Keys)
 	if err != nil {
 		return reject(http.StatusUnauthorized, err.Error())

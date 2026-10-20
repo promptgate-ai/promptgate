@@ -31,6 +31,7 @@ type endpointPage struct {
 	DiffFrom                                      string
 	Definition                                    string
 	Notice                                        string
+	Evals                                         evalView
 }
 
 type varRow struct{ Name, Type, Required, Default, Rules, Description, Value string }
@@ -89,6 +90,7 @@ func (u *UI) endpointData(r *http.Request, e *endpoint.Endpoint) (*endpointPage,
 		return nil, err
 	}
 	p.Definition = definition(loc)
+	p.Evals = u.evalInfo(e.Slug)
 	return p, nil
 }
 

@@ -5,7 +5,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/evals"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
@@ -93,7 +93,7 @@ func (g *localGateway) post(path string, body []byte) (call, error) {
 	}
 	b, err := io.ReadAll(res.Body)
 	res.Body.Close()
-	c := call{Status: res.StatusCode, Body: string(b), Latency: time.Since(start), Answer: answerText(b)}
+	c := call{Status: res.StatusCode, Body: string(b), Latency: time.Since(start), Answer: evals.AnswerText(b)}
 	select { // the event may follow the response by a moment
 	case c.Event = <-g.events:
 	case <-time.After(5 * time.Second):
@@ -101,40 +101,4 @@ func (g *localGateway) post(path string, body []byte) (call, error) {
 	u := c.Event.Usage()
 	c.Input, c.Output = u.Input+u.CacheRead+u.CacheWrite, u.Output
 	return c, err
-}
-
-// answerText reads the answer of an OpenAI or Anthropic response, or an
-// error message.
-func answerText(body []byte) string {
-	var r struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Content []struct {
-			Type, Text string
-		} `json:"content"`
-		Error json.RawMessage `json:"error"`
-	}
-	if json.Unmarshal(body, &r) != nil {
-		return ""
-	}
-	if len(r.Choices) > 0 {
-		return r.Choices[0].Message.Content
-	}
-	var b strings.Builder
-	for _, c := range r.Content {
-		if c.Type == "text" {
-			b.WriteString(c.Text)
-		}
-	}
-	if b.Len() == 0 && r.Error != nil {
-		var e struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(r.Error, &e)
-		return e.Message
-	}
-	return b.String()
 }

@@ -10,12 +10,14 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -99,6 +101,9 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
 		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload,
+		// Resolved per call: middleware (metrics) is added after this.
+		Gateway: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { srv.Handler().ServeHTTP(w, r) }),
+		Cost:    func(e event.Event) (float64, bool) { return costOf(srv.Current(), e) },
 	})
 	if err != nil {
 		w.close()

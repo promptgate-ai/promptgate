@@ -60,6 +60,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   endpoints — fields, a variables table, the rest as YAML — writing only
   what changed (new endpoints as their own file in the endpoints
   directory) through the checked write path.
+- **Web UI playground** — run an endpoint, a model or a raw request
+  (also a logged one: **Replay**) through the running gateway and watch
+  the answer stream in, with status, latency, tokens, cost, route, cache,
+  fallback and guardrail findings. Requests count as `ui:<user>`: same
+  guardrails, limits and budgets, logged and charged like any other.
+- **Web UI evals** — an endpoint's Evals tab runs `evals/<endpoint>.yaml`
+  through the running gateway and shows each case's result.
 - **`internal/configedit`** — the write path for every UI change, and a
   YAML editor by path that keeps comments, blank lines and the layout
   of unchanged lines (fuzzed), for the forms that follow.
@@ -73,6 +80,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `promptgate licenses` also lists the embedded fonts (SIL Open Font
   License).
+- Eval cases and checks, answer extraction and replay requests move to
+  `internal/evals`, shared by `promptgate eval`/`replay` and the UI.
+- The pipeline accepts requests from inside its own process with an
+  identity carried in the request context (`pipeline.WithCaller`) —
+  never settable over the network.
 - `config.Options.Files` lets a check see the config file, endpoint
   files (also new or removed ones) as they are about to be.
 - A reload asked for by the web UI is not repeated when the file

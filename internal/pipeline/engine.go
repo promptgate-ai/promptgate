@@ -89,5 +89,5 @@ func (h *Engine) reject(x *exchange, rej *rejection) {
 	}
 	writeError(x.w, x.rt.family, rej.status, rej.msg)
 	x.ev.Status, x.ev.Err, x.ev.Duration = rej.status, errors.New(rej.msg), time.Since(x.start)
-	h.observe(x.ev)
+	h.emit(x)
 }

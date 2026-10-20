@@ -72,3 +72,6 @@ table.vars .num-in { min-width: 64px; width: 70px; }
 form.inline { display: inline; }
 .flags.left { justify-content: flex-start; }
 .row.center { justify-content: center; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 520px; }
+pre.answer { margin: 0; min-height: 60px; padding: 12px 14px; font-family: var(--sans); font-size: 14px; line-height: 1.6; white-space: pre-wrap; background: var(--bg-3); border-radius: var(--radius); }
+.facts.compact { padding: 0; }

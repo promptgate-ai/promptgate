@@ -53,7 +53,7 @@ func (h *Engine) serveCached(x *exchange, e *cache.Entry) {
 	x.ev.Provider, x.ev.Model = e.Provider, e.Model
 	x.ev.Duration = time.Since(x.start)
 	x.ev.TTFB = x.ev.Duration
-	h.observe(x.ev)
+	h.emit(x)
 }
 
 // lookupCache serves a cached answer, or arms the cache for this one.

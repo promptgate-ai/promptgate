@@ -1,5 +1,5 @@
 {{/* One logged request. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
-{{define "header-actions"}}<a class="btn" href="{{link "/logs"}}">All logs</a>{{end}}
+{{define "header-actions"}}{{if .Page.Data.HasBodies}}<a class="btn" href="{{link "/playground"}}?replay={{.Page.Data.Row.ID}}">{{icon "playground" 14}}<span>Replay</span></a>{{end}}<a class="btn" href="{{link "/logs"}}">All logs</a>{{end}}
 
 {{define "content"}}
 {{- $p := .}}

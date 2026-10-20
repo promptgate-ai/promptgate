@@ -1,6 +1,7 @@
 {{/* One endpoint. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
 {{define "header-actions"}}{{with .Page}}{{$d := .Data}}
 <a class="btn" href="{{link "/logs"}}?since=all&amp;endpoint={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
+<a class="btn" href="{{link "/playground"}}?endpoint={{$d.Name}}">{{icon "playground" 14}}<span>Try it</span></a>
 <a class="btn primary" href="{{link "/endpoints/"}}{{$d.Name}}/edit">Edit</a>
 <div class="menu">{{template "row-menu-button" "More actions"}}
   <div class="menu-panel" role="menu">
@@ -27,9 +28,9 @@
   </div>
   <div class="grid cols-4">{{range .KPIs}}{{template "kpi" dict "Label" .Label "Value" .Value "Hint" .Hint "Accent" .Accent}}{{end}}</div>
 
-  {{$tab := "overview"}}{{if .Preview.Asked}}{{$tab = "preview"}}{{end}}{{if .DiffFrom}}{{$tab = "versions"}}{{end}}
+  {{$tab := "overview"}}{{if .Preview.Asked}}{{$tab = "preview"}}{{end}}{{if .DiffFrom}}{{$tab = "versions"}}{{end}}{{if .Evals.Ran}}{{$tab = "evals"}}{{end}}
   <div class="card">
-    {{template "tabs" dict "Group" "ep" "Active" $tab "Tabs" (list (dict "Key" "overview" "Label" "Overview") (dict "Key" "preview" "Label" "Prompt preview") (dict "Key" "versions" "Label" "Versions") (dict "Key" "definition" "Label" "Definition"))}}
+    {{template "tabs" dict "Group" "ep" "Active" $tab "Tabs" (list (dict "Key" "overview" "Label" "Overview") (dict "Key" "preview" "Label" "Prompt preview") (dict "Key" "versions" "Label" "Versions") (dict "Key" "evals" "Label" "Evals") (dict "Key" "definition" "Label" "Definition"))}}
 
     <div class="pad stack" data-panel="ep:overview"{{if ne $tab "overview"}} hidden{{end}}>
       {{if .Vars}}
@@ -73,6 +74,36 @@
       </table></div>
       {{else}}<div class="muted small">No versions recorded yet — the gateway records each version it loads, in the request log.</div>{{end}}
       {{if .Diff}}<div class="field-label">From {{.DiffFrom}} to the running version</div>{{template "diff" .Diff}}{{end}}
+    </div>
+
+    <div class="pad stack" data-panel="ep:evals"{{if ne $tab "evals"}} hidden{{end}}>
+      {{with .Evals}}
+      {{if .Error}}<div class="alert err">{{.Error}}</div>
+      {{else if .Cases}}
+      <form method="post" action="{{link "/endpoints/"}}{{$.Data.Name}}/evals" class="row wrap">{{template "csrf" $p}}
+        <button class="btn primary">Run {{.Cases}} cases</button>
+        <span class="field-hint">Each case goes through the running gateway as <code>ui:{{$p.User}}</code> — real provider calls, logged and charged like any request.</span>
+      </form>
+      {{else}}<div class="muted small">No test cases yet. Put them in <code>{{.File}}</code> — the same file <code>promptgate eval</code> runs in CI.</div>
+      {{template "code-block" `cases:
+  - name: printer on fire
+    variables: {priority: high, body: "The printer is on fire."}
+    expect:
+      contains: [printer]
+      not_contains: [sorry]
+      max_latency: 10s`}}{{end}}
+      {{if .Ran}}
+      <div class="alert {{if eq .Passed (len .Results)}}ok{{else}}err{{end}}">{{.Passed}} of {{len .Results}} cases passed.</div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th></th><th>Case</th><th>Answer</th><th class="num">Latency</th><th class="num">Tokens</th></tr></thead>
+        <tbody>{{range .Results}}<tr>
+          <td>{{if .Pass}}{{template "status" dict "Status" "ok" "Label" "pass"}}{{else}}{{template "status" dict "Status" "err" "Label" "fail"}}{{end}}</td>
+          <td>{{.Name}}{{range .Problems}}<div class="small del">{{.}}</div>{{end}}</td>
+          <td class="small"><div class="clamp">{{.Answer}}</div></td><td class="num mono small">{{.Latency}}</td><td class="num mono small">{{.Tokens}}</td>
+        </tr>{{end}}</tbody>
+      </table></div>
+      {{end}}
+      {{end}}
     </div>
 
     <div class="pad stack" data-panel="ep:definition"{{if ne $tab "definition"}} hidden{{end}}>

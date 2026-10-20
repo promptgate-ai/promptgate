@@ -1,0 +1,63 @@
+{{/* Playground. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "AI Gateway" "Title" "Playground" "Desc" (printf "Requests go through the running gateway as %s: guardrails, limits and budgets apply, and they are logged and charged like any other." .UIKey) "Page" $p}}
+<div class="page-body stack">
+  <form class="stack" data-playground="{{link "/playground/run"}}">
+    <div class="card">
+      {{template "tabs" dict "Group" "mode" "Active" .Mode "Tabs" (list (dict "Key" "endpoint" "Label" "Endpoint") (dict "Key" "model" "Label" "Model") (dict "Key" "raw" "Label" "Request"))}}
+
+      <div class="pad stack" data-panel="mode:endpoint"{{if ne .Mode "endpoint"}} hidden{{end}}>
+        {{if .Endpoints}}
+        <label class="field"><span class="field-label">Endpoint</span>
+          <select name="endpoint" data-ep-select>{{$sel := .Endpoint}}{{range .Endpoints}}<option{{if eq .Name $sel}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+        {{range .Endpoints}}
+        <div class="stack" data-ep-inputs="{{.Name}}"{{if ne .Name $sel}} hidden{{end}}>
+          {{if .Messages}}<label class="field"><span class="field-label">Message</span><textarea class="textarea" name="input" rows="4"></textarea></label>
+          {{else}}{{range .Vars}}<label class="field"><span class="field-label">{{.Name}} <span class="muted mono">{{.Type}}{{with .Rules}} · {{.}}{{end}}</span></span>
+            {{if eq .Type "text"}}<textarea class="textarea" name="var:{{.Name}}" rows="4">{{.Default}}</textarea>{{else}}<input class="input" name="var:{{.Name}}" value="{{.Default}}">{{end}}</label>{{end}}{{end}}
+        </div>
+        {{end}}
+        {{else}}{{template "empty" dict "Title" "No endpoints yet" "Text" "Create one under Endpoints, or try a model directly."}}{{end}}
+      </div>
+
+      <div class="pad stack" data-panel="mode:model"{{if ne .Mode "model"}} hidden{{end}}>
+        <div class="grid cols-3">
+          <label class="field"><span class="field-label">Model</span><input class="input mono" name="model" list="pg-models" placeholder="fast, or openai:gpt-4.1-mini"><datalist id="pg-models">{{range .Models}}<option value="{{.}}">{{end}}</datalist></label>
+          <label class="field"><span class="field-label">Temperature</span><input class="input" name="temperature" inputmode="decimal" placeholder="model default"></label>
+          <label class="field"><span class="field-label">Max tokens</span><input class="input" name="max_tokens" inputmode="numeric" placeholder="model default"></label>
+        </div>
+        <label class="field"><span class="field-label">System prompt</span><textarea class="textarea" name="system" rows="3"></textarea></label>
+        <label class="field"><span class="field-label">Message</span><textarea class="textarea" name="prompt" rows="5"></textarea></label>
+      </div>
+
+      <div class="pad stack" data-panel="mode:raw"{{if ne .Mode "raw"}} hidden{{end}}>
+        {{with .RawNote}}<div class="alert info">{{.}}</div>{{end}}
+        <label class="field"><span class="field-label">Route</span><input class="input mono" name="path" value="{{or .RawPath "/v1/chat/completions"}}"></label>
+        <label class="field"><span class="field-label">Body (JSON)</span><textarea class="textarea" name="body" rows="12" spellcheck="false">{{.RawBody}}</textarea></label>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div class="row wrap">
+        <label class="field check"><input type="checkbox" name="stream" checked><span>Stream the answer</span></label>
+        <label class="field grow"><span class="field-label">End user <span class="muted">(optional, sent as {{.UserHeader}})</span></span><input class="input" name="user"></label>
+        {{if .Passthrough}}<label class="field grow"><span class="field-label">Your provider key <span class="req">*</span></span><input class="input mono" type="password" name="provider_key" autocomplete="off" placeholder="this gateway only forwards clients' own keys"></label>{{end}}
+        <div class="row"><button type="submit" class="btn primary" data-run>{{icon "playground" 14}}<span>Run</span></button><button type="button" class="btn" data-stop hidden>Stop</button></div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card" data-result hidden>
+    <div class="card-head"><h2 class="card-title grow">Answer</h2><span class="chip" data-status></span></div>
+    <div class="pad stack">
+      <pre class="answer" data-answer></pre>
+      <div class="alert err" data-error hidden></div>
+      <dl class="facts compact" data-facts></dl>
+      <div><a class="btn sm" href="{{link "/logs"}}?since=1h&amp;key={{.UIKey}}">See it in the logs</a></div>
+    </div>
+  </div>
+</div>
+{{- end}}
+{{end}}

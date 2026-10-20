@@ -6,8 +6,8 @@ request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
 The UI is being built up during v0.6; the current build has the sign-in,
-the dashboard, the request log, cost, AI Gateway endpoints and the
-config file editor. The playground, keys and policies follow.
+the dashboard, the request log, cost, AI Gateway endpoints with evals,
+the playground and the config file editor. Keys and policies follow.
 
 ## First start
 
@@ -120,6 +120,40 @@ New endpoints are written to the endpoints directory as `<name>.yaml`;
 endpoints under `endpoints:` in the config file are changed in place.
 Only what changed is rewritten: values that stay the same keep their
 layout and comments.
+
+## Playground
+
+**Playground** sends a request through the running gateway and shows the
+answer as it streams in, with status, latency, time to first byte,
+tokens, cost, the model that answered, the endpoint route, answer
+cache, fallback and guardrail findings.
+
+- **Endpoint** — pick an endpoint and fill in its variables (or a
+  message, for endpoints without variables).
+- **Model** — any alias or `provider:model`, with a system prompt,
+  temperature and max tokens.
+- **Request** — a raw request body for any API route. **Replay** on a
+  logged request (with `logging.bodies`) opens it here as the provider
+  got it, aimed at the model that answered — change the model to
+  compare.
+
+Requests run inside the gateway's process as the key `ui:<user>`: the
+same guardrails, rate limits and budgets apply, they are logged and
+charged like any client's, and they appear in the logs under that key.
+Only the UI's own code can make such requests — the identity is carried
+in-process and can't be sent over the network. With `auth.mode:
+passthrough` the gateway has no provider keys of its own, so the
+playground asks for yours and sends it instead. An optional end user is
+sent in `users.header`.
+
+## Evals
+
+An endpoint's **Evals** tab runs its test cases — `evals/<endpoint>.yaml`
+next to the config, the file `promptgate eval` runs in CI — through the
+running gateway and shows each case's answer, latency, tokens and what
+it missed (status, contains, not_contains, matches, max_latency,
+max_output_tokens). Without a file it shows an example to start from.
+Runs are real provider calls, made and logged as `ui:<user>`.
 
 ## Config file
 

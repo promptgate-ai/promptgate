@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/version"
@@ -54,6 +55,10 @@ type Options struct {
 	// validate; Reload makes the gateway load the written file.
 	CheckConfig func(files config.Overlay) error
 	Reload      func(context.Context) error
+	// Gateway serves the API routes in-process, for the playground and
+	// evals; Cost prices a request's event.
+	Gateway http.Handler
+	Cost    func(event.Event) (float64, bool)
 	// Done ends live views when the gateway shuts down.
 	Done <-chan struct{}
 	// Now is the clock; tests set it.
@@ -141,7 +146,10 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /endpoints/{name}", u.authed(u.endpointDetail))
 	mux.Handle("GET /endpoints/{name}/edit", u.authed(u.endpointEdit))
 	mux.Handle("POST /endpoints/{name}/edit", u.authed(u.endpointSave))
+	mux.Handle("POST /endpoints/{name}/evals", u.authed(u.endpointEvals))
 	mux.Handle("POST /endpoints/{name}/{action}", u.authed(u.endpointAction))
+	mux.Handle("GET /playground", u.authed(u.playground))
+	mux.Handle("POST /playground/run", u.authed(u.playRun))
 	mux.Handle("GET /config", u.authed(u.configEditor))
 	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))

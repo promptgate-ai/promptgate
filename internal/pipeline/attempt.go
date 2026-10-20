@@ -78,13 +78,13 @@ func (h *Engine) forward(x *exchange) {
 				x.ev.Ext().RequestBody, x.ev.Ext().ResponseBody = event.Clip(t.Body), event.Clip(x.tee.buf.Bytes())
 			}
 			x.checkOutput()
-			h.observe(x.ev)
+			h.emit(x)
 			return
 		case x.r.Context().Err() != nil:
 			// The client went away first: nothing to answer, and not the
 			// provider's fault. 499 follows the nginx convention.
 			x.ev.Status, x.ev.Err, x.ev.Duration = StatusClientClosed, errors.New("client closed request"), time.Since(x.start)
-			h.observe(x.ev)
+			h.emit(x)
 			return
 		case !last && x.alias != nil && x.alias.Trigger.Unreachable:
 			failures = append(failures, c.provider.Name+" unreachable")
