@@ -59,7 +59,7 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
 | `internal/paths/` | Per-OS config and data locations |
 | `internal/provider/catalog/` | Provider presets and resolution |
 | `internal/server/` | Listener, live config snapshot, graceful shutdown |
-| `internal/surface/agentproxy/` | OpenAI + Anthropic API paths for SDKs and coding agents |
+| `internal/pipeline/` | One pipeline for every LLM request (auth, identity, routing, guardrails, limits, budgets, fallback, forwarding); surfaces mount route groups such as the OpenAI + Anthropic API paths |
 | `internal/llm/` | Canonical message model and wire formats (`openai`, `anthropic`, `gemini`, `cohere`) |
 | `internal/translate/` | Request and response translation between formats, streams included |
 | `internal/proxy/` | Upstream forwarding with zero-buffer streaming |

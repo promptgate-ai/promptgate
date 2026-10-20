@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
@@ -33,11 +33,11 @@ type Server struct {
 }
 
 // New builds a Server around an initial snapshot; opts configure the
-// agent-proxy surface.
-func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, opts ...agentproxy.Option) *Server {
+// LLM pipeline.
+func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, opts ...pipeline.Option) *Server {
 	s := &Server{pool: proxy.NewPool(), mux: http.NewServeMux(), log: log}
 	s.snap.Store(initial)
-	agentproxy.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...).Register(s.mux, "/")
+	pipeline.New(s.Current, proxy.NewForwarder(s.pool), observe, opts...).Register(s.mux, "/", pipeline.AgentProxyRoutes)
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("/", notFound)
 	s.h = s.mux

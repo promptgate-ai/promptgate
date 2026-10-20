@@ -17,9 +17,9 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
 	"github.com/promptgate-ai/promptgate/internal/metrics"
+	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/surface/agentproxy"
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
@@ -67,7 +67,7 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer out.close() // runs after Serve has drained in-flight requests
-	srv = server.New(snap, log, out.observe, agentproxy.WithBudgets(out.budgets))
+	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {
