@@ -54,6 +54,9 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Guardrails.validate(c.Models, c.Endpoints)...)
 	errs = append(errs, c.validateEndpoints()...)
 	errs = append(errs, c.Surfaces.validate()...)
+	if err := c.Anomalies.validate(); err != nil {
+		errs = append(errs, err)
+	}
 	if c.Cache.MaxBytes < 0 {
 		errs = append(errs, errors.New("cache.max_bytes: must not be negative"))
 	}

@@ -70,6 +70,16 @@ func (a *App) serve(ctx context.Context) error {
 	if out.versions != nil {
 		out.versions(snap)
 	}
+	if out.anomalies != nil {
+		// Its own context ends whenever serve returns — also on an early
+		// error, when ctx is still live — and before the closers run.
+		runCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		done := make(chan struct{})
+		go func() { out.anomalies.Run(runCtx); close(done) }()
+		// Closers run last-in first: the checks end before the log closes.
+		out.closers = append(out.closers, func() { <-done })
+	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)

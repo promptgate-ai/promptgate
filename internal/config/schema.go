@@ -26,6 +26,7 @@ type Config struct {
 	Surfaces        Surfaces            `yaml:"surfaces"`
 	Sessions        Sessions            `yaml:"sessions"`
 	Cache           Cache               `yaml:"cache"`
+	Anomalies       Anomalies           `yaml:"anomalies"`
 	// Endpoints are the AI Gateway's named prompts, keyed by slug.
 	Endpoints map[string]Endpoint `yaml:"endpoints"`
 	// EndpointsDir holds one <slug>.yaml per endpoint; "default" is

@@ -135,6 +135,18 @@ var migrations = []string{
 		config     TEXT    NOT NULL,          -- the definition as JSON
 		PRIMARY KEY (endpoint, version)
 	) WITHOUT ROWID;`,
+
+	// v10: endpoint anomalies, one row per endpoint, signal and window.
+	`CREATE TABLE anomalies (
+		bucket    INTEGER NOT NULL,          -- window start, unix seconds
+		endpoint  TEXT    NOT NULL,
+		signal    TEXT    NOT NULL,          -- error_rate, latency_p95, spend
+		value     REAL    NOT NULL,
+		median    REAL    NOT NULL,
+		threshold REAL    NOT NULL,
+		requests  INTEGER NOT NULL,
+		PRIMARY KEY (bucket, endpoint, signal)
+	) WITHOUT ROWID;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

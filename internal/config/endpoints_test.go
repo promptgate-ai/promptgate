@@ -160,6 +160,7 @@ endpoints:
 		"bad overflow":     "endpoints: { e: { model: m, sessions: { overflow: drop } } }",
 		"negative ttl":     "endpoints: { e: { model: m, sessions: { ttl: -1s } } }",
 		"negative max":     "sessions: { max: -1 }",
+		"calm below 1":     "anomalies: { sensitivity: 0.5 }",
 	} {
 		if _, _, err := Load(Options{Path: write(t, body), Getenv: env(nil)}); err == nil {
 			t.Errorf("%s: loaded", name)

@@ -16,7 +16,7 @@ import (
 // families are the exported metrics, in exposition order.
 type families struct {
 	requests, duration, ttfb, fallbacks, attempts, tokens, cost, guard, saved *family
-	inFlight, spendUSD, spendTokens, build, start, goroutines, heap           *family
+	inFlight, spendUSD, spendTokens, build, start, goroutines, heap, anomaly  *family
 }
 
 // register adds every family. With users, requests, tokens and cost get
@@ -54,6 +54,8 @@ func register(r *registry, buckets []float64, users bool) families {
 			kindGauge, nil, "scope", "name", "period"),
 		spendTokens: r.add("promptgate_spend_tokens", "Tokens in the current budget period.",
 			kindGauge, nil, "scope", "name", "period"),
+		anomaly: r.add("promptgate_anomaly", "1 while an endpoint's last five minutes are an anomaly for the signal (error_rate, latency_p95, spend).",
+			kindGauge, nil, "endpoint", "signal"),
 		build: r.add("promptgate_build_info", "Build information; the value is always 1.",
 			kindGauge, nil, "version", "goversion"),
 		start: r.add("process_start_time_seconds", "Start time of the process since the Unix epoch.",
@@ -76,6 +78,12 @@ func (c *Collector) refreshGauges() {
 	metrics.Read(sample)
 	if sample[0].Value.Kind() == metrics.KindUint64 {
 		r.set(m.heap, float64(sample[0].Value.Uint64()))
+	}
+	if c.anomalies != nil {
+		m.anomaly.reset()
+		for _, a := range c.anomalies() {
+			r.set(m.anomaly, 1, a[0], a[1])
+		}
 	}
 	if c.budgets == nil {
 		return

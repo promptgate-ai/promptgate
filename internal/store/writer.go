@@ -227,6 +227,9 @@ func (w *Writer) prune() {
 		if _, err := w.db.Exec(`DELETE FROM user_daily WHERE day < ?`, day); err != nil {
 			w.opts.Log.Error("user stats prune failed", "err", err)
 		}
+		if _, err := w.db.Exec(`DELETE FROM anomalies WHERE bucket < ?`, time.Now().Add(-r).Unix()); err != nil {
+			w.opts.Log.Error("anomaly prune failed", "err", err)
+		}
 	}
 	if w.opts.Retention <= 0 {
 		return

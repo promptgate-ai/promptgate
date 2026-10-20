@@ -69,6 +69,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   through the current config without a running gateway and exits 1
   below `--min-pass`, for CI. `promptgate replay <id>` sends a logged
   request again, optionally to another model.
+- **Anomaly alerts** — every five minutes the gateway compares each
+  endpoint's error rate, p95 latency and spend with its past week
+  (median + MAD, with floors) and reports rises in its log, as
+  `promptgate_anomaly{endpoint,signal}` and in `promptgate anomalies`
+  (schema v10). `anomalies.sensitivity`, `min_requests`, `enabled`.
 - **Endpoints in logs and stats** — the request log stores endpoint and
   version (schema v5; per-minute stats gain the endpoint), `promptgate
   logs --endpoint`, `stats --by endpoint`, endpoint budgets in `promptgate

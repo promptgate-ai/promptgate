@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/anomaly"
 	"github.com/promptgate-ai/promptgate/internal/budget"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
@@ -51,6 +52,22 @@ type sinks struct {
 	closers []func()
 	// versions records the endpoint versions of a snapshot in the log.
 	versions func(*snapshot.Snapshot)
+	// anomalies checks endpoints after every window; nil when off.
+	anomalies *anomaly.Runner
+	writer    *store.Writer
+}
+
+// openAnomalies prepares the endpoint anomaly checks; start runs them.
+func (s *sinks) openAnomalies(cfg *config.Config, path string, log *slog.Logger) error {
+	r, err := store.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	s.closers = append(s.closers, func() { _ = r.Close() })
+	a := cfg.Anomalies
+	s.anomalies = &anomaly.Runner{Reader: r, Writer: s.writer, Log: log,
+		Rules: anomaly.Rules{MinRequests: a.MinRequests, Sensitivity: a.Sensitivity, MinBaseline: anomaly.DefaultRules.MinBaseline}}
+	return nil
 }
 
 // close flushes the sinks; call it after the server has drained.
@@ -83,11 +100,17 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 			return nil, err
 		}
 		s.closers = append(s.closers, func() { _ = w.Close() })
-		writer, s.logPath = w.Observe, path
+		writer, s.logPath, s.writer = w.Observe, path, w
 		s.versions = func(snap *snapshot.Snapshot) {
 			if err := w.RecordVersions(endpointVersions(snap)); err != nil {
 				log.Error("recording endpoint versions failed", "err", err)
 			}
+		}
+	}
+	if path != "" && cfg.Anomalies.On() {
+		if err := s.openAnomalies(cfg, path, log); err != nil {
+			s.close()
+			return nil, err
 		}
 	}
 	// Opened after the writer, whose migration creates the database the
@@ -99,8 +122,12 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 	s.closers = append(s.closers, s.budgets.Close)
 	var collect event.Observer
 	if m := cfg.Metrics; m.Enabled() {
-		s.metrics = metrics.New(metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
-			Cost: cost, Budgets: s.budgets, Log: log})
+		mo := metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
+			Cost: cost, Budgets: s.budgets, Log: log}
+		if s.anomalies != nil {
+			mo.Anomalies = s.anomalies.Active
+		}
+		s.metrics = metrics.New(mo)
 		s.closers = append(s.closers, s.metrics.Close)
 		collect = s.metrics.Observe
 	}

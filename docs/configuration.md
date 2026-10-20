@@ -44,6 +44,9 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `surfaces.ai_gateway.mount` | `/gw` | path prefix endpoints answer on (`/gw/<name>`); restart to apply |
 | `sessions.max` | `10000` | [endpoint sessions](endpoint-sessions.md) kept in memory; the least recently used go first; restart to apply |
 | `cache.max_bytes` | `67108864` (64 MiB) | memory for the [endpoint answer cache](endpoints.md#cache); restart to apply |
+| `anomalies.enabled` | `true` | compare each endpoint's last five minutes with its past week — see [anomaly alerts](anomalies.md); needs the request log |
+| `anomalies.sensitivity` | `3.5` | scaled MADs above the median that count as an anomaly; higher is calmer |
+| `anomalies.min_requests` | `5` | requests a five-minute window needs to be judged |
 | `endpoints_dir` | `default` | one `<name>.yaml` per endpoint; `default` = `endpoints/` next to the config, relative paths are relative to it; watched like the config |
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/users/endpoints/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name; `users` count per key and [end user](users.md) — see [budgets](budgets.md) |

@@ -203,6 +203,8 @@ The supported keywords are listed in [JSON Schema](json-schema.md).
 - [Sessions](endpoint-sessions.md) keep the conversation between
   requests.
 - The [cache](#cache) answers repeated requests without a provider call.
+- [Anomaly alerts](anomalies.md) flag error rates, latency and spend far
+  above the endpoint's usual.
 
 ## Cache
 

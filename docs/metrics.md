@@ -46,6 +46,7 @@ Metrics settings are read at start; a reload logs that a restart is needed.
 | `promptgate_token_saver_bytes_total` | counter | `key`, `mode` | bytes the [token saver](guard-token-saver.md) removed (`applied`) or would have (`dry_run`) |
 | `promptgate_requests_in_flight` | gauge | — | requests being served right now |
 | `promptgate_spend_usd` | gauge | `scope`, `name`, `period` | spend in the current day / month (`period`), per `scope` `total`, `key`, `provider`, `endpoint` (and `user`, named `key/user`, only with `metrics.user_label`) — the counters [budgets](budgets.md) check against, in `budgets.timezone` |
+| `promptgate_anomaly` | gauge | `endpoint`, `signal` | 1 while the endpoint's latest five-minute window is an [anomaly](anomalies.md) for the signal |
 | `promptgate_spend_tokens` | gauge | `scope`, `name`, `period` | tokens in the current day / month |
 | `promptgate_build_info` | gauge | `version`, `goversion` | always 1 |
 | `process_start_time_seconds` | gauge | — | process start, Unix seconds |
