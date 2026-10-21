@@ -112,3 +112,25 @@ func TestAccountsSessionsAndAudit(t *testing.T) {
 		t.Errorf("%+v %v", log, err)
 	}
 }
+
+func TestAuditPage(t *testing.T) {
+	ctx := context.Background()
+	a := openAccounts(t)
+	for i, e := range []AuditEntry{{User: "admin", Action: "login"}, {User: "bob", Action: "login"}, {User: "admin", Action: "config_write"}} {
+		e.Time = time.Now().Add(time.Duration(i) * time.Second)
+		_ = a.Audit(ctx, e)
+	}
+	all, _ := a.AuditPage(ctx, AuditFilter{}, 10)
+	if len(all) != 3 || all[0].Action != "config_write" {
+		t.Fatalf("%+v", all)
+	}
+	if got, _ := a.AuditPage(ctx, AuditFilter{User: "admin"}, 10); len(got) != 2 {
+		t.Errorf("by user: %d", len(got))
+	}
+	if got, _ := a.AuditPage(ctx, AuditFilter{Action: "login", BeforeID: all[1].ID}, 10); len(got) != 1 || got[0].User != "admin" {
+		t.Errorf("by action, paged: %+v", got)
+	}
+	if acts, _ := a.AuditActions(ctx); len(acts) != 2 || acts[0] != "config_write" {
+		t.Errorf("actions %v", acts)
+	}
+}

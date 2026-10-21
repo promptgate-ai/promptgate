@@ -81,3 +81,23 @@ func BenchmarkLookupPrefix(b *testing.B) {
 		tab.Lookup("openai", "gpt-4o-mini-2099-01-01")
 	}
 }
+
+func TestEach(t *testing.T) {
+	tab, err := New(map[string]config.Price{"zz/custom": {Input: 1, Output: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, last, seen := 0, "", false
+	tab.Each(func(prov, model string, p Price) {
+		key := prov + "/" + model
+		if key < last {
+			t.Fatalf("not sorted: %s after %s", key, last)
+		}
+		last = key
+		n++
+		seen = seen || (key == "zz/custom" && p.Output == 2)
+	})
+	if n != tab.Len() || !seen {
+		t.Errorf("%d of %d, override seen %v", n, tab.Len(), seen)
+	}
+}

@@ -118,3 +118,22 @@ func (t *Table) Len() int {
 	}
 	return n
 }
+
+// Each calls fn for every priced model, sorted by provider and model.
+func (t *Table) Each(fn func(provider, model string, p Price)) {
+	provs := make([]string, 0, len(t.providers))
+	for name := range t.providers {
+		provs = append(provs, name)
+	}
+	sort.Strings(provs)
+	for _, prov := range provs {
+		models := make([]string, 0, len(t.providers[prov].exact))
+		for m := range t.providers[prov].exact {
+			models = append(models, m)
+		}
+		sort.Strings(models)
+		for _, m := range models {
+			fn(prov, m, t.providers[prov].exact[m])
+		}
+	}
+}

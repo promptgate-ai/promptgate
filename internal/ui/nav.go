@@ -33,6 +33,9 @@ var nav = []navSection{
 	}},
 	{Label: "Settings", Items: []navItem{
 		{Key: "providers", Label: "Providers & models", Icon: "providers", Path: "/policies/providers"},
+		{Key: "pricing", Label: "Prices", Icon: "cost", Path: "/settings/pricing"},
 		{Key: "config", Label: "Config file", Icon: "file", Path: "/config"},
+		{Key: "audit", Label: "Audit trail", Icon: "audit", Path: "/settings/audit"},
+		{Key: "settings", Label: "Settings", Icon: "settings", Path: "/settings"},
 	}},
 }

@@ -137,3 +137,18 @@ func TestDailyBy(t *testing.T) {
 		t.Errorf("last days %v %v", last, err)
 	}
 }
+
+func TestUnpriced(t *testing.T) {
+	cost := func(e event.Event) (float64, bool) { return 1, e.Model == "priced" }
+	r := reader(t, fill(t, Options{Cost: cost},
+		ev("openai", "priced", 200, time.Millisecond, 1, 1),
+		ev("groq", "mystery", 200, time.Millisecond, 1, 1),
+		ev("groq", "mystery", 200, time.Millisecond, 1, 1),
+		ev("groq", "mystery", 500, time.Millisecond, 0, 0), // failed: not unpriced
+	))
+	today := Day(time.Now(), time.UTC)
+	got, err := r.Unpriced(t.Context(), today, today)
+	if err != nil || len(got) != 1 || got[0].Key != "groq" || got[0].Group != "mystery" || got[0].Unpriced != 2 {
+		t.Errorf("%+v %v", got, err)
+	}
+}

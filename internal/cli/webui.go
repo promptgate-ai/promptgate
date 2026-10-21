@@ -97,7 +97,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 	trusted, _ := clientip.ParsePrefixes(cfg.Server.TrustedProxies) // validated with the config
 	h, err := ui.New(ui.Options{
 		Mount: c.Mount, Log: log, Accounts: acc, Requests: w.requests, Snapshot: srv.Current,
-		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
+		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), LogPath: storePath, Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
 		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload,

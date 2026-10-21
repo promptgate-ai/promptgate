@@ -55,6 +55,7 @@ func (u *UI) funcs() template.FuncMap {
 		},
 		"upper": strings.ToUpper,
 		"lower": strings.ToLower,
+		"count": func(n int) string { return count(int64(n)) },
 		// list builds a slice, e.g. of tabs.
 		"list":  func(v ...any) []any { return v },
 		"meter": meter,

@@ -79,6 +79,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showing a plain-text API key; and **What applies**: the cascade for a
   key, endpoint, model and end user — limits and budgets with their
   source entry and use, merged guardrails with the level of each.
+- **Web UI settings** — gateway facts and file paths, licenses, the UI's
+  users (add with a one-time password, reset, remove), the audit trail
+  filtered by user and action, and prices: the table searchable, your
+  overrides marked, the models answered without a price in 30 days, and
+  overrides set or removed in `pricing:`.
 - **`internal/configedit`** — the write path for every UI change, and a
   YAML editor by path that keeps comments, blank lines and the layout
   of unchanged lines (fuzzed), for the forms that follow.
@@ -87,6 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   filled from the existing per-minute stats (by UTC day) on upgrade.
   Charts over days read a few rows per day: 30 days take milliseconds
   instead of ≈ 1 s with 20 active combinations per minute.
+
+### Fixed
+
+- Answers served from an endpoint's answer cache counted as requests
+  without a price ("unpriced") instead of costing $0.
 
 ### Changed
 

@@ -138,6 +138,9 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 // costOf prices an event with the provider-reported model first (often a
 // dated snapshot), then the requested one.
 func costOf(snap *snapshot.Snapshot, e event.Event) (float64, bool) {
+	if e.Extras().CacheHit {
+		return 0, true // answered from the endpoint cache: no provider call, nothing to pay
+	}
 	if snap == nil || e.Tap == nil {
 		return 0, false
 	}

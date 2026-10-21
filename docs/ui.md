@@ -8,7 +8,8 @@ port, on localhost only**.
 The UI is being built up during v0.6; the current build has the sign-in,
 the dashboard, the request log, cost, AI Gateway endpoints with evals,
 the playground, keys, policies (guardrails, rate limits, budgets,
-providers and models) and the config file editor. Settings follow.
+providers and models), prices, the config file editor, the audit trail
+and settings.
 
 ## First start
 
@@ -28,8 +29,9 @@ the file is deleted then.
 
 ## Pages
 
-[Dashboard, logs, cost, endpoints, playground, evals, keys, policies and
-the config file editor](ui-pages.md) — what each shows and does.
+[Dashboard, logs, cost, endpoints, playground, evals, keys, policies,
+prices, the config file editor, the audit trail and settings](ui-pages.md)
+— what each shows and does.
 
 ## Users
 
@@ -42,6 +44,7 @@ promptgate ui users                      # list
 promptgate ui users add alice            # asks for the password twice
 promptgate ui users remove alice         # also ends her sessions
 promptgate ui passwd admin               # forgot it? set a new one
+# or, signed in: Settings → Users of this UI (add, reset, remove)
 echo "$PW" | promptgate ui passwd admin --password-stdin
 ```
 

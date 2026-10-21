@@ -207,3 +207,30 @@ type is what is written — comments, blank lines and layout stay yours.
 
 Each save is recorded in the audit trail with the number of changed
 lines.
+
+## Prices
+
+**Prices** shows the price table — USD per million tokens of input,
+output, cache reads and cache writes, by provider and model — searchable,
+with your overrides from `pricing:` marked. **Answered without a price**
+lists the models that served requests in the last 30 days without a
+known price: they count as $0 in costs and budgets until a price is set.
+**Set a price** writes an override under `pricing:` (a missing cache
+price falls back to the input price); an override can be removed again.
+
+## Audit trail
+
+Sign-ins, failed sign-ins, sign-outs, password and user changes, and
+every change made through the UI — config file, endpoints, keys,
+policies, prices, eval runs — with who, when, from which address and a
+short detail (never a secret). Filter by user and action, 100 per page.
+
+## Settings
+
+The gateway's version and build, platform, address, uptime and price
+table; where it keeps its files — config, keys, endpoints, evals,
+backups of changed files, request log; the licenses of what the binary
+contains; and the **users of this UI**: add one (a random password,
+shown once, to change at the first sign-in), reset another's password,
+remove a user. You can't reset or remove yourself here (use Change
+password), nor remove the last user.

@@ -75,3 +75,23 @@ func (r *Reader) LastDays(ctx context.Context) (map[string]string, error) {
 	}
 	return out, rows.Err()
 }
+
+// Unpriced lists the provider and model pairs that answered requests
+// without a known price between first and last (YYYY-MM-DD), most first.
+func (r *Reader) Unpriced(ctx context.Context, first, last string) ([]DayGroup, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT provider, model, SUM(unpriced) FROM daily
+		WHERE day >= ? AND day <= ? AND unpriced > 0 GROUP BY provider, model ORDER BY 3 DESC, 1, 2`, first, last)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DayGroup
+	for rows.Next() {
+		var g DayGroup
+		if err := rows.Scan(&g.Key, &g.Group, &g.Unpriced); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}

@@ -186,6 +186,11 @@ func TestLogPathAndCost(t *testing.T) {
 	if _, ok := costOf(nil, event.Event{}); ok {
 		t.Error("no snapshot, no cost")
 	}
+	hit := event.Event{Status: 200}
+	hit.Ext().CacheHit = true
+	if c, ok := costOf(nil, hit); !ok || c != 0 {
+		t.Error("an answer from the endpoint cache costs nothing — it is priced, at $0")
+	}
 }
 
 func TestStatsEmptyLog(t *testing.T) {

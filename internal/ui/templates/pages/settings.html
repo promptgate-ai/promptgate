@@ -1,0 +1,42 @@
+{{/* Settings. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Settings" "Title" "Settings" "Desc" "This gateway, where it keeps its files, and who may use this UI." "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .NewPassword}}
+  <div class="card pad stack">
+    <div class="alert warn"><b>{{.NewUser}}'s password — copy it now.</b> It is shown once; {{.NewUser}} chooses their own at the next sign-in, and their other sessions have ended.</div>
+    {{template "code-block" .NewPassword}}
+  </div>
+  {{end}}
+  <div class="grid cols-2 align-start">
+    <div class="card"><div class="card-head"><h2 class="card-title grow">Gateway</h2><a class="btn sm" href="{{link "/settings/licenses"}}">Licenses</a></div>
+      <dl class="facts">{{range .Facts}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}</dl></div>
+    <div class="card"><div class="card-head"><h2 class="card-title grow">Files</h2></div>
+      <dl class="facts">{{range .Paths}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}</dl></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Users of this UI</h2><span class="micro">no roles: every user can do everything</span></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Name</th><th>Since</th><th>Last sign-in</th><th></th></tr></thead>
+      <tbody>{{$me := .Me}}{{range .Users}}<tr>
+        <td class="mono">{{.Name}}{{if eq .Name $me}} <span class="chip">you</span>{{end}}{{if .MustChange}} <span class="chip warn">must choose a password</span>{{end}}</td>
+        <td class="small">{{.Created}}</td><td class="small">{{.LastLogin}}</td>
+        <td class="actions">{{if ne .Name $me}}
+          <form class="inline" method="post" action="{{link "/settings/users/"}}{{.Name}}/reset" data-confirm="Reset {{.Name}}'s password?" data-confirm-body="A new password is made and shown once; their sessions end." data-confirm-ok="Reset">{{template "csrf" $p}}<button class="btn sm">Reset password</button></form>
+          <form class="inline" method="post" action="{{link "/settings/users/"}}{{.Name}}/remove" data-confirm="Remove {{.Name}}?" data-confirm-tone="err" data-confirm-body="They can't sign in any more; their sessions end." data-confirm-ok="Remove">{{template "csrf" $p}}<button class="btn sm">Remove</button></form>
+        {{else}}<a class="btn sm" href="{{link "/account/password"}}">Change password</a>{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    <form method="post" action="{{link "/settings/users"}}" class="row wrap pad">
+      {{template "csrf" $p}}
+      <input class="input mono narrow-input" name="name" placeholder="name" pattern="[A-Za-z0-9][A-Za-z0-9._@\-]{0,63}" required aria-label="New user">
+      <button class="btn">{{icon "plus" 13}}<span>Add user</span></button>
+      <span class="field-hint">Gets a random password, shown once, to change at the first sign-in. Also: <code>promptgate ui users add</code>.</span>
+    </form>
+  </div>
+</div>
+{{- end}}
+{{end}}

@@ -82,7 +82,29 @@ func (a *Accounts) Audit(ctx context.Context, e AuditEntry) error {
 
 // AuditLog returns the newest entries first.
 func (a *Accounts) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT id, ts, user, action, detail, ip FROM ui_audit ORDER BY id DESC LIMIT ?`, limit)
+	return a.AuditPage(ctx, AuditFilter{}, limit)
+}
+
+// AuditFilter narrows AuditPage; zero values match everything.
+type AuditFilter struct {
+	User, Action string
+	BeforeID     int64 // page back: entries older than this one
+}
+
+// AuditPage returns up to limit entries matching f, newest first.
+func (a *Accounts) AuditPage(ctx context.Context, f AuditFilter, limit int) ([]AuditEntry, error) {
+	q := `SELECT id, ts, user, action, detail, ip FROM ui_audit WHERE 1=1`
+	var args []any
+	if f.User != "" {
+		q, args = q+` AND user = ?`, append(args, f.User)
+	}
+	if f.Action != "" {
+		q, args = q+` AND action = ?`, append(args, f.Action)
+	}
+	if f.BeforeID > 0 {
+		q, args = q+` AND id < ?`, append(args, f.BeforeID)
+	}
+	rows, err := a.db.QueryContext(ctx, q+` ORDER BY id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +118,24 @@ func (a *Accounts) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error
 		}
 		e.Time = time.UnixMilli(ts)
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// AuditActions lists the actions recorded, for filtering.
+func (a *Accounts) AuditActions(ctx context.Context) ([]string, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT DISTINCT action FROM ui_audit ORDER BY action`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
 	}
 	return out, rows.Err()
 }

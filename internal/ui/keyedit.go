@@ -12,6 +12,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 )
 
+// keyNameRe is what keys and UI users may be named.
 var keyNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
 
 // keyForm is the key editor's data.

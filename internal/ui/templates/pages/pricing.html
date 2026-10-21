@@ -1,0 +1,39 @@
+{{/* Prices. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Settings" "Title" "Prices" "Desc" "USD per million tokens, by provider and model — the built-in table and your overrides under pricing:. Costs in logs, budgets and stats come from here." "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .Unpriced}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Answered without a price</h2><span class="micro">last 30 days — counted as $0</span></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Provider / model</th><th class="num">Requests</th><th></th></tr></thead>
+      <tbody>{{range .Unpriced}}<tr><td class="mono">{{.Key}}</td><td class="num mono">{{.Requests}}</td><td class="actions"><a class="btn sm" href="{{link "/settings/pricing"}}?set={{.Key}}#set-price">Set a price</a></td></tr>{{end}}</tbody></table></div>
+  </div>
+  {{end}}
+  <form method="post" action="{{link "/settings/pricing"}}" class="card pad stack" id="set-price">
+    {{template "csrf" $p}}<input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="q" value="{{.Query}}">
+    <div class="field-label">Set a price</div>
+    <div class="filters">
+      <label class="field"><span class="field-hint">provider/model</span><input class="input mono" name="key" value="{{index .Form "key"}}" required placeholder="openai/gpt-4.1-mini"></label>
+      {{$f := .Form}}{{range (list "input" "output" "cache_read" "cache_write")}}<label class="field"><span class="field-hint">{{.}} $</span><input class="input mono" name="{{.}}" value="{{index $f .}}" inputmode="decimal"></label>{{end}}
+      <div class="filter-actions"><button class="btn primary">Save</button></div>
+    </div>
+    <span class="field-hint">Cache prices default to the input price. Saving writes <code>pricing:</code> in the config file and reloads.</span>
+  </form>
+  <div class="card">
+    <div class="card-head">
+      <h2 class="card-title grow">{{count .Matches}} of {{count .Total}} models</h2>
+      <form method="get" action="{{link "/settings/pricing"}}" class="row"><input class="input narrow-input" name="q" value="{{.Query}}" placeholder="search, e.g. claude" aria-label="Search"><button class="btn sm">Search</button></form>
+    </div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Provider / model</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cache read</th><th class="num">Cache write</th><th></th></tr></thead>
+      <tbody>{{range .Rows}}<tr><td class="mono small">{{.Key}}{{if .Override}} <span class="chip accent">override</span>{{end}}</td><td class="num mono small">{{.Input}}</td><td class="num mono small">{{.Output}}</td><td class="num mono small">{{.CacheRead}}</td><td class="num mono small">{{.CacheWrite}}</td>
+        <td class="actions">{{if .Override}}<form class="inline" method="post" action="{{link "/settings/pricing"}}" data-confirm="Remove the override for {{.Key}}?" data-confirm-ok="Remove">{{template "csrf" $p}}<input type="hidden" name="base" value="{{$.Data.Base}}"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="remove" value="1"><button class="btn sm">Remove</button></form>{{end}}</td></tr>{{end}}</tbody>
+    </table></div>
+    {{if gt .Matches (len .Rows)}}<div class="pad field-hint">The first {{len .Rows}} are shown — search to narrow it down.</div>{{end}}
+  </div>
+</div>
+{{- end}}
+{{end}}

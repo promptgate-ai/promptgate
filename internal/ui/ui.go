@@ -38,6 +38,8 @@ type Options struct {
 	Snapshot func() *snapshot.Snapshot
 	// GatewayURL is where clients reach the gateway.
 	GatewayURL string
+	// LogPath is the request log's file, for the settings page.
+	LogPath string
 	// Started is when the gateway started.
 	Started time.Time
 	// SessionTTL ends an idle sign-in (default 12h).
@@ -107,6 +109,7 @@ var done = map[string]string{
 	"key_disabled": "Disabled — requests with it get 401 until it is enabled.",
 	"key_enabled":  "Enabled.",
 	"policy":       "Saved — the gateway applies it to the next request.",
+	"user_removed": "Removed. Their sessions have ended.",
 }
 
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -170,6 +173,13 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("POST /policies/limits", u.authed(u.limitsSave))
 	mux.Handle("GET /policies/budgets", u.authed(u.budgetsPage))
 	mux.Handle("POST /policies/budgets", u.authed(u.budgetsSave))
+	mux.Handle("GET /settings", u.authed(u.settings))
+	mux.Handle("GET /settings/licenses", u.authed(u.licenses))
+	mux.Handle("POST /settings/users", u.authed(u.userAction))
+	mux.Handle("POST /settings/users/{name}/{action}", u.authed(u.userAction))
+	mux.Handle("GET /settings/audit", u.authed(u.auditLog))
+	mux.Handle("GET /settings/pricing", u.authed(u.pricingView))
+	mux.Handle("POST /settings/pricing", u.authed(u.pricingSave))
 	mux.Handle("GET /config", u.authed(u.configEditor))
 	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))
