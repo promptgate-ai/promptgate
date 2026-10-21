@@ -83,7 +83,7 @@ func (a *App) serve(ctx context.Context) error {
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
 	reloads := make(chan chan error)
-	stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, configPath: l.path, logPath: out.logPath,
+	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, configPath: l.path, logPath: out.logPath,
 		check:  func(files config.Overlay) error { return a.checkConfig(l.path, files) },
 		reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) }})
 	if err != nil {
@@ -100,6 +100,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
+		MCP: mcpPanel{gw},
 	})
 	if err != nil {
 		stopUI()

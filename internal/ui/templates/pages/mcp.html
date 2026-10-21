@@ -1,0 +1,50 @@
+{{/* MCP servers. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn primary" href="{{link "/mcp/new"}}">{{icon "plus" 14}}<span>Add server</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "MCP Gateway" "Title" "MCP servers" "Desc" (printf "The servers agents reach through %s — their tools named <server>__<tool>, every call logged, limited and inspected." .GatewayURL) "Page" $p}}
+<div class="page-body stack">
+  <div class="card">
+    {{if .Servers}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Server</th><th>Transport</th><th>Status</th><th>Protocol</th><th class="num">Tools</th></tr></thead>
+      <tbody>
+      {{range .Servers}}
+      <tr>
+        <td><a class="mono" href="{{link "/mcp/"}}{{.Name}}">{{.Name}}</a><div class="muted small mono truncate">{{.Target}}</div></td>
+        <td class="small">{{.Transport}}</td>
+        <td>{{template "mcp-status" .}}</td>
+        <td class="mono small">{{if .Version}}{{.Version}} <span class="muted">({{.Era}})</span>{{else}}—{{end}}</td>
+        <td class="num mono">{{if ge .Tools 0}}{{.Tools}}{{else}}—{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else}}
+    {{template "empty" dict "Title" "No MCP servers yet" "Text" "Put GitHub, Linear, your files or any other MCP server behind the gateway: agents need one entry, PromptGate logs, limits and guards every tool call."}}
+    <div class="row center pad"><a class="btn primary" href="{{link "/mcp/new"}}">{{icon "plus" 14}}<span>Add the first server</span></a></div>
+    {{end}}
+  </div>
+  {{if not .Live}}<div class="field-hint">The status of the servers shows when the web UI runs inside the gateway.</div>{{end}}
+  <div class="grid cols-2 align-start">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Connect an agent</h2></div>
+      <div class="pad stack">
+        <div class="small">Agents use a pg_ key. These write the entry into the agent's config — or take over the servers it has:</div>
+        {{template "code-block" (printf "promptgate mcp setup claude-code --write\npromptgate mcp setup cursor --write\npromptgate mcp setup codex --write\npromptgate mcp import --write")}}
+        <div class="field-hint">The gateway: <code>{{.GatewayURL}}</code></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Also served</h2></div>
+      <div class="pad stack small">
+        <div><strong>{{.EndpointTools}}</strong> AI Gateway endpoints as tools <code>endpoint__&lt;name&gt;</code> — <a href="{{link "/endpoints"}}">endpoints</a></div>
+        <div><strong>{{.Control}}</strong> keys with PromptGate's own tools <code>promptgate__…</code> — <a href="{{link "/keys"}}">keys</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+{{- end}}
+{{end}}

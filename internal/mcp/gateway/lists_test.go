@@ -39,6 +39,8 @@ func (c *countingConn) Call(_ context.Context, _ string, _ jsontext.Value, _ ups
 
 func (c *countingConn) Close() error { return nil }
 
+func (c *countingConn) State() upstream.State { return upstream.State{} }
+
 func TestListsCacheWithoutTouchingTheServer(t *testing.T) {
 	l := newLists()
 	conn := &countingConn{caps: `{"tools":{}}`}

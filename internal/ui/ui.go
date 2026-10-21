@@ -38,6 +38,9 @@ type Options struct {
 	Snapshot func() *snapshot.Snapshot
 	// GatewayURL is where clients reach the gateway.
 	GatewayURL string
+	// MCP shows and steers the MCP gateway's servers; nil shows them
+	// from the config alone.
+	MCP MCPPanel
 	// LogPath is the request log's file, for the settings page.
 	LogPath string
 	// Started is when the gateway started.
@@ -156,6 +159,13 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("POST /endpoints/{name}/edit", u.authed(u.endpointSave))
 	mux.Handle("POST /endpoints/{name}/evals", u.authed(u.endpointEvals))
 	mux.Handle("POST /endpoints/{name}/{action}", u.authed(u.endpointAction))
+	mux.Handle("GET /mcp", u.authed(u.mcpList))
+	mux.Handle("GET /mcp/new", u.authed(u.mcpEdit))
+	mux.Handle("POST /mcp/new", u.authed(u.mcpSave))
+	mux.Handle("GET /mcp/{name}", u.authed(u.mcpServer))
+	mux.Handle("GET /mcp/{name}/edit", u.authed(u.mcpEdit))
+	mux.Handle("POST /mcp/{name}/edit", u.authed(u.mcpSave))
+	mux.Handle("POST /mcp/{name}/{action}", u.authed(u.mcpAction))
 	mux.Handle("GET /playground", u.authed(u.playground))
 	mux.Handle("POST /playground/run", u.authed(u.playRun))
 	mux.Handle("GET /keys", u.authed(u.keys))

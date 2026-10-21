@@ -15,14 +15,21 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/textdiff"
 )
 
-// scopes are where limits and budgets apply, in the config's naming.
-var scopes = []struct{ Key, Label, Hint string }{
+// scope is one section of limits or budgets, in the config's naming.
+type scope struct{ Key, Label, Hint string }
+
+// budgetScopes are where budgets apply; limits apply there too and to
+// MCP servers and tools.
+var budgetScopes = []scope{
 	{"keys", "Keys", "per pg_ key"},
 	{"models", "Model aliases", "per alias"},
 	{"providers", "Providers", "per provider"},
 	{"endpoints", "Endpoints", "per AI Gateway endpoint"},
 	{"users", "End users", "per key and end user"},
 }
+
+var limitScopes = append(slices.Clone(budgetScopes),
+	scope{"mcp", "MCP servers and tools", "per MCP server or server/tool, shared by all keys"})
 
 // col is one value column of a scope table.
 type col struct{ Key, Label, Placeholder string }
@@ -74,10 +81,10 @@ func (u *UI) scopeNames() map[string][]string {
 }
 
 // tables builds the scope tables from rows read per scope.
-func (u *UI) tables(rows func(scope string) []map[string]string) []scopeTable {
+func (u *UI) tables(list []scope, rows func(scope string) []map[string]string) []scopeTable {
 	names := u.scopeNames()
-	out := make([]scopeTable, 0, len(scopes))
-	for _, s := range scopes {
+	out := make([]scopeTable, 0, len(list))
+	for _, s := range list {
 		out = append(out, scopeTable{Key: s.Key, Label: s.Label, Hint: s.Hint, Names: names[s.Key], Rows: rows(s.Key)})
 	}
 	return out
@@ -154,8 +161,8 @@ func (u *UI) editConfig(w http.ResponseWriter, r *http.Request, s *session, base
 // setScopes writes each scope's entries under section (limits or
 // budgets): a scope without entries is removed, an unchanged entry keeps
 // its layout and comments, and an empty section goes too.
-func setScopes(d *configedit.Doc, section string, entries map[string]*yaml.Node) error {
-	for _, s := range scopes {
+func setScopes(d *configedit.Doc, section string, list []scope, entries map[string]*yaml.Node) error {
+	for _, s := range list {
 		m, ok := entries[s.Key]
 		if !ok || len(m.Content) == 0 {
 			d.Delete(section, s.Key)

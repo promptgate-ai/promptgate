@@ -29,8 +29,9 @@ the file is deleted then.
 
 ## Pages
 
-[Dashboard, logs, cost, endpoints, playground, evals, keys, policies,
-prices, the config file editor, the audit trail and settings](ui-pages.md)
+[Dashboard, logs, cost, endpoints, MCP servers, playground, evals, keys,
+policies, prices, the config file editor, the audit trail and
+settings](ui-pages.md)
 — what each shows and does.
 
 ## Users

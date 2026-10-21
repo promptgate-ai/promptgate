@@ -53,6 +53,18 @@ type Conn interface {
 	Info(ctx context.Context) (Info, error)
 	// Close ends the session (legacy) and frees the connection.
 	Close() error
+	// State is what the connection knows now, without contacting the
+	// server or starting a program.
+	State() State
+}
+
+// State describes a connection for status pages.
+type State struct {
+	// Connected: the server's era is known (HTTP) or its program runs
+	// (stdio).
+	Connected bool
+	Info      Info   // valid when Connected
+	Err       string // the last failure to connect or start, if any
 }
 
 // Errors a Conn reports.

@@ -130,12 +130,12 @@ func TestInlineKeysAreReadOnly(t *testing.T) {
 	}
 }
 
-// Fields the form doesn't show survive an edit.
-func TestKeyEditKeepsMCP(t *testing.T) {
+// The key form edits MCP access and the control level, and shows them.
+func TestKeyFormMCP(t *testing.T) {
 	h := newHarness(t, "")
 	path := liveConfig(t, h, endpointsConfig+"mcp:\n  servers:\n    docs: { url: \"https://docs.example/mcp\" }\n")
 	keysPath := filepath.Join(filepath.Dir(path), "keys.yaml")
-	raw, _ := config.KeysFileBytes([]config.Key{{Name: "agent", Hash: auth.Hash("pg_x"), MCP: []string{"docs"}, Control: config.ControlRead}})
+	raw, _ := config.KeysFileBytes([]config.Key{{Name: "agent", Hash: auth.Hash("pg_x"), MCP: []string{"docs", "endpoint/ticket"}, Control: config.ControlRead}})
 	if err := os.WriteFile(keysPath, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -143,13 +143,27 @@ func TestKeyEditKeepsMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := h.signIn("admin", testPassword)
-	res, body := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "users": {"required"}})
+	_, page := h.do("GET", "/keys/agent", c, nil)
+	for _, want := range []string{`name="mcp" value="docs" checked`, `name="mcp" value="endpoint">`, `value="endpoint/ticket"`, `<option selected>read</option>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("form lacks %s", want)
+		}
+	}
+	res, body := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "users": {"required"}, "mcp": {"docs"},
+		"mcp_tools": {"endpoint/ticket, docs/search"}, "control": {"write"}})
 	if res.Header.Get("Location") != "/keys/agent?done=key" {
 		t.Fatalf("update: %d %s", res.StatusCode, body)
 	}
 	keys, _ := config.ParseKeysFile(must(os.ReadFile(keysPath)))
-	if len(keys) != 1 || len(keys[0].MCP) != 1 || keys[0].MCP[0] != "docs" || keys[0].Control != config.ControlRead ||
-		keys[0].Users != config.UsersRequired {
+	if len(keys) != 1 || strings.Join(keys[0].MCP, ",") != "docs,endpoint/ticket,docs/search" || keys[0].Control != config.ControlWrite ||
+		keys[0].Users != config.UsersRequired || keys[0].Hash != auth.Hash("pg_x") {
 		t.Errorf("after edit: %+v", keys)
+	}
+	h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "control": {"none"}})
+	if keys, _ := config.ParseKeysFile(must(os.ReadFile(keysPath))); len(keys[0].MCP) != 0 || keys[0].Control != "" {
+		t.Errorf("unchecked: every server, no control: %+v", keys)
+	}
+	if res, _ := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "mcp_tools": {"ghost/x"}}); res.StatusCode != 422 {
+		t.Errorf("an unknown server is refused: %d", res.StatusCode)
 	}
 }

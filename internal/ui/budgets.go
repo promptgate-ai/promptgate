@@ -39,7 +39,7 @@ func (u *UI) budgetsPage(w http.ResponseWriter, r *http.Request, s *session) {
 	if tz := d.Get("budgets", "timezone"); tz != nil {
 		p.Timezone = tz.Value
 	}
-	p.Tables = u.tables(func(scope string) []map[string]string {
+	p.Tables = u.tables(budgetScopes, func(scope string) []map[string]string {
 		var rows []map[string]string
 		for _, e := range entries(d, "budgets", scope) {
 			row := readBudget(e[1])
@@ -96,7 +96,7 @@ func (u *UI) budgetsSave(w http.ResponseWriter, r *http.Request, s *session) {
 	for _, c := range budgetCols {
 		p.Total[c.Key] = strings.TrimSpace(r.PostFormValue("total_" + c.Key))
 	}
-	p.Tables = u.tables(func(scope string) []map[string]string { return posted[scope] })
+	p.Tables = u.tables(budgetScopes, func(scope string) []map[string]string { return posted[scope] })
 	show := func(status int, msg string, diff []textdiff.Line, removed, added int, valid bool) {
 		p.Error, p.Diff, p.Removed, p.Added, p.Valid = msg, diff, removed, added, valid
 		u.render(w, r, s, status, "policy", page{Title: "Budgets", Active: "budgets", Data: p})
@@ -144,7 +144,7 @@ func (u *UI) budgetsSave(w http.ResponseWriter, r *http.Request, s *session) {
 			}
 			out[scope] = mappingOf(keys, vals)
 		}
-		return setScopes(d, "budgets", out)
+		return setScopes(d, "budgets", budgetScopes, out)
 	}
 	if u.editConfig(w, r, s, p.Base, change, "budgets_save", "budgets", show) {
 		u.redirect(w, r, "/policies/budgets?done=policy")

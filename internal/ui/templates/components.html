@@ -87,3 +87,6 @@
   {{range .}}{{if eq .Op 0}}<tr class="gap"><td colspan="3">⋯</td></tr>{{else}}<tr class="{{diffClass .Op}}"><td class="ln">{{if .A}}{{.A}}{{end}}</td><td class="ln">{{if .B}}{{.B}}{{end}}</td><td><pre>{{printf "%c" .Op}} {{.Text}}</pre></td></tr>{{end}}{{end}}
 </table></div>
 {{end}}
+
+{{/* mcp-status: an MCP server's state (ui.MCPStatus) as a status chip */}}
+{{define "mcp-status"}}{{if .Disabled}}{{template "status" dict "Status" "warn" "Label" "disabled"}}{{else if .Connected}}{{template "status" dict "Status" "ok" "Label" (or (and (eq .Transport "stdio") "running") "connected")}}{{else if .Error}}<span title="{{.Error}}">{{template "status" dict "Status" "err" "Label" "failing"}}</span>{{else}}{{template "status" dict "Status" "idle" "Label" (or (and (eq .Transport "stdio") "not started") "not connected")}}{{end}}{{end}}

@@ -135,6 +135,33 @@ func (s *Set) open(name string, sc config.MCPServer, maxBytes int64) upstream.Co
 		MaxBytes: maxBytes, Client: client})
 }
 
+// Restart closes a server's connection — a local program stops — and
+// opens a fresh one, which connects (or starts) on its next call; an
+// eager program starts at once. false: no such server.
+func (s *Set) Restart(name string) bool {
+	s.mu.Lock()
+	e, ok := s.servers[name]
+	if !ok {
+		s.mu.Unlock()
+		return false
+	}
+	old := e.conn
+	e.conn = s.open(name, e.cfg, e.maxBytes)
+	conn, eager := e.conn, e.cfg.Start == config.MCPStartEager
+	s.mu.Unlock()
+	go func() { _ = old.Close() }()
+	if eager {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			if _, err := conn.Info(ctx); err != nil {
+				s.log.Warn("mcp server did not start", "server", name, "err", err)
+			}
+		}()
+	}
+	return true
+}
+
 // Get returns one server.
 func (s *Set) Get(name string) (Server, bool) {
 	s.mu.RLock()

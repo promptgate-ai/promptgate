@@ -83,6 +83,9 @@ func TestLogsMCPRows(t *testing.T) {
 		strings.Contains(body, "gpt-a") {
 		t.Errorf("surface=mcp: %d rows\n%s", n, body)
 	}
+	if !strings.Contains(body, `<option value="mcp" selected>MCP tool calls</option>`) {
+		t.Error("the form keeps the surface")
+	}
 	if _, body = h.do("GET", "/logs?surface=web", c, nil); !strings.Contains(body, "invalid surface") {
 		t.Error("an unknown surface is reported")
 	}

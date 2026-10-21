@@ -19,6 +19,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
+	"github.com/promptgate-ai/promptgate/internal/ui"
 )
 
 // mcpMount is what the MCP gateway needs from start.
@@ -33,20 +34,20 @@ type mcpMount struct {
 // keeps its servers in line with the config on every reload. The
 // returned stop ends the sessions and the servers — local programs
 // included — once the gateway has drained.
-func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (stop func(), err error) {
+func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (gw *mcpgateway.Gateway, stop func(), err error) {
 	ctl := control.Options{Snapshot: srv.Current, ConfigPath: m.configPath, LogPath: m.logPath, Check: m.check, Reload: m.reload}
 	var acc *store.Accounts
 	if m.logPath != "" {
 		// Changes through PromptGate's own tools go into the same audit
 		// trail as the web UI's.
 		if acc, err = store.OpenAccounts(m.logPath); err != nil {
-			return nil, fmt.Errorf("mcp: %w", err)
+			return nil, nil, fmt.Errorf("mcp: %w", err)
 		}
 		ctl.Audit = acc.Audit
 	}
 	set := servers.New(srv.Pool(), log)
 	set.Apply(snap.Config.MCP)
-	gw := mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe,
+	gw = mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe,
 		GuardLLM: guardLLM(srv.Pool()),
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.
@@ -57,7 +58,7 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 	if len(snap.Config.MCP.Servers) > 0 && snap.Keys.Len() == 0 {
 		log.Warn("the MCP gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")
 	}
-	return func() {
+	return gw, func() {
 		gw.Close()
 		set.Close()
 		if acc != nil {
@@ -65,6 +66,33 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		}
 	}, nil
 }
+
+// mcpPanel shows the gateway's servers on the web UI's MCP pages.
+type mcpPanel struct{ gw *mcpgateway.Gateway }
+
+func (p mcpPanel) Status() []ui.MCPStatus {
+	var out []ui.MCPStatus
+	for _, s := range p.gw.Status() {
+		st := ui.MCPStatus{Name: s.Name, Transport: s.Transport, Target: s.Target, Disabled: s.Disabled,
+			Connected: s.State.Connected, Error: s.State.Err, Tools: s.Tools}
+		if s.State.Connected {
+			st.Era, st.Version = s.State.Info.Era.String(), s.State.Info.Version
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func (p mcpPanel) Tools(ctx context.Context, server string) ([]ui.MCPTool, error) {
+	items, err := p.gw.ServerTools(ctx, server)
+	out := make([]ui.MCPTool, 0, len(items))
+	for _, it := range items {
+		out = append(out, ui.MCPTool{Name: it.Name, Description: it.Description})
+	}
+	return out, err
+}
+
+func (p mcpPanel) Restart(server string) error { return p.gw.Restart(server) }
 
 // guardLLM lets the MCP gateway's guardrails ask a model, through the
 // providers of the live config, like the model pipeline's do.

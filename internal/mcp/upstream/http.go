@@ -45,6 +45,21 @@ type HTTP struct {
 	mu   sync.Mutex
 	sess *session      // nil until connected
 	wait chan struct{} // closed when an in-flight connect ends
+	err  error         // the last failed connect
+}
+
+// State reports the session, if any, and the last failure.
+func (c *HTTP) State() State {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	st := State{Connected: c.sess != nil}
+	if c.sess != nil {
+		st.Info = c.sess.info
+	}
+	if c.err != nil {
+		st.Err = c.err.Error()
+	}
+	return st
 }
 
 // session is one era decision: the probe result, and for legacy
@@ -147,6 +162,7 @@ func (c *HTTP) session(ctx context.Context) (*session, error) {
 		if err == nil {
 			c.sess = s
 		}
+		c.err = err
 		c.mu.Unlock()
 		close(w)
 		return s, err

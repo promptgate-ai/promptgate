@@ -85,6 +85,8 @@ func (p *pages) Call(_ context.Context, method string, params jsontext.Value, _ 
 func (p *pages) Info(context.Context) (upstream.Info, error) { return upstream.Info{}, nil }
 func (p *pages) Close() error                                { return nil }
 
+func (p *pages) State() upstream.State { return upstream.State{} }
+
 func tool(name string) string {
 	return fmt.Sprintf(`{"name":%q,"description":"d %s","inputSchema":{"type":"object"}}`, name, name)
 }

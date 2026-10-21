@@ -1,0 +1,49 @@
+{{/* One MCP server. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}{{with .Page}}{{$d := .Data}}
+<a class="btn" href="{{link "/logs"}}?since=all&amp;surface=mcp&amp;provider={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
+<a class="btn" href="{{link "/policies/effective"}}?mcp={{$d.Name}}">{{icon "shield" 14}}<span>What applies</span></a>
+<a class="btn primary" href="{{link "/mcp/"}}{{$d.Name}}/edit">Edit</a>
+<div class="menu">{{template "row-menu-button" "More actions"}}
+  <div class="menu-panel" role="menu">
+    {{if not $d.Status.Disabled}}
+    <form method="post" action="{{link "/mcp/"}}{{$d.Name}}/restart">{{template "csrf" .}}<button class="menu-item" role="menuitem">Reconnect</button></form>
+    <form method="post" action="{{link "/mcp/"}}{{$d.Name}}/disable" data-confirm="Disable {{$d.Name}}?" data-confirm-body="Its tools disappear for agents until it is enabled again; the entry stays." data-confirm-ok="Disable">{{template "csrf" .}}<button class="menu-item warn" role="menuitem">Disable</button></form>
+    {{else}}
+    <form method="post" action="{{link "/mcp/"}}{{$d.Name}}/enable">{{template "csrf" .}}<button class="menu-item" role="menuitem">Enable</button></form>
+    {{end}}
+    <div class="menu-divider"></div>
+    <form method="post" action="{{link "/mcp/"}}{{$d.Name}}/delete" data-confirm="Delete {{$d.Name}}?" data-confirm-tone="err" data-confirm-body="Agents lose its tools. The previous config is kept in .promptgate-backups." data-confirm-ok="Delete">{{template "csrf" .}}<button class="menu-item err" role="menuitem">{{icon "trash" 13}}<span>Delete</span></button></form>
+  </div>
+</div>
+{{end}}{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "MCP server" "Title" .Name "Desc" .Status.Target "Page" $p}}
+<div class="page-body stack">
+  {{with .Notice}}<div class="alert ok">{{.}}</div>{{end}}
+  <div class="row wrap">
+    <span class="chip">{{.Status.Transport}}</span>{{template "mcp-status" .Status}}
+    {{if .Status.Version}}<span class="chip">{{.Status.Version}} · {{.Status.Era}}</span>{{end}}
+  </div>
+  {{if and .Status.Error (not .Status.Connected)}}<div class="alert err">{{.Status.Error}}</div>{{end}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Tools</h2>
+      {{if not .Status.Disabled}}<a class="btn sm" href="{{link "/mcp/"}}{{.Name}}?tools=1">{{if .Loaded}}Reload{{else}}Load tools{{end}}</a>{{end}}</div>
+    {{if .Tools}}{{$sep := .Separator}}{{$srv := .Name}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Agents call it</th><th>Description</th></tr></thead>
+      <tbody>{{range .Tools}}<tr><td class="mono small">{{$srv}}{{$sep}}{{.Name}}</td><td class="small">{{.Description}}</td></tr>{{end}}</tbody>
+    </table></div>
+    {{else if .ToolsError}}<div class="pad"><div class="alert err">{{.ToolsError}}</div></div>
+    {{else if .Loaded}}{{template "empty" dict "Title" "No tools" "Text" "The server lists none — or its tools.allow / tools.deny leave none."}}
+    {{else}}{{template "empty" dict "Title" "Not loaded" "Text" "Loading connects to the server — a local program starts."}}{{end}}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Definition</h2><span class="field-hint">mcp.servers.{{.Name}} — values that aren't ${ENV} references are hidden</span></div>
+    <div class="pad">{{template "code-block" .Definition}}</div>
+  </div>
+</div>
+{{- end}}
+{{end}}

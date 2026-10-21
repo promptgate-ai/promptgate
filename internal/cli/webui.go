@@ -45,6 +45,7 @@ type uiEdit struct {
 	Path   string
 	Check  func(files config.Overlay) error
 	Reload func(context.Context) error
+	MCP    ui.MCPPanel
 }
 
 // checkConfig loads the config as it would be with files changed — the
@@ -100,7 +101,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), LogPath: storePath, Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
-		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload,
+		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload, MCP: edit.MCP,
 		// Resolved per call: middleware (metrics) is added after this.
 		Gateway: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { srv.Handler().ServeHTTP(w, r) }),
 		Cost:    func(e event.Event) (float64, bool) { return costOf(srv.Current(), e) },

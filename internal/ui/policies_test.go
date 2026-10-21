@@ -66,6 +66,40 @@ func TestLimitsForm(t *testing.T) {
 	}
 }
 
+func TestLimitsFormMCP(t *testing.T) {
+	h, path, form, c := policyHarness(t, "mcp:\n  servers:\n    docs: {url: \"https://docs.example/mcp\"}\n"+
+		"limits:\n  mcp:\n    docs/search: 5/m\nbudgets:\n  total: {daily_usd: 3}\n")
+	_, page := h.do("GET", "/policies/limits", c, nil)
+	if !strings.Contains(page, "MCP servers and tools") || !strings.Contains(page, `value="docs/search"`) {
+		t.Fatal("the limits page has an MCP scope with its entries")
+	}
+	if _, page := h.do("GET", "/policies/budgets", c, nil); strings.Contains(page, "MCP servers and tools") {
+		t.Error("budgets have no MCP scope")
+	}
+	f := form("/policies/limits")
+	f["row_scope"], f["row_name"], f["row_requests"], f["row_burst"] = []string{"mcp", "mcp"}, []string{"docs/search", "*"}, []string{"5/m", "100/m"}, []string{"", ""}
+	if res, _ := h.do("POST", "/policies/limits", c, f); res.StatusCode != 303 {
+		t.Fatalf("save: %d", res.StatusCode)
+	}
+	if r, ok := h.snap.Limits.MCP.For("docs"); !ok || r.Text != "100/m" {
+		t.Errorf("mcp * = %+v", r)
+	}
+	// Saving the budgets page leaves limits.mcp alone, and the other way round.
+	bf := form("/policies/budgets")
+	bf.Set("total_daily_usd", "4")
+	if res, _ := h.do("POST", "/policies/budgets", c, bf); res.StatusCode != 303 {
+		t.Fatalf("budgets: %d", res.StatusCode)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "docs/search: 5/m") {
+		t.Errorf("limits.mcp survives a budgets save:\n%s", got)
+	}
+	f = form("/policies/limits")
+	f["row_scope"], f["row_name"], f["row_requests"], f["row_burst"] = []string{"mcp"}, []string{"ghost"}, []string{"1/s"}, []string{""}
+	if res, body := h.do("POST", "/policies/limits", c, f); res.StatusCode != 422 || !strings.Contains(body, "ghost") {
+		t.Errorf("unknown server: %d", res.StatusCode)
+	}
+}
+
 func TestBudgetsForm(t *testing.T) {
 	h, path, form, c := policyHarness(t, "keys:\n  - {name: shop, hash: HASH}\n")
 	f := form("/policies/budgets")

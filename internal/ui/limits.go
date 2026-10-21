@@ -47,7 +47,7 @@ func (u *UI) limitsPage(w http.ResponseWriter, r *http.Request, s *session) {
 		return
 	}
 	p := policyForm{Kind: "limits", Base: f.Hash, Cols: limitCols}
-	p.Tables = u.tables(func(scope string) []map[string]string {
+	p.Tables = u.tables(limitScopes, func(scope string) []map[string]string {
 		var rows []map[string]string
 		for _, e := range entries(d, "limits", scope) {
 			row := map[string]string{"name": e[0].Value, "requests": e[1].Value}
@@ -78,7 +78,7 @@ func (u *UI) limitsSave(w http.ResponseWriter, r *http.Request, s *session) {
 	}
 	posted := postedRows(r.PostForm, limitCols)
 	p := policyForm{Kind: "limits", Base: r.PostFormValue("base"), Cols: limitCols}
-	p.Tables = u.tables(func(scope string) []map[string]string { return posted[scope] })
+	p.Tables = u.tables(limitScopes, func(scope string) []map[string]string { return posted[scope] })
 	show := func(status int, msg string, diff []textdiff.Line, removed, added int, valid bool) {
 		p.Error, p.Diff, p.Removed, p.Added, p.Valid = msg, diff, removed, added, valid
 		u.render(w, r, s, status, "policy", page{Title: "Rate limits", Active: "limits", Data: p})
@@ -116,7 +116,7 @@ func (u *UI) limitsSave(w http.ResponseWriter, r *http.Request, s *session) {
 			}
 			out[scope] = mappingOf(keys, vals)
 		}
-		return setScopes(d, "limits", out)
+		return setScopes(d, "limits", limitScopes, out)
 	}
 	if u.editConfig(w, r, s, p.Base, change, "limits_save", "limits", show) {
 		u.redirect(w, r, "/policies/limits?done=policy")

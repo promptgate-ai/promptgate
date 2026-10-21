@@ -31,8 +31,9 @@ JavaScript library.
 
 **Logs** lists every request, newest first, 100 per page — the same log
 as `promptgate logs`. Filter by time (last hour, 24 hours, 7 days,
-everything), status (`429`, `5xx`), model, provider, key, end user,
-endpoint and session; the fields suggest the configured names. An end
+everything), traffic (model requests or MCP tool calls — those show
+server and tool as provider and model), status (`429`, `5xx`), model,
+provider, key, end user, endpoint and session; the fields suggest the configured names. An end
 user is matched the way it is logged, so with `users.log: hashed` you
 can type the plain id. Each row shows tokens, cost, duration and what
 happened on the way: streamed, answered from the endpoint cache, a
@@ -108,6 +109,28 @@ endpoints under `endpoints:` in the config file are changed in place.
 Only what changed is rewritten: values that stay the same keep their
 layout and comments.
 
+## MCP servers
+
+**MCP servers** lists the [MCP gateway's](mcp.md) servers: transport,
+target (URL without credentials, or the command line), state —
+connected or running, not connected or not started, failing (with the
+reason on hover), disabled — the protocol version and era once known,
+and the number of tools once their list is loaded. Showing the page
+never contacts a server or starts a program. Below: the gateway's
+address, the `promptgate mcp setup` / `import` commands, how many
+endpoints are served as tools and how many keys have PromptGate's own
+tools.
+
+- **Add server** / **Edit** — the entry under `mcp.servers` as YAML,
+  starting from a template; checked with the whole config, previewed as
+  a diff, saved through the checked path. Only that server reconnects.
+- On a server's page: **Load tools** connects (a local program starts)
+  and lists its tools as agents call them, `<server>__<tool>`;
+  **Reconnect** drops the connection — a program stops and starts again
+  on its next call; **Disable**, **Enable**, **Delete**; links to its
+  logs and to *What applies*. Its definition shows `${ENV}` references;
+  literal header and env values are hidden.
+
 ## Playground
 
 **Playground** sends a request through the running gateway and shows the
@@ -147,11 +170,12 @@ Runs are real provider calls, made and logged as `ui:<user>`.
 **Keys** lists the `pg_` keys with what they may use, their end-user
 policy, when they were last used and today's requests and spend.
 
-- **New key** — a name, the providers and AI Gateway endpoints it may
-  use (none checked: all) and its end-user policy (`optional`,
-  `required`, `ignore`). The key is shown **once**, with how to use it;
+- **New key** — a name, the providers, AI Gateway endpoints and MCP
+  servers it may use (none checked: all; single MCP tools as
+  `server/tool`), PromptGate's own MCP tools (`none`, `read`, `write`)
+  and its end-user policy (`optional`, `required`, `ignore`). The key is shown **once**, with how to use it;
   only its SHA-256 hash is stored, so it can't be shown again.
-- On a key's page: change providers, endpoints and policy, **rotate**
+- On a key's page: change providers, endpoints, MCP access, control and policy, **rotate**
   its secret (the old one stops working at once; the new one is shown
   once), **disable**, **enable** or **delete** it, and jump to its logs
   and cost.
@@ -163,7 +187,8 @@ policy, when they were last used and today's requests and spend.
 ## Policies
 
 - **Rate limits** and **Budgets** are tables per scope — keys, model
-  aliases, providers, endpoints, end users — with a name (or `*` for
+  aliases, providers, endpoints, end users, and for rate limits MCP
+  servers and `server/tool` — with a name (or `*` for
   every name without its own entry) and the limit: requests per time
   and an optional burst, or spend and tokens per day and month. Budgets
   also take the time zone days start in and caps for the whole gateway.
@@ -177,7 +202,8 @@ policy, when they were last used and today's requests and spend.
   written. An API key written into the file in plain text is never sent
   to the browser: its field stays empty, and empty keeps it. Use
   `api_key: ${NAME}` instead.
-- **What applies** takes a key, endpoint, model and end user and shows
+- **What applies** takes a key, endpoint, model and end user — or a key
+  and an MCP server — and shows
   the cascade resolved: where the model goes, what the key may use, each
   rate limit and budget that applies with the entry it comes from and
   today's use, and the merged guardrails with the levels that set each

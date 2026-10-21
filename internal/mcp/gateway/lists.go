@@ -104,6 +104,23 @@ func (l *lists) load(ctx context.Context, e *listEntry, srv servers.Server, k se
 	close(e.done)
 }
 
+// cached reports how many items a loaded, unexpired list holds, without
+// loading it.
+func (l *lists) cached(conn upstream.Conn, method string) (int, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e := l.m[listKey{conn, method}]
+	if e == nil {
+		return 0, false
+	}
+	select {
+	case <-e.done:
+		return len(e.items), e.err == nil && l.now().Before(e.expires)
+	default:
+		return 0, false
+	}
+}
+
 // prune forgets the lists of connections no longer in use.
 func (l *lists) prune(live []servers.Server) {
 	l.mu.Lock()

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
@@ -20,6 +21,8 @@ type keyForm struct {
 	New                  bool
 	Name, Users, Error   string
 	Providers, Endpoints []choiceBox // all there are, those of the key checked
+	MCP                  []choiceBox // MCP servers (and endpoint), those of the key checked
+	MCPTools, Control    string      // single tools as server/tool, comma-separated; the control level
 	Row                  keyRow
 	GatewayURL, Secret   string // Secret: a new key, shown once
 	Rotated              bool
@@ -49,13 +52,42 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 		endpoints = append(endpoints, e.Slug)
 	}
 	slices.Sort(providers)
+	var servers []string
+	for n := range snap.Config.MCP.Servers {
+		servers = append(servers, n)
+	}
+	slices.Sort(servers)
+	if snap.Config.MCP.EndpointTools() && len(endpoints) > 0 {
+		servers = append(servers, config.MCPEndpoints)
+	}
 	f := keyForm{New: k == nil, Users: string(config.UsersOptional), GatewayURL: u.opts.GatewayURL,
-		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil)}
+		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil), MCP: boxes(servers, nil), Control: string(config.ControlNone)}
 	if k != nil {
 		f.Name, f.Users = k.Name, usersPolicy(k.Users)
-		f.Providers, f.Endpoints = boxes(providers, k.Providers), boxes(endpoints, k.Endpoints)
+		f.Providers, f.Endpoints, f.MCP = boxes(providers, k.Providers), boxes(endpoints, k.Endpoints), boxes(servers, k.MCP)
+		var tools []string
+		for _, ref := range k.MCP {
+			if strings.Contains(ref, "/") {
+				tools = append(tools, ref)
+			}
+		}
+		f.MCPTools = strings.Join(tools, ", ")
+		if k.Control != "" {
+			f.Control = string(k.Control)
+		}
 	}
 	return f
+}
+
+// postedMCP reads the key form's MCP servers and single tools.
+func postedMCP(r *http.Request) []string {
+	refs := slices.Clone(r.PostForm["mcp"])
+	for _, t := range strings.Split(r.PostFormValue("mcp_tools"), ",") {
+		if t = strings.TrimSpace(t); t != "" && !slices.Contains(refs, t) {
+			refs = append(refs, t)
+		}
+	}
+	return refs
 }
 
 func (u *UI) keyNew(w http.ResponseWriter, r *http.Request, s *session) {
@@ -112,9 +144,12 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 		name = r.PostFormValue("name")
 	}
 	k := config.Key{Name: name, Providers: r.PostForm["provider"], Endpoints: r.PostForm["endpoint"],
-		Users: config.UserPolicy(r.PostFormValue("users"))}
+		Users: config.UserPolicy(r.PostFormValue("users")), MCP: postedMCP(r), Control: config.ControlLevel(r.PostFormValue("control"))}
 	if k.Users == config.UsersOptional {
 		k.Users = "" // the default stays out of keys.yaml
+	}
+	if k.Control == config.ControlNone {
+		k.Control = ""
 	}
 	f := u.keyForm(&k)
 	f.New = isNew
@@ -157,7 +192,7 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 		keys = append(keys, k)
 	default:
 		// What the form doesn't show stays as it was.
-		k.Hash, k.Disabled, k.MCP, k.Control = keys[i].Hash, keys[i].Disabled, keys[i].MCP, keys[i].Control
+		k.Hash, k.Disabled = keys[i].Hash, keys[i].Disabled
 		keys[i] = k
 	}
 	raw, err := config.KeysFileBytes(keys)

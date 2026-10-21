@@ -10,6 +10,9 @@
     <label class="field"><span class="field-label">Time</span>
       <select name="since">{{$since := .Filter.Since}}{{range .Windows}}<option value="{{.Key}}"{{if eq .Key $since}} selected{{end}}>{{.Label}}</option>{{end}}</select>
     </label>
+    <label class="field"><span class="field-label">Traffic</span>
+      <select name="surface">{{$sf := .Filter.Surface}}{{range (list (list "" "All") (list "ai" "Model requests") (list "mcp" "MCP tool calls"))}}<option value="{{index . 0}}"{{if eq (index . 0) $sf}} selected{{end}}>{{index . 1}}</option>{{end}}</select>
+    </label>
     {{template "filter-field" dict "Name" "status" "Label" "Status" "Value" .Filter.Status "Hint" "429 or 5xx" "Choices" (index .Choices "status")}}
     {{template "filter-field" dict "Name" "model" "Label" "Model" "Value" .Filter.Model "Choices" (index .Choices "model")}}
     {{template "filter-field" dict "Name" "provider" "Label" "Provider" "Value" .Filter.Provider "Choices" (index .Choices "provider")}}

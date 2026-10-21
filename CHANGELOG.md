@@ -130,6 +130,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio shim to the running gateway for agents that only start programs:
   both protocol eras, sessions reopened after a gateway restart.
 
+- Web UI for the MCP gateway: an **MCP servers** page with each server's
+  state (connected/running, failing with the reason, disabled),
+  protocol version and tool count — read without contacting a server —
+  and per server its tools as agents call them, *Reconnect*, *Disable*,
+  *Enable*, *Delete* and a checked YAML editor (also for new servers;
+  literal secrets hidden on the detail page). The key form edits MCP
+  servers, single tools and `control`; *Logs* filter model requests or
+  MCP tool calls; *Rate limits* have an MCP scope (budgets don't).
+
 ### Fixed
 
 - Web UI: saving a key kept only its hash and status of the fields the

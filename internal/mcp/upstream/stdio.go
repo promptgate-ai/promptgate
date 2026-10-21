@@ -72,6 +72,20 @@ type Stdio struct {
 	stopped map[*proc]bool // stopped on purpose, not crashed
 }
 
+// State reports whether the program runs, and its last failure.
+func (s *Stdio) State() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := State{Connected: s.p != nil && !s.closed}
+	if st.Connected {
+		st.Info = s.p.info
+	}
+	if s.lastErr != nil {
+		st.Err = s.lastErr.Error()
+	}
+	return st
+}
+
 // NewStdio returns a connection; the process starts on the first call.
 func NewStdio(o StdioOptions) *Stdio {
 	if o.Timeout <= 0 {
