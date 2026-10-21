@@ -31,6 +31,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calls, sets a forgotten session up again once and ends sessions with
   `DELETE`. Tool parameters marked `x-mcp-header` are mirrored into
   `Mcp-Param-*` headers; tools with invalid annotations are detected.
+- MCP servers as child processes (stdio, groundwork for the MCP
+  gateway): started on first use, probed once (a silent server counts as
+  legacy after 30 s; the era holds for restarts), restarted after a
+  crash with backoff (1 s doubling to 1 min, reset after 30 s of uptime),
+  stopped when idle if configured. Each server runs in its own process
+  group (Unix) or job object (Windows), so stopping it — stdin closed,
+  then SIGTERM, then SIGKILL — also ends what it started (`npx` → `node`);
+  on Linux and Windows the children die with PromptGate even if it
+  crashes. A server inherits only `PATH`, `HOME` and similar basics from
+  PromptGate's environment — provider keys stay out — plus its own `env`.
+  Clients' progress tokens are swapped per call so clients sharing a
+  process never see each other's progress; cancelled calls are
+  cancelled at the server; pretty-printed JSON is compacted to one line;
+  stderr and stray stdout lines go to the log, rate-limited.
 
 ## [0.6.0] - 2026-10-21
 
