@@ -118,6 +118,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   audit trail as `mcp:<key>`. `promptgate keys create` takes `--mcp` and
   `--control`; `keys list` shows both.
 
+- Moving agents to the MCP gateway: `promptgate mcp import` takes over
+  the MCP servers configured in Claude Code (incl. per-project servers in
+  `~/.claude.json`), Claude Desktop, Cursor and VS Code — secrets in env,
+  headers, URL parameters and flags become `${ENV}` references with the
+  variables listed, HTTP+SSE servers and PromptGate itself are skipped;
+  `--write` adds them through the checked path. `promptgate mcp setup
+  claude-code|cursor|codex|claude-desktop` shows or writes (`--write`)
+  the agent's entry for the gateway, keeping the rest of its config;
+  `--create-key` makes the agent a key. `promptgate mcp connect` is a
+  stdio shim to the running gateway for agents that only start programs:
+  both protocol eras, sessions reopened after a gateway restart.
+
 ### Fixed
 
 - Web UI: saving a key kept only its hash and status of the fields the

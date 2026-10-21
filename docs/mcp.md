@@ -43,6 +43,10 @@ bearer_token_env_var = "PROMPTGATE_KEY"
     "headers": { "Authorization": "Bearer pg_…" } } } }
 ```
 
+`promptgate mcp setup claude-code|cursor|codex|claude-desktop` writes
+these entries for you, and `promptgate mcp import` takes the agents'
+own servers over — see [moving agents](mcp-agents.md).
+
 What agents get:
 
 - **Tools and prompts** of every server the key may use, renamed
@@ -271,6 +275,9 @@ started and stopped again — so it works without a running gateway.
 |---|---|
 | `mcp servers` | every server with transport, target, status, protocol version and tool count; exit 1 if one fails; `--timeout`, `--json` |
 | `mcp tools [server]` | the tools agents see, `<server>__<tool>` and the first line of the description, after `tools.allow`/`deny`, endpoint tools included (`mcp tools endpoint` lists only them); `--json` prints the full definitions |
+| `mcp import [file…]` | the servers of Claude Code, Claude Desktop, Cursor and VS Code configs as `mcp.servers`, secrets as `${ENV}`; `--write`, `--force` — see [moving agents](mcp-agents.md) |
+| `mcp setup <agent>` | the entry that points `claude-code`, `cursor`, `codex` or `claude-desktop` at the gateway; `--write`, `--global`, `--create-key` |
+| `mcp connect` | stdio shim to the running gateway, for agents that only start programs |
 | `mcp call <server__tool>` | calls one tool through the gateway's routing and prints the result — text as is, other content named; `--args '{"q":"x"}'`, `--json`, `--timeout` (5m); progress goes to stderr; exit 1 when the tool reports an error |
 
 ```
