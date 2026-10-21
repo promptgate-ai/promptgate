@@ -18,6 +18,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2025-11-25, 2025-06-18 and 2025-03-26 — header encoding and
   validation, and detection of an upstream server's era. Fuzzed; no new
   dependency (`encoding/json/v2` from the standard library).
+- MCP client for upstream servers over Streamable HTTP (groundwork for the
+  MCP gateway): probes each server once with `server/discover` and falls
+  back to an `initialize` session for legacy servers, as the spec's
+  detection rules prescribe (the status code alone never decides — a
+  stateless legacy server answers 200 with "method not found"); sends
+  PromptGate's own per-request metadata to modern servers and none to
+  legacy ones, so a client's identity and capabilities never reach the
+  server; reads JSON and SSE answers with per-message size limits,
+  relays progress notifications, answers a legacy server's `ping`,
+  refuses sampling and elicitation, tells legacy servers about cancelled
+  calls, sets a forgotten session up again once and ends sessions with
+  `DELETE`. Tool parameters marked `x-mcp-header` are mirrored into
+  `Mcp-Param-*` headers; tools with invalid annotations are detected.
 
 ## [0.6.0] - 2026-10-21
 
