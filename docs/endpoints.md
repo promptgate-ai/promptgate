@@ -50,7 +50,7 @@ variables:
 | `output_retries` | `0` | ask again after an answer that doesn't match (0–3) |
 | `stream` | `true` (`false` with `output_schema`) | whether clients may stream the answer |
 | `disabled` | `false` | answer 404 without deleting the endpoint |
-| `mcp` | `true` | `false` keeps the endpoint off the [MCP gateway's tools](mcp.md#endpoint-tools) |
+| `mcp` | `true` | `false` keeps the endpoint off the [MCP gateway's tools](mcp-endpoints.md) |
 
 Names are lowercase letters, digits, `-` and `_` (at most 64): they become
 part of URLs. Files are read like the config, strictly and with

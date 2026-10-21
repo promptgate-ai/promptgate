@@ -119,65 +119,14 @@ unchanged local program keeps running.
 ## Endpoint tools
 
 Every [AI Gateway endpoint](endpoints.md) is also a tool,
-`endpoint__<slug>`, unless `mcp.endpoints: false` or the endpoint says
-`mcp: false`. An agent calls the prompt you own like any other tool:
-
-| endpoint | tool arguments | tool result |
-|---|---|---|
-| typed `variables` | the variables, as a JSON Schema (types, `enum`, `min`/`max`, `max_length`, `pattern`, defaults, required) | the answer as text |
-| `input_schema` | that schema | the answer as text |
-| messages (no variables) | `input`: one message | the answer as text |
-| with an object `output_schema` | as above | also `structuredContent`, with the schema as the tool's `outputSchema` |
-
-The call runs through the model pipeline as the agent: with its key and
-address, so the endpoint's model, routes, cache, sessions,
-`limits.endpoints`, budgets, `guardrails.endpoints` and logging all
-apply — the request log shows the tool call and the model request it
-made. A refusal (invalid variables, a limit, a guardrail, a provider
-error) comes back as an `isError` result with the reason, so the model
-can correct itself. The key needs the endpoint in its `endpoints` list
-(if it has one) and `endpoint` or `endpoint/<slug>` in its `mcp` list
-(if it has one). `endpoint` is reserved: no server may take the name.
+`endpoint__<slug>`, called through the model pipeline as the agent —
+see [endpoint tools](mcp-endpoints.md).
 
 ## PromptGate's own tools
 
-PromptGate is an MCP server itself: an agent can read its state and, if
-you allow it, change it. Off by default — a key needs `control`:
-
-```yaml
-keys:
-  - name: ops-agent
-    hash: sha256:…
-    control: write          # none (default) | read | write
-```
-
-| tool | level | what it does |
-|---|---|---|
-| `promptgate__stats` | read | requests, errors, p50/p95, tokens, cost — `since`, `by`, `surface` |
-| `promptgate__logs` | read | recent requests (at most 100), with the `logs` filters |
-| `promptgate__budgets` | read | spend against every budget, today and this month |
-| `promptgate__anomalies` | read | endpoint anomalies |
-| `promptgate__config` | read | the running config without secrets: providers (whether a key is set, never the key), aliases, MCP servers (URLs without credentials or query), limits, budgets, guardrails, mounts |
-| `promptgate__endpoints` | read | endpoints with model, input, version, state |
-| `promptgate__keys` | read | keys with their restrictions — never secrets or hashes |
-| `promptgate__key_create` | write | a new key, returned once |
-| `promptgate__key_rotate` | write | a new secret for a key, returned once |
-| `promptgate__key_disable`, `…_enable` | write | revoke or restore a key |
-| `promptgate__endpoint_disable`, `…_enable` | write | switch an endpoint off or on |
-| `promptgate__endpoint_update` | write | model, description, system prompt or template |
-| `promptgate__limit_set`, `…_remove` | write | a rate limit in any scope |
-| `promptgate__budget_set` | write | budget caps; 0 removes one |
-
-Every change takes the web UI's path: the new file is checked as the
-gateway would load it (an invalid change is refused and nothing is
-written), the previous version is backed up, the gateway reloads, and
-the audit trail records it as `mcp:<key>` with the agent's address
-(*Settings → Audit trail* in the web UI). Keys from the keys file can be
-changed; keys written into the config itself can't. Without the request
-log (`logging.store: off`) there is no audit trail and no write tool,
-and the log tools are missing too. A read key sees only the read tools;
-a tool a key may not use answers like one that doesn't exist. The name
-`promptgate` is reserved: no server may take it.
+Keys with `control: read` or `write` also see PromptGate's own tools —
+stats, logs, config, keys, endpoints, limits, budgets. See
+[control tools](mcp-control.md).
 
 ## Keys, limits and guardrails
 
