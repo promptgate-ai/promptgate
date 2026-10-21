@@ -35,7 +35,7 @@ Each anomaly is
   Prometheus / Alertmanager.
 
 The checks read the per-minute stats the request log keeps, so requests
-pay nothing for them. Webhooks follow with the API surfaces in v0.7.
+pay nothing for them. Webhooks are planned for v0.9.
 
 Compared with v1: latency compares p95 with p95 (v1 compared p95 with
 averages and over-alerted), and spend uses the price table.
