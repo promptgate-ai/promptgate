@@ -11,7 +11,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 )
 
-type dayKey struct{ day, provider, model, key, endpoint string }
+type dayKey struct{ day, provider, model, key, endpoint, version string }
 
 // days sums one batch per day and dimension; write adds the sums to the
 // stored rows, like userDays. It remembers the last day's bounds, so a
@@ -36,7 +36,7 @@ func (d *days) day(t time.Time, loc *time.Location) string {
 }
 
 func (d *days) add(e event.Event, x row, loc *time.Location) {
-	k := dayKey{d.day(e.Time, loc), x.key.provider, x.key.model, x.key.key, x.key.endpoint}
+	k := dayKey{d.day(e.Time, loc), x.key.provider, x.key.model, x.key.key, x.key.endpoint, e.Extras().EndpointVersion}
 	t := d.m[k]
 	if t == nil {
 		t = &userDay{}
@@ -59,9 +59,9 @@ func (d *days) write(tx *sql.Tx) error {
 	if len(d.m) == 0 {
 		return nil
 	}
-	stmt, err := tx.Prepare(`INSERT INTO daily (day, provider, model, key_name, endpoint, requests, errors,
-		input_tokens, output_tokens, cache_tokens, cost_usd, unpriced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (day, provider, model, key_name, endpoint) DO UPDATE SET
+	stmt, err := tx.Prepare(`INSERT INTO daily (day, provider, model, key_name, endpoint, endpoint_version, requests, errors,
+		input_tokens, output_tokens, cache_tokens, cost_usd, unpriced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (day, provider, model, key_name, endpoint, endpoint_version) DO UPDATE SET
 		requests = requests + excluded.requests, errors = errors + excluded.errors,
 		input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
 		cache_tokens = cache_tokens + excluded.cache_tokens, cost_usd = cost_usd + excluded.cost_usd,
@@ -71,7 +71,7 @@ func (d *days) write(tx *sql.Tx) error {
 	}
 	defer stmt.Close()
 	for k, t := range d.m {
-		if _, err := stmt.Exec(k.day, k.provider, k.model, k.key, k.endpoint, t.requests, t.errors,
+		if _, err := stmt.Exec(k.day, k.provider, k.model, k.key, k.endpoint, k.version, t.requests, t.errors,
 			t.input, t.output, t.cache, t.cost, t.unpriced); err != nil {
 			return err
 		}

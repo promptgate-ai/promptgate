@@ -1,0 +1,44 @@
+== start, heap, rss
+v05 ready=101ms heap=24.9MB rss=50MB
+v06 ready=248ms heap=28.0MB rss=54MB
+v05 ready=70ms heap=24.9MB rss=50MB
+v06 ready=113ms heap=28.0MB rss=52MB
+v05 ready=88ms heap=24.8MB rss=51MB
+v06 ready=88ms heap=28.0MB rss=53MB
+v05 ready=88ms heap=24.9MB rss=51MB
+v06 ready=87ms heap=28.0MB rss=52MB
+v05 ready=84ms heap=24.9MB rss=51MB
+v06 ready=90ms heap=28.0MB rss=52MB
+== proxy
+r1 c=1 direct: rps 8874.5     latency  p50 0.10ms    p90 0.15ms    p99 0.30ms    max 6.94ms 
+r1 c=1 v05: rps 3674.1     latency  p50 0.26ms    p90 0.35ms    p99 0.61ms    max 4.78ms 
+r1 c=1 v06: rps 3497.6     latency  p50 0.26ms    p90 0.36ms    p99 0.78ms    max 19.84ms 
+r1 c=16 direct: rps 58977.4     latency  p50 0.20ms    p90 0.46ms    p99 1.33ms    max 47.82ms 
+r1 c=16 v05: rps 30162.3     latency  p50 0.41ms    p90 0.85ms    p99 2.26ms    max 138.86ms 
+r1 c=16 v06: rps 31403.1     latency  p50 0.40ms    p90 0.83ms    p99 2.05ms    max 49.68ms 
+r2 c=1 direct: rps 8730.8     latency  p50 0.10ms    p90 0.15ms    p99 0.40ms    max 19.77ms 
+r2 c=1 v05: rps 3608.4     latency  p50 0.26ms    p90 0.36ms    p99 0.59ms    max 7.80ms 
+r2 c=1 v06: rps 3455.6     latency  p50 0.27ms    p90 0.39ms    p99 0.81ms    max 3.50ms 
+r2 c=16 direct: rps 64656.9     latency  p50 0.18ms    p90 0.43ms    p99 1.16ms    max 31.83ms 
+r2 c=16 v05: rps 32420.2     latency  p50 0.39ms    p90 0.80ms    p99 1.97ms    max 80.92ms 
+r2 c=16 v06: rps 30985.4     latency  p50 0.39ms    p90 0.83ms    p99 2.30ms    max 81.41ms 
+== endpoints c=1 v06
+ticket: rps 3342.6     latency  p50 0.28ms    p90 0.39ms    p99 0.70ms    max 4.45ms 
+== sign in
+== busy UI
+busy r1 c=16 v06: rps 27374.1     latency  p50 0.42ms    p90 0.94ms    p99 2.94ms    max 160.57ms 
+busy r2 c=16 v06: rps 30500.5     latency  p50 0.40ms    p90 0.85ms    p99 2.27ms    max 72.42ms 
+stream bytes  3985961, skips 30
+done ) > /dev/null 2>&1
+== UI pages
+/: rps 600.5     latency  p50 1.68ms    p90 2.23ms    p99 3.22ms    max 4.72ms 
+/logs: rps 342.2     latency  p50 2.88ms    p90 3.99ms    p99 5.13ms    max 7.10ms 
+/logs?status=5xx&since=all: rps 2.4     latency  p50 347.56ms  p90 418.84ms  p99 795.48ms  max 795.48ms 
+/cost: rps 917.7     latency  p50 0.97ms    p90 1.39ms    p99 4.40ms    max 111.07ms 
+/cost?range=90d&by=key: rps 885.1     latency  p50 1.03ms    p90 1.50ms    p99 3.78ms    max 124.57ms 
+/endpoints: rps 1073.6     latency  p50 0.88ms    p90 1.31ms    p99 2.61ms    max 15.10ms 
+/endpoints/ticket: rps 863.8     latency  p50 1.14ms    p90 1.66ms    p99 2.30ms    max 9.08ms 
+/keys: rps 1292.8     latency  p50 0.77ms    p90 1.11ms    p99 1.61ms    max 6.57ms 
+/settings/pricing: rps 594.6     latency  p50 1.69ms    p90 2.28ms    p99 3.05ms    max 5.80ms 
+/policies/effective?key=bench&endpoint=ticket: rps 1663.9     latency  p50 0.60ms    p90 0.87ms    p99 1.26ms    max 4.41ms 
+== rows 1941907

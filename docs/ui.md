@@ -5,11 +5,11 @@ little plain JavaScript, its fonts and icons — no Node, no CDN, no
 request to another host. It is on by default and listens on **its own
 port, on localhost only**.
 
-The UI is being built up during v0.6; the current build has the sign-in,
-the dashboard, the request log, cost, AI Gateway endpoints with evals,
-the playground, keys, policies (guardrails, rate limits, budgets,
-providers and models), prices, the config file editor, the audit trail
-and settings.
+It covers what the YAML and the CLI do — dashboard, request log, cost,
+AI Gateway endpoints with versions and evals, a playground, keys,
+guardrails, rate limits, budgets, providers and models, prices, the
+config file itself, the audit trail and the UI's users — and every
+change it makes is written back to the YAML, checked and reversible.
 
 ## First start
 
@@ -75,6 +75,10 @@ styles, no framing, forms only to the UI. Further headers:
 `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and
 `-Resource-Policy: same-origin`. Pages are sent with `Cache-Control:
 no-store`; assets have content-hashed names and are cached for a year.
+
+Every build checks the UI from the outside with
+[pgfuzz](guardrails.md#quality-gate): 232 attacks on access, CSRF,
+sign-in, headers and reflected markup, all of which must fail.
 
 ## Configuration
 

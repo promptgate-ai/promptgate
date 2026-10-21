@@ -42,7 +42,13 @@ fallback, a guardrail finding, an endpoint route, an error.
 current filter. The page asks the log for rows newer than the last one
 once a second (server-sent events), so the live view never touches the
 request path; at most 32 live views are open at once, and they end on
-sign-out.
+sign-out. It sends at most 200 rows a second: when more arrive, it jumps
+to the newest rather than falling behind, and says so once.
+
+Filters are checked against the log row by row from the newest: a
+filter that matches often answers at once, one that matches rarely
+reads the whole time range (with two million rows, about a third of a
+second). The log keeps one index, on time, so writing stays fast.
 
 A request's page shows everything logged about it, with links to the
 requests of the same key, end user, endpoint, session or model. With

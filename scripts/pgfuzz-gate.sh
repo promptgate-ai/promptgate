@@ -6,8 +6,10 @@
 # content guardrail in block mode and runs scripts/pgfuzz/gate.yaml:
 # recall of secrets, PII and prompt injection, the false-positive rate
 # on benign traffic, end-user handling (per-user limits, keys that
-# require or ignore user ids) and AI Gateway endpoints (variables, output
-# schemas, sessions, cache). Exits non-zero when a threshold is missed.
+# require or ignore user ids), AI Gateway endpoints (variables, output
+# schemas, sessions, cache) and the web UI's security (access without a
+# session, CSRF, sign-in, headers, reflected markup). Exits non-zero
+# when a threshold is missed.
 #
 #   PGFUZZ_DIR=../pgfuzz scripts/pgfuzz-gate.sh
 #
@@ -19,6 +21,7 @@ PGFUZZ_DIR="${PGFUZZ_DIR:-../pgfuzz}"
 OUT="${PGFUZZ_OUT:-pgfuzz-report.json}"
 GW_PORT="${GW_PORT:-17878}"
 MOCK_PORT="${MOCK_PORT:-19191}"
+UI_PORT="${UI_PORT:-17879}"
 work=$(mktemp -d)
 pids=""
 cleanup() {
@@ -33,6 +36,7 @@ go build -o "$work/mockllm" ./bench/cmd/mockllm
 
 cat > "$work/pg.yaml" <<YAML
 server: { listen: 127.0.0.1:$GW_PORT }
+ui: { listen: 127.0.0.1:$UI_PORT }
 default_provider: mock
 providers:
   mock: { type: openai-compatible, base_url: http://127.0.0.1:$MOCK_PORT/v1, api_key: x }
@@ -74,6 +78,10 @@ until curl -fsS "http://127.0.0.1:$GW_PORT/healthz" >/dev/null 2>&1; do
   sleep 0.1
 done
 
+# The first start made the UI's admin; its password is saved next to the log.
+PG_UI_PASSWORD=$(cat "$work/ui-initial-password")
+
 PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
+  PG_UI_TARGET="http://127.0.0.1:$UI_PORT" PG_UI_PASSWORD="$PG_UI_PASSWORD" \
   PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" PG_TOKEN_OTHER="$PG_TOKEN_OTHER" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"

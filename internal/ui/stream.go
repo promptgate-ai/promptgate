@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +86,17 @@ func (u *UI) logStream(w http.ResponseWriter, r *http.Request, s *session) {
 			if err != nil {
 				u.opts.Log.Warn("ui: live log read failed", "err", err)
 				continue
+			}
+			if len(rows) == streamBatch {
+				// More arrived than a person can read: show the newest
+				// instead of falling ever further behind.
+				newest := f
+				newest.Follow = false
+				if rows, err = u.opts.Requests.Recent(r.Context(), newest, streamBatch); err != nil {
+					continue
+				}
+				slices.Reverse(rows)
+				fmt.Fprint(w, "event: skip\ndata: older requests skipped\n\n")
 			}
 			now := u.now()
 			for _, row := range rows {

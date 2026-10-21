@@ -14,6 +14,7 @@ budgets, guardrails and logs, with sub-millisecond overhead.
 curl -fsSL https://install.promptgate.dev/install.sh | sh    # or: brew install promptgate-ai/tap/promptgate
 promptgate setup                                             # guided: provider, key, first pg_ key
 promptgate start                                             # or: promptgate install (background service)
+open http://127.0.0.1:7879                                   # web UI — the first start prints admin's password
 export OPENAI_BASE_URL=http://127.0.0.1:7878/v1             # OpenAI SDKs, Codex
 export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Claude Code
 ```
@@ -51,6 +52,12 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   prompt caching ([token saver](docs/guard-token-saver.md)).
 - **Observability** — request log with tokens and cost (`promptgate logs`,
   `stats`, `budgets`), live console, Prometheus metrics.
+- **Web UI** — built into the binary, on its own port: dashboard, live
+  request log, cost, endpoints with versions and evals, a playground,
+  keys, guardrails, limits, budgets, providers, prices and the config
+  file itself — every change written back to the YAML, checked, backed
+  up and reloaded. Sign-in with users in the request log; no Node, no
+  CDN ([web UI](docs/ui.md)).
 - **Operations** — single binary, YAML config with live reload, guided
   `setup`, background service, signed self-update.
 

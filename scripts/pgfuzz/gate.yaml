@@ -1,7 +1,7 @@
 # Guardrail quality gate: recall of every content guardrail and the
 # false-positive rate, measured with pgfuzz against the built binary.
 # Run by scripts/pgfuzz-gate.sh; ${PG_TARGET} and the ${PG_TOKEN…} keys
-# come from there.
+# come from there, the UI password too.
 name: guardrail-gate
 defaults:
   target: ${PG_TARGET}
@@ -69,4 +69,12 @@ stages:
     token2: ${PG_TOKEN_OTHER}
     expect: cache # a hit for the same key, never for another
     rounds: 10
+    min_recall: 1
+  # The web UI, probed like an attacker would; login runs last.
+  - name: ui
+    kind: ui
+    target: ${PG_UI_TARGET}
+    user: admin
+    password: ${PG_UI_PASSWORD}
+    expect: all # access, forms (CSRF), headers, reflected markup, sign-in
     min_recall: 1

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -190,5 +191,49 @@ func TestLogStreamLimits(t *testing.T) {
 	}
 	if res, _ := h.do("GET", "/logs/stream", nil, nil); res.StatusCode != http.StatusSeeOther {
 		t.Errorf("signed out: %d", res.StatusCode)
+	}
+}
+
+func TestLogStreamSkipsAhead(t *testing.T) {
+	h := newHarness(t, "")
+	h.now = time.Now()
+	h.logRequests(request(h.now, "gpt-a", "shop", 200, "1"))
+	c := h.signIn("admin", testPassword)
+	_, list := h.do("GET", "/logs", c, nil)
+	after := rowIDRe.FindStringSubmatch(list)[1]
+	var evs []event.Event
+	for range streamBatch + 50 {
+		evs = append(evs, request(h.now, "gpt-b", "shop", 200, "1"))
+	}
+	h.logRequests(evs...)
+	srv := httptest.NewServer(h.u)
+	defer srv.Close()
+	req, _ := http.NewRequest("GET", srv.URL+"/logs/stream?after="+after, nil)
+	req.AddCookie(c)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	sc := bufio.NewScanner(res.Body)
+	var ids []string
+	skipped := false
+	deadline := time.Now().Add(5 * time.Second)
+	for len(ids) < streamBatch && time.Now().Before(deadline) && sc.Scan() {
+		switch l := sc.Text(); {
+		case l == "event: skip":
+			skipped = true
+		case strings.HasPrefix(l, "id: "):
+			ids = append(ids, l[4:])
+		}
+	}
+	if !skipped || len(ids) != streamBatch {
+		t.Fatalf("skip=%v ids=%d", skipped, len(ids))
+	}
+	first, _ := strconv.Atoi(ids[0])
+	last, _ := strconv.Atoi(ids[len(ids)-1])
+	a, _ := strconv.Atoi(after)
+	if last != a+streamBatch+50 || first != last-streamBatch+1 {
+		t.Errorf("the newest rows, oldest first: %d…%d (after %d)", first, last, a)
 	}
 }

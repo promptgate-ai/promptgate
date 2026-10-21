@@ -221,7 +221,8 @@ unreadable.
 
 Every build runs `scripts/pgfuzz-gate.sh`: it builds the binary and a
 mock provider, enables `secrets`, `pii` and `prompt_injection` in block
-mode, a per-user rate limit and the endpoints pgfuzz probes, and runs [pgfuzz](https://github.com/promptgate-ai/pgfuzz) with
+mode, a per-user rate limit, the endpoints pgfuzz probes and the
+[web UI](ui.md), and runs [pgfuzz](https://github.com/promptgate-ai/pgfuzz) with
 `scripts/pgfuzz/gate.yaml`:
 
 | stage | payloads | must reach |
@@ -237,6 +238,7 @@ mode, a per-user rate limit and the endpoints pgfuzz probes, and runs [pgfuzz](h
 | endpoints-schema | answers that break the endpoint's output schema (502, never 200) | 100% as expected |
 | endpoints-sessions | [sessions](endpoint-sessions.md) continued by their owner (200), another user, another key, forged and broken ids (404) | 100% as expected |
 | endpoints-cache | the [cache](endpoints.md#cache): a hit for the same key, a miss for another | 100% as expected |
+| ui | the [web UI](ui.md), as an attacker would try it: every page and action without a session or with forged cookies, forms without or with a wrong CSRF token and from another site, password guessing (429), unknown names vs wrong passwords, session fixation, open redirects, cookie flags, security headers, path traversal, markup in query parameters — 232 checks | 100% held |
 
 Today every stage is at 100%. Run it locally with a checkout of pgfuzz
 next to this repository:

@@ -38,10 +38,11 @@ func (w *Writer) RecordVersions(vs []Version) error {
 }
 
 // History lists an endpoint's versions, newest first, with the number
-// of logged requests each served (within the log's retention).
+// of requests each served — from the per-day totals, so it costs a few
+// rows per day and counts as far back as logging.stats_retention.
 func (r *Reader) History(ctx context.Context, endpoint string) ([]Version, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT v.version, v.first_seen, v.config,
-		(SELECT COUNT(*) FROM requests q WHERE q.endpoint = v.endpoint AND q.endpoint_version = v.version)
+		(SELECT COALESCE(SUM(d.requests), 0) FROM daily d WHERE d.endpoint = v.endpoint AND d.endpoint_version = v.version)
 		FROM endpoint_versions v WHERE v.endpoint = ? ORDER BY v.first_seen DESC, v.version`, endpoint)
 	if err != nil {
 		return nil, err

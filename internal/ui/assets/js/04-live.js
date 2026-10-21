@@ -30,6 +30,10 @@
       if (empty) empty.remove();
     });
     es.addEventListener('end', function () { es.close(); btn._es = null; set(btn, false); });
+    es.addEventListener('skip', function () {
+      if (!btn._skipNoted && window.pg && pg.toast) pg.toast('Busy: the live view shows the newest requests and skips the rest.');
+      btn._skipNoted = true;
+    });
   }
 
   function set(btn, on) {
