@@ -2,6 +2,7 @@
 {{define "header-actions"}}{{with .Page}}{{$d := .Data}}{{if not $d.New}}
 <a class="btn" href="{{link "/logs"}}?since=all&amp;key={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
 <a class="btn" href="{{link "/cost"}}?by=key&amp;range=30d">{{icon "cost" 14}}<span>Cost</span></a>
+<a class="btn" href="{{link "/policies/effective"}}?key={{$d.Name}}">{{icon "shield" 14}}<span>What applies</span></a>
 {{if not $d.Row.Inline}}
 <div class="menu">{{template "row-menu-button" "More actions"}}
   <div class="menu-panel" role="menu">

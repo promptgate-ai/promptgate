@@ -2,6 +2,7 @@
 {{define "header-actions"}}{{with .Page}}{{$d := .Data}}
 <a class="btn" href="{{link "/logs"}}?since=all&amp;endpoint={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
 <a class="btn" href="{{link "/playground"}}?endpoint={{$d.Name}}">{{icon "playground" 14}}<span>Try it</span></a>
+<a class="btn" href="{{link "/policies/effective"}}?endpoint={{$d.Name}}">{{icon "shield" 14}}<span>What applies</span></a>
 <a class="btn primary" href="{{link "/endpoints/"}}{{$d.Name}}/edit">Edit</a>
 <div class="menu">{{template "row-menu-button" "More actions"}}
   <div class="menu-panel" role="menu">

@@ -80,3 +80,4 @@ fieldset.field legend { margin-bottom: 6px; padding: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
 .checks label { display: inline-flex; align-items: center; gap: 6px; }
 .narrow-page { max-width: 820px; }
+.narrow-input { max-width: 220px; }

@@ -72,6 +72,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change what it may use, rotate, disable, enable, delete — written to
   the keys file through the checked write path. Keys in the config file
   are read-only.
+- **Web UI policies** — rate limits and budgets as tables per scope
+  (`*` included), budget time zone and gateway-wide caps; guardrails per
+  level (global, alias, endpoint, key) as checked YAML; providers and
+  model aliases as forms, keeping settings without a field and never
+  showing a plain-text API key; and **What applies**: the cascade for a
+  key, endpoint, model and end user — limits and budgets with their
+  source entry and use, merged guardrails with the level of each.
 - **`internal/configedit`** — the write path for every UI change, and a
   YAML editor by path that keeps comments, blank lines and the layout
   of unchanged lines (fuzzed), for the forms that follow.

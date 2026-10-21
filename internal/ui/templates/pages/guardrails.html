@@ -1,0 +1,40 @@
+{{/* Guardrails. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn" href="{{link "/policies/effective"}}">What applies to…</a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Policies" "Title" "Guardrails" "Desc" "Checks on every request before it reaches a provider. Overrides per alias, endpoint and key change the rules field by field — the key wins over the endpoint, the endpoint over the alias." "Page" $p}}
+<div class="page-body stack">
+  <div class="card pad stack">
+    <div class="row wrap">{{$cur := .Scope}}{{range .Overrides}}<a class="chip link{{if eq .Label $.Data.Label}} accent{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}</div>
+    <form method="get" action="{{link "/policies/guardrails"}}" class="row wrap" data-scope-form>
+      <span class="field-hint">Override for</span>
+      <select name="kind" aria-label="Scope">{{range (list "models" "endpoints" "keys")}}<option>{{.}}</option>{{end}}</select>
+      <input class="input mono narrow-input" name="name" list="guard-names" placeholder="name" aria-label="Name">
+      <datalist id="guard-names">{{range $k, $v := .Names}}{{range $v}}{{if ne . "*"}}<option value="{{.}}">{{end}}{{end}}{{end}}</datalist>
+      <button class="btn sm">Open</button>
+    </form>
+  </div>
+  {{template "form-error" .Error}}
+  {{if .Valid}}<div class="alert ok">Valid. {{if or .Removed .Added}}Review the changes below, then save.{{else}}Nothing changes.{{end}}</div>{{end}}
+  <form method="post" action="{{link "/policies/guardrails"}}" class="stack">
+    {{template "csrf" $p}}
+    <input type="hidden" name="base" value="{{.Base}}"><input type="hidden" name="scope" value="{{.Scope}}">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">{{.Label}}</h2><span class="field-hint">Empty removes {{if eq .Scope "global"}}the rules{{else}}this override{{end}}.</span></div>
+      <div class="editor short" data-editor>
+        <div class="editor-gutter" aria-hidden="true"></div><pre class="editor-hl" aria-hidden="true"></pre>
+        <textarea name="content" class="editor-input" spellcheck="false" autocapitalize="off" wrap="off" aria-label="Rules" placeholder="secrets: {action: block}">{{.Content}}</textarea>
+      </div>
+    </div>
+    <div class="row wrap">
+      <button type="submit" name="action" value="preview" class="btn">Check and show changes</button>
+      <button type="submit" name="action" value="save" class="btn primary" data-save>Save and reload</button>
+      <span class="field-hint">Guards: {{range $i, $g := .Guards}}{{if $i}}, {{end}}<code>{{$g}}</code>{{end}} — options in docs/guardrails.md.</span>
+    </div>
+  </form>
+  {{if .Diff}}<div class="card"><div class="card-head"><h2 class="card-title grow">Changes to the config file</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>{{template "diff" .Diff}}</div>{{end}}
+</div>
+{{- end}}
+{{end}}

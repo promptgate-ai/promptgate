@@ -106,6 +106,7 @@ var done = map[string]string{
 	"key_deleted":  "Deleted. Clients using it get 401 from now on.",
 	"key_disabled": "Disabled — requests with it get 401 until it is enabled.",
 	"key_enabled":  "Enabled.",
+	"policy":       "Saved — the gateway applies it to the next request.",
 }
 
 var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
@@ -160,6 +161,15 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /keys/{name}", u.authed(u.keyDetail))
 	mux.Handle("POST /keys/{name}", u.authed(u.keySave))
 	mux.Handle("POST /keys/{name}/{action}", u.authed(u.keyAction))
+	mux.Handle("GET /policies/effective", u.authed(u.effectivePage))
+	mux.Handle("GET /policies/guardrails", u.authed(u.guardrails))
+	mux.Handle("POST /policies/guardrails", u.authed(u.guardrailsSave))
+	mux.Handle("GET /policies/providers", u.authed(u.providersPage))
+	mux.Handle("POST /policies/providers", u.authed(u.providersSave))
+	mux.Handle("GET /policies/limits", u.authed(u.limitsPage))
+	mux.Handle("POST /policies/limits", u.authed(u.limitsSave))
+	mux.Handle("GET /policies/budgets", u.authed(u.budgetsPage))
+	mux.Handle("POST /policies/budgets", u.authed(u.budgetsSave))
 	mux.Handle("GET /config", u.authed(u.configEditor))
 	mux.Handle("POST /config", u.authed(u.configSave))
 	mux.Handle("GET /logs/stream", u.authed(u.logStream))

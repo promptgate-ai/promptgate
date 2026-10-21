@@ -25,6 +25,14 @@ var nav = []navSection{
 		{Key: "logs", Label: "Logs", Icon: "logs", Path: "/logs"},
 		{Key: "cost", Label: "Cost", Icon: "cost", Path: "/cost"},
 	}},
-	{Label: "Security", Items: []navItem{{Key: "keys", Label: "Keys", Icon: "tokens", Path: "/keys"}}},
-	{Label: "Settings", Items: []navItem{{Key: "config", Label: "Config file", Icon: "file", Path: "/config"}}},
+	{Label: "Security", Items: []navItem{
+		{Key: "keys", Label: "Keys", Icon: "tokens", Path: "/keys"},
+		{Key: "guardrails", Label: "Guardrails", Icon: "shield", Path: "/policies/guardrails"},
+		{Key: "limits", Label: "Rate limits", Icon: "metrics", Path: "/policies/limits"},
+		{Key: "budgets", Label: "Budgets", Icon: "cost", Path: "/policies/budgets"},
+	}},
+	{Label: "Settings", Items: []navItem{
+		{Key: "providers", Label: "Providers & models", Icon: "providers", Path: "/policies/providers"},
+		{Key: "config", Label: "Config file", Icon: "file", Path: "/config"},
+	}},
 }

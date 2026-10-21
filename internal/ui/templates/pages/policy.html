@@ -1,0 +1,52 @@
+{{/* Rate limits and budgets. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn" href="{{link "/policies/effective"}}">What applies to…</a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{$limits := eq .Kind "limits"}}
+{{template "page-header" dict "Eyebrow" "Policies" "Title" $p.Title "Desc" (or (and $limits "Requests per time, as a token bucket per name. * applies to every name of a scope without its own entry.") "Spend caps per day and month; requests over a cap get 402. * applies to every name of a scope without its own entry.") "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .Valid}}<div class="alert ok">Valid. {{if or .Removed .Added}}Review the changes below, then save.{{else}}Nothing changes.{{end}}</div>{{end}}
+  <form method="post" action="{{link "/policies/"}}{{.Kind}}" class="stack">
+    {{template "csrf" $p}}
+    <input type="hidden" name="base" value="{{.Base}}">
+    {{if not $limits}}
+    <div class="card pad stack">
+      <div class="grid cols-4">
+        <label class="field"><span class="field-label">Time zone</span><input class="input mono" name="timezone" value="{{.Timezone}}" placeholder="UTC"><span class="field-hint">Where days and months start.</span></label>
+      </div>
+      <div class="field-label">The whole gateway</div>
+      <div class="grid cols-4">{{$t := .Total}}{{range .Cols}}<label class="field"><span class="field-hint">{{.Label}}</span><input class="input" name="total_{{.Key}}" value="{{index $t .Key}}" inputmode="decimal"></label>{{end}}</div>
+    </div>
+    {{end}}
+    {{$cols := .Cols}}
+    {{range .Tables}}{{$scope := .Key}}
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">{{.Label}}</h2><span class="micro">{{.Hint}}</span><button type="button" class="btn sm" data-add-row="row-{{.Key}}">{{icon "plus" 12}}<span>Add</span></button></div>
+      <div class="table-wrap"><table class="table vars">
+        <thead><tr><th>Name</th>{{range $cols}}<th>{{.Label}}</th>{{end}}<th></th></tr></thead>
+        <tbody data-rows="row-{{.Key}}">{{range .Rows}}{{template "scope-row" dict "Scope" $scope "Cols" $cols "Row" .}}{{end}}</tbody>
+      </table></div>
+      <template id="row-{{.Key}}">{{template "scope-row" dict "Scope" $scope "Cols" $cols "Row" (dict)}}</template>
+      <datalist id="names-{{.Key}}">{{range .Names}}<option value="{{.}}">{{end}}</datalist>
+    </div>
+    {{end}}
+    <div class="row wrap">
+      <button type="submit" name="action" value="preview" class="btn">Check and show changes</button>
+      <button type="submit" name="action" value="save" class="btn primary">Save and reload</button>
+    </div>
+  </form>
+  {{if .Diff}}<div class="card"><div class="card-head"><h2 class="card-title grow">Changes to the config file</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>{{template "diff" .Diff}}</div>{{end}}
+</div>
+{{- end}}
+{{end}}
+
+{{define "scope-row"}}{{$row := .Row}}
+<tr>
+  <td><input type="hidden" name="row_scope" value="{{.Scope}}"><input class="input mono" name="row_name" value="{{index $row "name"}}" list="names-{{.Scope}}" aria-label="Name"></td>
+  {{range .Cols}}<td><input class="input mono" name="row_{{.Key}}" value="{{index $row .Key}}" placeholder="{{.Placeholder}}" aria-label="{{.Label}}"></td>{{end}}
+  <td><button type="button" class="btn ghost icon" data-remove-row aria-label="Remove">{{icon "trash" 13}}</button></td>
+</tr>
+{{end}}

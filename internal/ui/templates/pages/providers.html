@@ -1,0 +1,43 @@
+{{/* Providers and model aliases. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Policies" "Title" "Providers & models" "Desc" "Upstreams inherit from the built-in preset of their name; model aliases give a provider:model a short name, with fallbacks when it fails." "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .Valid}}<div class="alert ok">Valid. {{if or .Removed .Added}}Review the changes below, then save.{{else}}Nothing changes.{{end}}</div>{{end}}
+  {{with .Inline}}<div class="alert warn">The API key of {{range $i, $n := .}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}} is written into the config file. It is never shown here — an empty field keeps it. Better: <code>api_key: ${NAME}</code>, with the key in the environment.</div>{{end}}
+  <form method="post" action="{{link "/policies/providers"}}" class="stack">
+    {{template "csrf" $p}}
+    <input type="hidden" name="base" value="{{.Base}}">
+    {{template "entry-table" dict "T" .Providers "Cols" .PCols "Hint" "Headers and other settings written in the file are kept."}}
+    {{template "entry-table" dict "T" .Aliases "Cols" .ACols "Hint" "System prompts, params and fallback_on written in the file are kept."}}
+    <datalist id="names-providers">{{range .Presets}}<option value="{{.}}">{{end}}</datalist>
+    <div class="row wrap">
+      <button type="submit" name="action" value="preview" class="btn">Check and show changes</button>
+      <button type="submit" name="action" value="save" class="btn primary">Save and reload</button>
+    </div>
+  </form>
+  {{if .Diff}}<div class="card"><div class="card-head"><h2 class="card-title grow">Changes to the config file</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>{{template "diff" .Diff}}</div>{{end}}
+</div>
+{{- end}}
+{{end}}
+
+{{define "entry-table"}}{{$t := .T}}{{$cols := .Cols}}
+<div class="card">
+  <div class="card-head"><h2 class="card-title grow">{{$t.Label}}</h2><span class="micro">{{.Hint}}</span><button type="button" class="btn sm" data-add-row="row-{{$t.Key}}">{{icon "plus" 12}}<span>Add</span></button></div>
+  <div class="table-wrap"><table class="table vars">
+    <thead><tr><th>Name</th>{{range $cols}}<th>{{.Label}}</th>{{end}}<th></th></tr></thead>
+    <tbody data-rows="row-{{$t.Key}}">{{range $t.Rows}}{{template "entry-row" dict "Scope" $t.Key "Cols" $cols "Row" .}}{{end}}</tbody>
+  </table></div>
+  <template id="row-{{$t.Key}}">{{template "entry-row" dict "Scope" $t.Key "Cols" $cols "Row" (dict)}}</template>
+</div>
+{{end}}
+
+{{define "entry-row"}}{{$row := .Row}}
+<tr>
+  <td><input type="hidden" name="row_scope" value="{{.Scope}}"><input class="input mono" name="row_name" value="{{index $row "name"}}" {{if eq .Scope "providers"}}list="names-providers"{{end}} aria-label="Name"></td>
+  {{range .Cols}}<td>{{if and (eq .Key "api_key") (index $row "inline")}}<input class="input mono" type="password" name="row_api_key" value="" placeholder="(set in the file — kept)" autocomplete="off" aria-label="API key">{{else}}<input class="input mono" name="row_{{.Key}}" value="{{index $row .Key}}" placeholder="{{.Placeholder}}" aria-label="{{.Label}}">{{end}}</td>{{end}}
+  <td><button type="button" class="btn ghost icon" data-remove-row aria-label="Remove">{{icon "trash" 13}}</button></td>
+</tr>
+{{end}}
