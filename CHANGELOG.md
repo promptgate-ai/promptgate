@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- MCP protocol core (`internal/mcp`, groundwork for the MCP gateway):
+  JSON-RPC 2.0 messages decoded strictly (case-sensitive members,
+  duplicate names and broken UTF-8 refused, so a message can't mean one
+  thing to PromptGate and another to the server behind it), both
+  protocol eras — 2026-07-28 with per-request `_meta` and the
+  `Mcp-Method`/`Mcp-Name` headers, and the legacy `initialize` versions
+  2025-11-25, 2025-06-18 and 2025-03-26 — header encoding and
+  validation, and detection of an upstream server's era. Fuzzed; no new
+  dependency (`encoding/json/v2` from the standard library).
+
 ## [0.6.0] - 2026-10-21
 
 The web UI release: everything the YAML and the CLI do, in a browser,
