@@ -50,7 +50,7 @@ func TestRequestLog(t *testing.T) {
 	for i, w := range want {
 		e := got[i]
 		if e.Route != w.route || e.Provider != w.server || e.Model != w.name || e.Status != w.status ||
-			e.Surface != event.SurfaceMCP || e.Key != "full" || e.Duration <= 0 {
+			e.Surface != event.SurfaceMCP || e.Key != "full" || e.Duration < 0 { // Windows clocks may round a fast call to 0
 			t.Errorf("event %d = %+v, want %+v", i, e, w)
 		}
 	}
