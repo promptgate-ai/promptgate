@@ -137,7 +137,8 @@ func run(outs []string, check bool) error {
 		if err != nil {
 			return err
 		}
-		fontTexts[i] = strings.TrimSpace(string(b))
+		// A Windows checkout may turn the files' line breaks into CRLF.
+		fontTexts[i] = strings.TrimSpace(strings.ReplaceAll(string(b), "\r\n", "\n"))
 	}
 	want := render(mods, texts, fontTexts)
 	for _, out := range outs {

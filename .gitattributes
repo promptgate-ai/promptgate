@@ -3,3 +3,5 @@
 THIRD_PARTY_NOTICES.md text eol=lf
 internal/notices/THIRD_PARTY_NOTICES.md text eol=lf
 internal/guard/builtin/secrets.json text eol=lf
+# The font licenses are copied into the notices, so they stay LF too.
+internal/ui/licenses/*.txt text eol=lf
