@@ -47,46 +47,57 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 	if s == nil {
 		return res, nil
 	}
-	for _, g := range s.guards {
-		if g.pre == nil {
-			continue
-		}
-		if kind, msg := g.pre.Precheck(r); kind != "" && res.flag(g, kind, 1, msg, "") {
-			return res, nil
-		}
-	}
-	if !s.content || len(body) == 0 {
-		return res, nil
-	}
-	if s.prepared {
-		if blocked, err := s.prepare(body, r, &res); blocked || err != nil {
-			return res, err
-		}
-	}
 	var att func(Attachment) (string, bool)
 	if s.attach != nil {
 		att = func(a Attachment) (string, bool) { return s.attachment(a, r, &res) }
 	}
-	out, err := walk(body, func(text, role string) (string, bool) {
+	collect := func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error) { return walk(doc, fn, nil) }
+	rewrite := func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error) { return walk(doc, fn, att) }
+	return s.inspect(body, r, &res, true, collect, rewrite)
+}
+
+// walkFunc visits a document's content strings with their roles.
+type walkFunc func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error)
+
+// inspect runs the guards; collect reads the strings for preparers,
+// rewrite is the pass that masks and reads attachments.
+func (s *Set) inspect(body []byte, r *Request, res *Result, request bool, collect, rewrite walkFunc) (Result, error) {
+	for _, g := range s.guards {
+		if g.pre == nil || !request {
+			continue
+		}
+		if kind, msg := g.pre.Precheck(r); kind != "" && res.flag(g, kind, 1, msg, "") {
+			return *res, nil
+		}
+	}
+	if !s.content || len(body) == 0 {
+		return *res, nil
+	}
+	if s.prepared {
+		if blocked, err := s.prepare(body, r, res, collect); blocked || err != nil {
+			return *res, err
+		}
+	}
+	out, err := rewrite(body, func(text, role string) (string, bool) {
 		if res.Blocked != nil {
 			return "", false
 		}
-		return s.scan(text, role, "", &res, r)
-	}, att)
+		return s.scan(text, role, "", res, r)
+	})
 	if err != nil || res.Blocked != nil {
-		return res, err
+		return *res, err
 	}
 	res.Body = out
 	for _, g := range s.guards {
-		if g.size == nil {
+		if g.size == nil || !request {
 			continue
 		}
 		if kind, msg := g.size.CheckSize(r.Chars); kind != "" && res.flag(g, kind, 1, msg, "") {
 			res.Body, res.Rewritten = body, false
-			return res, nil
+			return *res, nil
 		}
 	}
-	return res, nil
+	return *res, nil
 }
 
 // scan runs the content guards over one string: transformers first,

@@ -36,13 +36,13 @@ type Failure struct {
 // prepare runs the preparers: one walk collects the content strings,
 // then each preparer gets those of its roles. It reports whether the
 // request is blocked.
-func (s *Set) prepare(body []byte, r *Request, res *Result) (bool, error) {
+func (s *Set) prepare(body []byte, r *Request, res *Result, walkDoc walkFunc) (bool, error) {
 	type item struct{ text, role string }
 	var items []item
-	if _, err := walk(body, func(text, role string) (string, bool) {
+	if _, err := walkDoc(body, func(text, role string) (string, bool) {
 		items = append(items, item{text, role})
 		return "", false
-	}, nil); err != nil {
+	}); err != nil {
 		return false, err
 	}
 	for _, g := range s.guards {

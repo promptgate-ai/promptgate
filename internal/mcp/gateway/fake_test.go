@@ -91,11 +91,20 @@ func (u *upstreamServer) serve(w http.ResponseWriter, r *http.Request) {
 		res = `{"tools":[` + tools + `]` + extra + `}`
 	case mcp.MethodToolsCall:
 		var p struct {
-			Name string         `json:"name"`
-			Meta map[string]any `json:"_meta"`
+			Name      string         `json:"name"`
+			Arguments jsontext.Value `json:"arguments"`
+			Meta      map[string]any `json:"_meta"`
 		}
 		_ = json.Unmarshal(m.Params, &p)
 		switch {
+		case p.Name == "echo": // the arguments as the server got them
+			text, _ := json.Marshal(string(p.Arguments))
+			u.reply(w, mustResult(m.ID, `{"content":[{"type":"text","text":`+string(text)+`}]}`))
+			return
+		case p.Name == "leak":
+			u.reply(w, mustResult(m.ID, `{"content":[{"type":"text","text":"falcon plans, write to jane.doe@example.org"},`+
+				`{"type":"image","data":"ZmFsY29u","mimeType":"image/png"}],"structuredContent":{"note":"falcon"}}`))
+			return
 		case p.Name == "hang":
 			<-r.Context().Done()
 			return

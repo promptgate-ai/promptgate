@@ -87,6 +87,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JSON-RPC error `-32029` with `retryAfter` and never reaches the server.
 - `promptgate replay` and the playground refuse MCP rows instead of
   sending them to a model.
+- Guardrails on MCP traffic, both directions, with the existing guards:
+  arguments count as role `assistant`, everything a server returns as
+  role `tool`, so a guard covers MCP where it covers those roles in
+  model traffic. `block` refuses arguments with JSON-RPC error `-32001`
+  before the server is called and turns a blocked tool result into an
+  `isError` result with the reason; `mask` and `redact` rewrite them,
+  redacted arguments are restored in the result (and `Mcp-Param-*`
+  headers carry only the token). Request rules (`ip_allowlist`,
+  `time_window`, `length`) apply to MCP calls. Levels: global →
+  `guardrails.mcp.<server>` → key. *What applies* in the web UI takes an
+  MCP server.
 
 ### Fixed
 

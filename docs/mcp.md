@@ -133,10 +133,54 @@ guardrails:
     files: { pii: { action: redact } }       # per server, the key's rules still win
 ```
 
+See [Guardrails](#guardrails) for what the rules do with tool calls.
+
 Limits on MCP servers protect the server: they count calls from every
 key together, like provider limits. A call over one gets JSON-RPC error
 `-32029` with `retryAfter` (seconds) in its data; the server never sees
 it. A tool limit and its server's limit are both taken, or neither.
+
+## Guardrails
+
+The [guardrails](guardrails.md) inspect MCP traffic in both directions,
+with the same guards and settings as model traffic:
+
+- **What the agent sends** — a tool's or prompt's arguments — counts as
+  content of role `assistant`: the model wrote it. Request rules
+  (`ip_allowlist`, `time_window`, `length`) apply too, also to
+  `resources/read`.
+- **What a server returns** — tool results (text, embedded resources,
+  `structuredContent`), prompts and resources — counts as role `tool`.
+  Binary data, media types and `_meta` are not read.
+
+So a guard covers MCP exactly where it covers those roles in model
+requests. `secrets` and `pii` read every role and so both directions out
+of the box. `prompt_injection` and `keywords` read `user` content by
+default; instructions planted in tool results — the main risk of MCP —
+are caught once you add `tool`:
+
+```yaml
+guardrails:
+  secrets: { action: block }
+  mcp:
+    files:                                   # reads untrusted documents
+      prompt_injection: { roles: [user, tool] }
+      pii: { action: redact }
+```
+
+| action | arguments | results |
+|---|---|---|
+| `block` | JSON-RPC error `-32001`; the server is never called | a tool result with `isError` and the reason (the model learns why); for prompts and resources error `-32001` |
+| `mask` | the server gets `[EMAIL]` | the agent gets `[EMAIL]` |
+| `redact` | the server gets `[[EMAIL_001]]`; the agent gets the original back wherever the result repeats it — also in `Mcp-Param-*` headers the server sees only the token | like `mask`, with tokens |
+| `log` | logged, passed on | logged, passed on |
+
+Results are inspected whole; they are bounded by `mcp.max_result_bytes`
+anyway. Levels: global → `guardrails.mcp.<server>` → the key's rules.
+The web UI's *What applies* page shows the merged rules for a key and an
+MCP server. Findings are in the request log's guard column and in
+`promptgate_guardrail_findings_total`. Not inspected yet: tool
+descriptions in `tools/list` and progress messages.
 
 ## Logs, stats and metrics
 

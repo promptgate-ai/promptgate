@@ -189,6 +189,26 @@ func TestEffective(t *testing.T) {
 	}
 }
 
+func TestEffectiveMCP(t *testing.T) {
+	h, _, _, c := policyHarness(t, "keys:\n  - {name: shop, hash: HASH, mcp: [docs/search]}\n  - {name: ops, hash: HASH, mcp: [other]}\n"+
+		"mcp:\n  servers:\n    docs: {url: \"https://docs.example/mcp\"}\n    other: {url: \"https://other.example/mcp\"}\n"+
+		"limits:\n  mcp: {\"*\": 100/m, docs/search: 5/m}\n"+
+		"guardrails:\n  pii: {action: mask}\n  mcp:\n    docs: {pii: {action: redact}}\n  keys:\n    shop: {secrets: {}}\n")
+	_, body := h.do("GET", "/policies/effective?key=shop&mcp=docs", c, nil)
+	for _, want := range []string{`<option selected>docs</option>`, "arguments count as assistant, results as tool", "docs/search",
+		"100/m", "5/m", "every request → MCP server docs", "action: redact", "No budget applies"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if _, body = h.do("GET", "/policies/effective?key=ops&mcp=docs", c, nil); !strings.Contains(body, "may not use docs") {
+		t.Error("a key without access to the server")
+	}
+	if _, body = h.do("GET", "/policies/effective?mcp=ghost", c, nil); !strings.Contains(body, "There is no MCP server ghost") {
+		t.Error("unknown server")
+	}
+}
+
 func TestGuardrailsKeepMCPOverrides(t *testing.T) {
 	h, path, form, c := policyHarness(t, "mcp:\n  servers:\n    docs: {url: \"https://docs.example/mcp\"}\n"+
 		"guardrails:\n  secrets: {action: block}\n  mcp:\n    docs: {pii: {action: redact}}\n")

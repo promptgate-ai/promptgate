@@ -19,7 +19,9 @@ import (
 // alias and end user — the cascade resolved.
 type effective struct {
 	Key, Endpoint, Model, User string
+	MCP                        string // an MCP server: a call through the MCP gateway
 	Keys, Endpoints, Models    []string
+	MCPServers                 []string
 	Facts                      [][2]string
 	Limits, Budgets            []appliedRule
 	Guards                     []appliedGuard
@@ -39,7 +41,12 @@ func (u *UI) effectivePage(w http.ResponseWriter, r *http.Request, s *session) {
 	snap := u.opts.Snapshot()
 	cfg := snap.Config
 	q := r.URL.Query()
-	e := effective{Key: q.Get("key"), Endpoint: q.Get("endpoint"), Model: q.Get("model"), User: strings.TrimSpace(q.Get("user"))}
+	e := effective{Key: q.Get("key"), Endpoint: q.Get("endpoint"), Model: q.Get("model"), User: strings.TrimSpace(q.Get("user")),
+		MCP: q.Get("mcp")}
+	for n := range cfg.MCP.Servers {
+		e.MCPServers = append(e.MCPServers, n)
+	}
+	slices.Sort(e.MCPServers)
 	for _, k := range cfg.Keys {
 		e.Keys = append(e.Keys, k.Name)
 	}
@@ -50,6 +57,11 @@ func (u *UI) effectivePage(w http.ResponseWriter, r *http.Request, s *session) {
 		e.Models = append(e.Models, n)
 	}
 	slices.Sort(e.Models)
+	if e.MCP != "" {
+		u.effectiveMCP(&e, cfg)
+		u.render(w, r, s, http.StatusOK, "effective", page{Title: "What applies", Active: "guardrails", Data: e})
+		return
+	}
 	if ep, ok := snap.Endpoints.Get(e.Endpoint); ok && e.Model == "" {
 		e.Model = ep.Config.Model // the endpoint's model decides
 	}
@@ -140,13 +152,56 @@ func (u *UI) effectiveBudgets(r *http.Request, e *effective, names map[string]st
 	return nil
 }
 
+// effectiveMCP is what applies to a call through the MCP gateway: the
+// key's MCP access, limits.mcp of the server, and the guardrails
+// layered global → server → key. Model, endpoint and user don't apply.
+func (u *UI) effectiveMCP(e *effective, cfg *config.Config) {
+	sc, ok := cfg.MCP.Servers[e.MCP]
+	if !ok {
+		e.Problem = "There is no MCP server " + e.MCP + "."
+		return
+	}
+	e.Facts = append(e.Facts, [2]string{"MCP server", map[bool]string{true: "disabled — its tools are not served", false: "active"}[sc.Disabled]},
+		[2]string{"Content roles", "arguments count as assistant, results as tool"})
+	if e.Key != "" {
+		if i := slices.IndexFunc(cfg.Keys, func(k config.Key) bool { return k.Name == e.Key }); i >= 0 {
+			k := cfg.Keys[i]
+			e.Facts = append(e.Facts, [2]string{"Key MCP access", allOr(k.MCP)})
+			uses := len(k.MCP) == 0 || slices.ContainsFunc(k.MCP, func(m string) bool { return m == e.MCP || strings.HasPrefix(m, e.MCP+"/") })
+			if !uses {
+				e.Problem = "This key may not use " + e.MCP + ": agents with it don't see its tools."
+			}
+		} else {
+			e.Problem = "There is no key " + e.Key + "."
+		}
+	}
+	if lim, entry, ok := applying(cfg.Limits.MCP, e.MCP); ok {
+		e.Limits = append(e.Limits, appliedRule{Scope: "mcp", Entry: entry, Value: lim.Requests.String()})
+	}
+	for name, lim := range cfg.Limits.MCP {
+		if strings.HasPrefix(name, e.MCP+"/") {
+			e.Limits = append(e.Limits, appliedRule{Scope: "mcp tool", Entry: name, Value: lim.Requests.String()})
+		}
+	}
+	slices.SortFunc(e.Limits, func(a, b appliedRule) int { return strings.Compare(a.Entry, b.Entry) })
+	g := cfg.Guardrails
+	u.layerGuards(e, []guardLayer{{"every request", g.Rules}, {"MCP server " + e.MCP, g.MCP[e.MCP]}, {"key " + e.Key, g.Keys[e.Key]}})
+}
+
+// guardLayer is one level of guardrails, named for the page.
+type guardLayer struct {
+	name  string
+	rules config.GuardRules
+}
+
 // effectiveGuards layers the guardrails like the gateway does — global,
 // alias, endpoint, key — and notes where each guard's settings come from.
 func (u *UI) effectiveGuards(e *effective, g config.Guardrails) {
-	layers := []struct {
-		name  string
-		rules config.GuardRules
-	}{{"every request", g.Rules}, {"alias " + e.Model, g.Models[e.Model]}, {"endpoint " + e.Endpoint, g.Endpoints[e.Endpoint]}, {"key " + e.Key, g.Keys[e.Key]}}
+	u.layerGuards(e, []guardLayer{{"every request", g.Rules}, {"alias " + e.Model, g.Models[e.Model]},
+		{"endpoint " + e.Endpoint, g.Endpoints[e.Endpoint]}, {"key " + e.Key, g.Keys[e.Key]}})
+}
+
+func (u *UI) layerGuards(e *effective, layers []guardLayer) {
 	var rules []config.GuardRules
 	from := map[string][]string{}
 	for _, l := range layers {

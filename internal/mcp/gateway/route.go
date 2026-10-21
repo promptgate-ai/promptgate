@@ -37,14 +37,25 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 	if err != nil {
 		return fail(mcp.CodeInvalidParams, "invalid params: %v", err)
 	}
-	h, ok := g.paramHeaders(ctx, rq, srv, tool, p.Arguments)
+	gd, rej := g.guards(ctx, rq, server)
+	if rej != nil {
+		return rej
+	}
+	if gd != nil {
+		if params, rej = gd.args(c, params, "arguments"); rej != nil {
+			return rej
+		}
+	}
+	// From the arguments as the server gets them: a redacted value must
+	// not reach it through a header either.
+	h, ok := g.paramHeaders(ctx, rq, srv, tool, member(params, "arguments"))
 	if !ok {
 		return fail(mcp.CodeInvalidParams, "Unknown tool: %s", p.Name)
 	}
 	if rej := g.admit(rq, c, server, tool); rej != nil {
 		return rej
 	}
-	return g.forward(ctx, rq, c, srv, mcp.MethodToolsCall, params, h)
+	return gd.done(c, mcp.MethodToolsCall, g.forward(ctx, rq, c, srv, mcp.MethodToolsCall, params, h))
 }
 
 // getPrompt routes prompts/get <server><sep><prompt>.
@@ -64,10 +75,19 @@ func (g *Gateway) getPrompt(ctx context.Context, rq *req, c *call, m *mcp.Messag
 	if err != nil {
 		return fail(mcp.CodeInvalidParams, "invalid params: %v", err)
 	}
+	gd, rej := g.guards(ctx, rq, server)
+	if rej != nil {
+		return rej
+	}
+	if gd != nil {
+		if params, rej = gd.args(c, params, "arguments"); rej != nil {
+			return rej
+		}
+	}
 	if rej := g.admit(rq, c, server, ""); rej != nil {
 		return rej
 	}
-	return g.forward(ctx, rq, c, srv, mcp.MethodPromptsGet, params, nil)
+	return gd.done(c, mcp.MethodPromptsGet, g.forward(ctx, rq, c, srv, mcp.MethodPromptsGet, params, nil))
 }
 
 // readResource routes resources/read by URI. Resource URIs keep the
@@ -92,10 +112,19 @@ func (g *Gateway) readResource(ctx context.Context, rq *req, c *call, m *mcp.Mes
 		return mcp.NewError(nil, mcp.Errorf(mcp.CodeResourceNotFound, "Resource not found").WithData(map[string]string{"uri": p.URI}))
 	}
 	c.server = srv.Name
+	gd, rej := g.guards(ctx, rq, srv.Name)
+	if rej != nil {
+		return rej
+	}
+	if gd != nil {
+		if _, rej = gd.args(c, m.Params, ""); rej != nil {
+			return rej
+		}
+	}
 	if rej := g.admit(rq, c, srv.Name, ""); rej != nil {
 		return rej
 	}
-	return g.forward(ctx, rq, c, srv, mcp.MethodResourcesRead, m.Params, nil)
+	return gd.done(c, mcp.MethodResourcesRead, g.forward(ctx, rq, c, srv, mcp.MethodResourcesRead, m.Params, nil))
 }
 
 func (g *Gateway) resourceServer(ctx context.Context, rq *req, uri string) (servers.Server, bool) {

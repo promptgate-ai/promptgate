@@ -112,6 +112,10 @@ field**:
    endpoint](endpoints.md)
 4. `guardrails.keys.<key>.<guard>` — requests with that `pg_` key
 
+Calls through the [MCP gateway](mcp.md#guardrails) layer the global
+rules, `guardrails.mcp.<server>` and the key's; aliases and endpoints
+don't apply to them.
+
 A list such as `words` is replaced, not extended. A scope can switch a
 guard off (`enabled: false`) or on with its own settings. Guardrails
 apply before routing, so every provider and fallback receives the same

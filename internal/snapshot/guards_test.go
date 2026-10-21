@@ -68,6 +68,38 @@ func TestGuardsCascade(t *testing.T) {
 	}
 }
 
+func TestGuardsForMCP(t *testing.T) {
+	snap, err := guardsSnapshot(t, config.Guardrails{
+		Rules:  config.GuardRules{"keywords": {"words": []any{"x"}}},
+		Models: map[string]config.GuardRules{"fast": {"keywords": {"action": "mask"}}},
+		MCP:    map[string]config.GuardRules{"files": {"keywords": {"action": "log"}}, "docs": {"secrets": {}}},
+		Keys:   map[string]config.GuardRules{"ci": {"keywords": {"action": "mask"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := snap.Guards
+	for _, c := range []struct{ server, key, want string }{
+		{"github", "", "keywords/block"},
+		{"files", "", "keywords/log"},
+		{"files", "ci", "keywords/mask"}, // the key wins over the server
+		{"docs", "", "keywords/block secrets/block"},
+	} {
+		s, err := g.ForMCP(c.server, c.key)
+		if err != nil || actions(s) != c.want {
+			t.Errorf("ForMCP(%q,%q) = %q %v, want %q", c.server, c.key, actions(s), err, c.want)
+		}
+	}
+	if _, err := guardsSnapshot(t, config.Guardrails{MCP: map[string]config.GuardRules{"files": {"nope": {}}}}); err == nil ||
+		!strings.Contains(err.Error(), "guardrails.mcp.files.nope") {
+		t.Errorf("a broken MCP override fails the build: %v", err)
+	}
+	var none *Guards
+	if s, err := none.ForMCP("x", ""); s != nil || err != nil {
+		t.Error("no guards, no set")
+	}
+}
+
 func TestGuardsEmptyAndErrors(t *testing.T) {
 	snap, err := guardsSnapshot(t, config.Guardrails{})
 	if err != nil || !snap.Guards.Empty() {

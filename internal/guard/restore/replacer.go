@@ -13,6 +13,15 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/llm"
 )
 
+// Bytes returns b with every token of v replaced by its value, for a
+// buffered JSON answer; b itself when there is nothing to restore.
+func Bytes(v *guard.Vault, b []byte) []byte {
+	if len(v.Pairs()) == 0 || !bytes.Contains(b, []byte("[[")) {
+		return b
+	}
+	return newReplacer(v).replaceAll(nil, b)
+}
+
 // replacer swaps complete tokens for their values. Values are JSON-
 // escaped: tokens appear inside JSON strings.
 type replacer struct {

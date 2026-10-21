@@ -65,10 +65,13 @@ func newMCPCallCommand(app *App) *cobra.Command {
 }
 
 func (a *App) callTool(ctx context.Context, snap *snapshot.Snapshot, cfg config.MCP, name string, args jsontext.Value, asJSON bool) error {
-	set := servers.New(proxy.NewPool(), nil)
+	pool := proxy.NewPool()
+	defer pool.Close()
+	set := servers.New(pool, nil)
 	defer set.Close()
 	set.Apply(cfg)
-	gw := mcpgateway.New(mcpgateway.Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set})
+	gw := mcpgateway.New(mcpgateway.Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set,
+		GuardLLM: guardLLM(pool)})
 	params := map[string]any{"name": name, "arguments": args, "_meta": map[string]string{mcp.MetaProgressToken: "cli"}}
 	m, err := mcp.NewRequest(mcp.IntID(1), mcp.MethodToolsCall, params)
 	if err != nil {

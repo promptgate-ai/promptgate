@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 
@@ -19,6 +20,7 @@ import (
 // req is one agent request as the gateway handles it.
 type req struct {
 	key    *auth.Key
+	ip     netip.Addr // the agent's address, for ip_allowlist
 	snap   *snapshot.Snapshot
 	era    mcp.Era
 	sess   *session // legacy only

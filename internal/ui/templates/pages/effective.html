@@ -10,6 +10,7 @@
     <label class="field"><span class="field-label">Endpoint</span><select name="endpoint"><option value="">(none)</option>{{range .Endpoints}}<option{{if eq . $ep}} selected{{end}}>{{.}}</option>{{end}}</select></label>
     <label class="field"><span class="field-label">Model</span><input class="input mono" name="model" value="{{$m}}" list="eff-models" placeholder="alias or provider:model"><datalist id="eff-models">{{range .Models}}<option value="{{.}}">{{end}}</datalist></label>
     <label class="field"><span class="field-label">End user</span><input class="input" name="user" value="{{.User}}"></label>
+    {{if .MCPServers}}{{$mcp := .MCP}}<label class="field"><span class="field-label">MCP server</span><select name="mcp"><option value="">(a model request)</option>{{range .MCPServers}}<option{{if eq . $mcp}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
     <div class="filter-actions"><button class="btn primary">Show</button></div>
   </form>
   {{with .Problem}}<div class="alert err">{{.}}</div>{{end}}

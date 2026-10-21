@@ -18,7 +18,9 @@ import (
 	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
@@ -33,6 +35,9 @@ type Options struct {
 	// Observe receives one event per request (the request log, console
 	// and metrics); may be nil.
 	Observe event.Observer
+	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
+	// nil leaves them to their failure policy.
+	GuardLLM func(*snapshot.Snapshot) guard.LLM
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
@@ -86,7 +91,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, nil, mcp.Errorf(mcp.CodeParseError, "parse error"), http.StatusBadRequest)
 		return
 	}
-	g.post(w, r, &req{key: key, snap: snap}, body)
+	g.post(w, r, &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies)}, body)
 }
 
 // credential reads a pg_ key. MCP has no provider keys to pass through,

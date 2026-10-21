@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
@@ -31,7 +32,9 @@ func (g *Gateway) Do(ctx context.Context, key *auth.Key, m *mcp.Message, notify 
 	if key == nil {
 		key = &auth.Key{}
 	}
-	return g.handle(ctx, &req{key: key, snap: g.opts.Snapshot(), era: mcp.EraLegacy, notify: notify}, m)
+	// The command line runs on this machine.
+	return g.handle(ctx, &req{key: key, snap: g.opts.Snapshot(), era: mcp.EraLegacy, notify: notify,
+		ip: netip.AddrFrom4([4]byte{127, 0, 0, 1})}, m)
 }
 
 // handle answers one request.

@@ -15,8 +15,11 @@ import (
 
 // call is what the request log learns about one request on its way.
 type call struct {
-	server, name string // the server and its tool, prompt or resource
-	status       int    // set where the error code alone can't tell
+	server, name    string // the server and its tool, prompt or resource
+	status          int    // set where the error code alone can't tell
+	guard           string // what guardrails found, both directions
+	saved, drySaved int64  // token saver bytes
+	err             error  // what the log shows when the response can't tell
 }
 
 // errToolFailed marks a tool result with isError: the call worked, the
@@ -30,7 +33,7 @@ func (g *Gateway) record(rq *req, m *mcp.Message, c *call, resp *mcp.Message, st
 		return
 	}
 	e := event.Event{Time: start, Route: m.Method, Provider: c.server, Model: c.name, Key: rq.key.Name,
-		Surface: event.SurfaceMCP, Status: c.status, Duration: time.Since(start)}
+		Surface: event.SurfaceMCP, Status: c.status, Duration: time.Since(start), Guard: c.guard, Saved: c.saved, DrySaved: c.drySaved}
 	if e.Model == "" {
 		e.Model = m.Method
 	}
@@ -47,6 +50,9 @@ func (g *Gateway) record(rq *req, m *mcp.Message, c *call, resp *mcp.Message, st
 		if m.Method == mcp.MethodToolsCall && isError(resp.Result) {
 			e.Err = errToolFailed
 		}
+	}
+	if c.err != nil {
+		e.Err = c.err
 	}
 	g.opts.Observe(e)
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/llm"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
@@ -18,6 +19,12 @@ import (
 type guardLLM struct {
 	fwd       *proxy.Forwarder
 	providers *catalog.Set
+}
+
+// GuardLLM gives guardrails outside the pipeline — the MCP gateway's —
+// the same access to models.
+func GuardLLM(fwd *proxy.Forwarder, providers *catalog.Set) guard.LLM {
+	return guardLLM{fwd: fwd, providers: providers}
 }
 
 func (g guardLLM) Chat(ctx context.Context, provider, model string, req *llm.Request) (*llm.Response, error) {

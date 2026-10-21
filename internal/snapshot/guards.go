@@ -26,6 +26,7 @@ type Guards struct {
 	cfg    config.Guardrails
 	global *guard.Set
 	sets   sync.Map // alias + "\x00" + endpoint + "\x00" + key → *guard.Set
+	mcp    sync.Map // server + "\x00" + key → *guard.Set
 }
 
 // Empty reports whether no guardrail is configured: the stage is skipped.
@@ -66,6 +67,11 @@ func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error)
 			return nil, fmt.Errorf("guardrails.keys.%s.%w", name, err)
 		}
 	}
+	for name, rules := range cfg.MCP {
+		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
+			return nil, fmt.Errorf("guardrails.mcp.%s.%w", name, err)
+		}
+	}
 	return g, nil
 }
 
@@ -101,5 +107,28 @@ func (g *Guards) For(alias, endpoint, key string) (*guard.Set, error) {
 		return nil, err
 	}
 	g.sets.Store(id, s)
+	return s, nil
+}
+
+// ForMCP returns the guards for a call through the MCP gateway: the
+// global rules, overridden by the server's (guardrails.mcp), then the
+// pg_ key's. Cached per combination like For.
+func (g *Guards) ForMCP(server, key string) (*guard.Set, error) {
+	if g == nil {
+		return nil, nil
+	}
+	sv, k := g.cfg.MCP[server], g.cfg.Keys[key]
+	if sv == nil && k == nil {
+		return g.global, nil
+	}
+	id := server + "\x00" + key
+	if s, ok := g.mcp.Load(id); ok {
+		return s.(*guard.Set), nil
+	}
+	s, err := guard.Build(config.Merge(g.cfg.Rules, sv, k))
+	if err != nil {
+		return nil, err
+	}
+	g.mcp.Store(id, s)
 	return s, nil
 }
