@@ -16,6 +16,57 @@ agent ──▶ PromptGate /mcp ──┬──▶ github   (remote, Streamable 
 Tools are renamed `<server>__<tool>` — `github__create_issue`,
 `files__read_file` — so names from different servers never clash.
 
+## Connecting agents
+
+Agents connect to `http://127.0.0.1:7878/mcp` (`surfaces.mcp_gateway.mount`)
+with a `pg_` key. The MCP gateway accepts only `pg_` keys, in every
+`auth.mode` — there is no provider key to pass through — so create one
+first: `promptgate keys create claude-code`.
+
+```sh
+# Claude Code
+claude mcp add --transport http promptgate http://127.0.0.1:7878/mcp \
+  --header "Authorization: Bearer pg_…"
+```
+
+```toml
+# Codex — ~/.codex/config.toml
+[mcp_servers.promptgate]
+url = "http://127.0.0.1:7878/mcp"
+bearer_token_env_var = "PROMPTGATE_KEY"
+```
+
+```json
+// Cursor — .cursor/mcp.json
+{ "mcpServers": { "promptgate": {
+    "url": "http://127.0.0.1:7878/mcp",
+    "headers": { "Authorization": "Bearer pg_…" } } } }
+```
+
+What agents get:
+
+- **Tools and prompts** of every server the key may use, renamed
+  `<server>__<name>`. A call goes to the server under the tool's own name.
+  A tool the key or `tools.allow`/`deny` doesn't allow is answered like
+  one that doesn't exist.
+- **Resources** keep the servers' own URIs; a read goes to the server
+  that lists the resource, else to the one whose resource template
+  matches it.
+- **Lists** are fetched from all servers in parallel and cached for
+  `mcp.list_ttl` (or a server's shorter `ttlMs`); a reload starts changed
+  servers with an empty cache. A server that fails is left out of the
+  list and named in its `_meta` (`dev.promptgate/unavailable`) — the rest
+  keep working. The merged list comes in one page.
+- **Progress** of a long call is relayed as it arrives when the agent
+  asked for it (`progressToken`) and accepts `text/event-stream`.
+- **Cancelling** — `notifications/cancelled`, or closing the request —
+  cancels the call at the server too.
+- **Sessions** (legacy agents) live in memory and are bound to the key
+  that opened them; after a restart, or a day unused, the agent gets 404
+  and opens a new one, as the protocol intends.
+- Browsers: a request with an `Origin` header must come from the
+  gateway's own host or a page on this machine (DNS rebinding).
+
 ## Servers
 
 ```yaml
@@ -59,7 +110,7 @@ Settings for all servers:
 |---|---|---|
 | `mcp.separator` | `__` | joins server and tool names |
 | `mcp.list_ttl` | `5m` | how long tool, prompt and resource lists are cached; a server's own shorter time wins |
-| `mcp.max_result_bytes` | `4194304` (4 MiB) | largest message accepted from a server |
+| `mcp.max_result_bytes` | `4194304` (4 MiB) | largest message accepted from a server or an agent |
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents connect |
 
 A config reload restarts only the servers whose settings changed; an
@@ -138,8 +189,13 @@ started and stopped again — so it works without a running gateway.
 |---|---|
 | `mcp servers` | every server with transport, target, status, protocol version and tool count; exit 1 if one fails; `--timeout`, `--json` |
 | `mcp tools [server]` | the tools agents see, `<server>__<tool>` and the first line of the description, after `tools.allow`/`deny`; `--json` prints the full definitions |
+| `mcp call <server__tool>` | calls one tool through the gateway's routing and prints the result — text as is, other content named; `--args '{"q":"x"}'`, `--json`, `--timeout` (5m); progress goes to stderr; exit 1 when the tool reports an error |
 
 ```
+$ promptgate mcp call files__read_text_file --args '{"path":"/srv/docs/README.md"}'
+# PromptGate
+…
+
 $ promptgate mcp servers
 NAME    TRANSPORT  TARGET                                    STATUS  PROTOCOL                TOOLS
 files   stdio      npx -y @modelcontextprotocol/server-file… ok      2025-06-18 (legacy)     14

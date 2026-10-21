@@ -29,7 +29,7 @@ func newMCPCommand(app *App) *cobra.Command {
 			"endpoint. These commands connect to them directly — local programs\n" +
 			"are started and stopped again — so they work without a running gateway.",
 	}
-	cmd.AddCommand(newMCPServersCommand(app), newMCPToolsCommand(app))
+	cmd.AddCommand(newMCPServersCommand(app), newMCPToolsCommand(app), newMCPCallCommand(app))
 	return cmd
 }
 

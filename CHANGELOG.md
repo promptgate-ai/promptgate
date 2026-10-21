@@ -58,6 +58,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transport, target, status, protocol version and tool count (exit 1 if
   one fails); `promptgate mcp tools [server]` lists the tools agents see.
   Both work without a running gateway.
+- MCP gateway on `/mcp`: agents reach every server under `mcp.servers`
+  through one entry with a `pg_` key. Tools and prompts are named
+  `<server>__<name>`, resources keep their URIs and are routed by the
+  servers' lists and templates. Lists come from all servers in parallel,
+  are cached (`mcp.list_ttl`, or a server's shorter `ttlMs`) and leave a
+  failing server out instead of failing. `keys[].mcp` narrows what a key
+  sees and calls — a tool outside it looks like one that doesn't exist.
+  Both protocol eras on the agent side: modern requests are served
+  statelessly with their headers checked, `initialize` opens an in-memory
+  session bound to the key (batches for 2025-03-26). Progress is relayed
+  live over SSE, cancelling a call cancels it at the server, `Mcp-Param-*`
+  headers are set for modern servers. Config reloads restart only the
+  servers that changed.
+- `promptgate mcp call <server__tool> --args '{…}'` calls one tool through
+  the gateway's routing and prints the result; progress goes to stderr.
 
 ### Fixed
 

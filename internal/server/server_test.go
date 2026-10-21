@@ -88,6 +88,24 @@ func TestMount(t *testing.T) {
 	}
 }
 
+func TestRouteAndOnReload(t *testing.T) {
+	srv := New(build(t, nil), slog.New(slog.DiscardHandler), nil)
+	srv.Route("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("mcp")) }))
+	for path, want := range map[string]string{"/mcp": "mcp", "/mcp/": "mcp", "/mcp/x": "promptgate_not_found"} {
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, httptest.NewRequest("POST", path, nil))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	var got []string
+	srv.OnReload(func(s *snapshot.Snapshot) { got = append(got, s.Providers.Default.Name) })
+	srv.Reload(build(t, func(c *config.Config) { c.DefaultProvider = "groq" }))
+	if len(got) != 1 || got[0] != "groq" || srv.Pool() == nil {
+		t.Errorf("reload hooks saw %v", got)
+	}
+}
+
 func TestWrap(t *testing.T) {
 	srv := New(build(t, nil), slog.New(slog.DiscardHandler), nil)
 	srv.Wrap(func(next http.Handler) http.Handler {

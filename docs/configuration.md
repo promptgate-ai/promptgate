@@ -44,7 +44,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `surfaces.ai_gateway.mount` | `/gw` | path prefix endpoints answer on (`/gw/<name>`); restart to apply |
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents reach the [MCP gateway](mcp.md); restart to apply |
 | `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
-| `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server |
+| `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server or an agent |
 | `sessions.max` | `10000` | [endpoint sessions](endpoint-sessions.md) kept in memory; the least recently used go first; restart to apply |
 | `cache.max_bytes` | `67108864` (64 MiB) | memory for the [endpoint answer cache](endpoints.md#cache); restart to apply |
 | `anomalies.enabled` | `true` | compare each endpoint's last five minutes with its past week — see [anomaly alerts](anomalies.md); needs the request log |

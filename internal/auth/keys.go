@@ -31,6 +31,9 @@ type Key struct {
 	Endpoints []string // empty: every AI Gateway endpoint
 	// Users is what the key does with user ids.
 	Users config.UserPolicy
+	// MCP lists the MCP servers ("github") and single tools
+	// ("github/get_issue") the key may use; empty: all of them.
+	MCP []string
 }
 
 // Allows reports whether the key may use the named provider.
@@ -41,6 +44,30 @@ func (k *Key) Allows(provider string) bool {
 // AllowsEndpoint reports whether the key may call an AI Gateway endpoint.
 func (k *Key) AllowsEndpoint(name string) bool {
 	return len(k.Endpoints) == 0 || slices.Contains(k.Endpoints, name)
+}
+
+// AllowsMCPServer reports whether the key may use the whole server —
+// its prompts and resources too, not only some of its tools.
+func (k *Key) AllowsMCPServer(server string) bool {
+	return len(k.MCP) == 0 || slices.Contains(k.MCP, server)
+}
+
+// AllowsMCPTool reports whether the key may call one tool of a server.
+func (k *Key) AllowsMCPTool(server, tool string) bool {
+	return k.AllowsMCPServer(server) || slices.Contains(k.MCP, server+"/"+tool)
+}
+
+// UsesMCPServer reports whether the key may use anything of a server.
+func (k *Key) UsesMCPServer(server string) bool {
+	if k.AllowsMCPServer(server) {
+		return true
+	}
+	for _, e := range k.MCP {
+		if strings.HasPrefix(e, server+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // KeyStore is an immutable in-memory index of active keys.
@@ -59,7 +86,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP}
 	}
 	return s, nil
 }

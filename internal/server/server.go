@@ -30,6 +30,8 @@ type Server struct {
 	mux  *http.ServeMux
 	h    http.Handler // mux, possibly wrapped
 	log  *slog.Logger
+	// reloaded run after each Reload, in order; set before Serve.
+	reloaded []func(*snapshot.Snapshot)
 }
 
 // New builds a Server around an initial snapshot; opts configure the
@@ -52,6 +54,20 @@ func (s *Server) Mount(prefix string, h http.Handler) {
 	s.mux.Handle(prefix+"/", h)
 	s.mux.Handle(prefix, http.RedirectHandler(prefix+"/", http.StatusMovedPermanently))
 }
+
+// Route serves h on exactly path (and path/), e.g. the MCP gateway on
+// /mcp. Call it before Serve.
+func (s *Server) Route(path string, h http.Handler) {
+	s.mux.Handle(path, h)
+	s.mux.Handle(path+"/{$}", h)
+}
+
+// OnReload runs fn with every snapshot Reload swaps in, e.g. to restart
+// the MCP servers whose settings changed. Call it before Serve.
+func (s *Server) OnReload(fn func(*snapshot.Snapshot)) { s.reloaded = append(s.reloaded, fn) }
+
+// Pool is the gateway's pool of upstream HTTP clients.
+func (s *Server) Pool() *proxy.Pool { return s.pool }
 
 // Wrap puts middleware around every route, e.g. request tracking. Call
 // it before Serve.
@@ -81,6 +97,9 @@ func (s *Server) Reload(next *snapshot.Snapshot) {
 	}
 	if prev.Config.Budgets.Timezone != next.Config.Budgets.Timezone {
 		s.log.Warn("budgets.timezone changed — restart to apply", "old", prev.Config.Budgets.Timezone, "new", next.Config.Budgets.Timezone)
+	}
+	for _, fn := range s.reloaded {
+		fn(next)
 	}
 	s.log.Info("config reloaded", "default_provider", next.Providers.Default.Name, "keys", next.Keys.Len())
 }

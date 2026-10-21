@@ -111,3 +111,26 @@ func BenchmarkLookup(b *testing.B) {
 		}
 	}
 }
+
+func TestKeyMCP(t *testing.T) {
+	all := &Key{}
+	if !all.AllowsMCPServer("x") || !all.AllowsMCPTool("x", "t") || !all.UsesMCPServer("x") {
+		t.Error("an empty list allows everything")
+	}
+	k := &Key{MCP: []string{"github", "files/read_file"}}
+	for _, c := range []struct {
+		server, tool       string
+		whole, tool_, uses bool
+	}{
+		{"github", "create_issue", true, true, true},
+		{"files", "read_file", false, true, true},
+		{"files", "write_file", false, false, true},
+		{"fil", "es/read_file", false, false, false},
+		{"linear", "get_issue", false, false, false},
+	} {
+		if k.AllowsMCPServer(c.server) != c.whole || k.AllowsMCPTool(c.server, c.tool) != c.tool_ || k.UsesMCPServer(c.server) != c.uses {
+			t.Errorf("%s/%s: whole %v tool %v uses %v", c.server, c.tool,
+				k.AllowsMCPServer(c.server), k.AllowsMCPTool(c.server, c.tool), k.UsesMCPServer(c.server))
+		}
+	}
+}

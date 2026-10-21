@@ -82,6 +82,7 @@ func (a *App) serve(ctx context.Context) error {
 		out.closers = append(out.closers, func() { <-done })
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
+	defer mountMCP(srv, snap, log)() // runs after Serve has drained in-flight requests
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {
@@ -188,6 +189,9 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
+	if n := len(snap.Config.MCP.Servers); n > 0 {
+		fmt.Fprintf(a.Out, "  MCP gateway       http://%s%s (%d servers)\n", addr, snap.Config.Surfaces.MCPGateway.Mount, n)
+	}
 	if web.url != "" {
 		fmt.Fprintf(a.Out, "  web UI            %s\n", web.url)
 	}
