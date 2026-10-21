@@ -37,11 +37,14 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.trusted_proxies` | — | reverse proxies (IPs, CIDRs) whose `X-Forwarded-For` names the client — see [access rules](guard-access.md#behind-a-reverse-proxy) |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
 | `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
-| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
+| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `mcp` (allowed [MCP servers or tools](mcp.md#keys-limits-and-guardrails)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
 | `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables` or `input_schema`, `output_schema`, `output_retries`, `routes`, `sessions`, `cache`, `params`, `client_params`, `stream`, `disabled` — see [endpoints](endpoints.md) |
 | `surfaces.ai_gateway.mount` | `/gw` | path prefix endpoints answer on (`/gw/<name>`); restart to apply |
+| `surfaces.mcp_gateway.mount` | `/mcp` | where agents reach the [MCP gateway](mcp.md); restart to apply |
+| `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
+| `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server |
 | `sessions.max` | `10000` | [endpoint sessions](endpoint-sessions.md) kept in memory; the least recently used go first; restart to apply |
 | `cache.max_bytes` | `67108864` (64 MiB) | memory for the [endpoint answer cache](endpoints.md#cache); restart to apply |
 | `anomalies.enabled` | `true` | compare each endpoint's last five minutes with its past week — see [anomaly alerts](anomalies.md); needs the request log |
@@ -51,8 +54,8 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `models.<alias>` | — | model aliases: `provider`, `model`, optional `system`, `params`, `fallbacks`, `fallback_on` — see [routing](routing.md#model-aliases) |
 | `budgets.total/keys/users/endpoints/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name; `users` count per key and [end user](users.md) — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
-| `guardrails.<guard>` | — | request inspection: `ip_allowlist`, `time_window`, `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `pii_contextual`, `attachments`; overrides per `models.<alias>`, `endpoints.<name>` and `keys.<key>` — see [guardrails](guardrails.md) |
-| `limits.keys/users/endpoints/models/providers.<name>` | — | request rate limits (`60/m` or `{requests, burst}`); `"*"` = every name; `users` count per key and [end user](users.md) — see [rate limits](limits.md) |
+| `guardrails.<guard>` | — | request inspection: `ip_allowlist`, `time_window`, `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `pii_contextual`, `attachments`; overrides per `models.<alias>`, `endpoints.<name>`, `mcp.<server>` and `keys.<key>` — see [guardrails](guardrails.md) |
+| `limits.keys/users/endpoints/models/providers/mcp.<name>` | — | request rate limits (`mcp`: per server or `server/tool`) (`60/m` or `{requests, burst}`); `"*"` = every name; `users` count per key and [end user](users.md) — see [rate limits](limits.md) |
 | `users.sources` | `[header, openai, anthropic]` | where the end user's id is read, in order; `[]` turns it off — see [end users](users.md) |
 | `users.header` | `X-PromptGate-User` | request header holding the id; never forwarded |
 | `users.max_length` | `128` | longest accepted id |

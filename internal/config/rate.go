@@ -122,6 +122,8 @@ type Limits struct {
 	Users map[string]Limit `yaml:"users"`
 	// Endpoints limits each AI Gateway endpoint.
 	Endpoints map[string]Limit `yaml:"endpoints"`
+	// MCP limits calls per MCP server ("files") or tool ("github/create_issue").
+	MCP map[string]Limit `yaml:"mcp"`
 }
 
 // AnyLimit is the "every name" entry of a scope.
@@ -132,7 +134,7 @@ func (ls Limits) validate() []error {
 	for _, s := range []struct {
 		name string
 		m    map[string]Limit
-	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}, {"users", ls.Users}, {"endpoints", ls.Endpoints}} {
+	}{{"keys", ls.Keys}, {"models", ls.Models}, {"providers", ls.Providers}, {"users", ls.Users}, {"endpoints", ls.Endpoints}, {"mcp", ls.MCP}} {
 		for _, name := range sortedKeys(s.m) {
 			l := s.m[name]
 			if s.name == "users" && name != AnyLimit && !ValidUserID(name, maxUserMaxLength) {

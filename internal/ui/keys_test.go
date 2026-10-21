@@ -129,3 +129,26 @@ func TestInlineKeysAreReadOnly(t *testing.T) {
 		t.Errorf("unknown key: %d", res.StatusCode)
 	}
 }
+
+// Fields the form doesn't show survive an edit.
+func TestKeyEditKeepsMCP(t *testing.T) {
+	h := newHarness(t, "")
+	path := liveConfig(t, h, endpointsConfig+"mcp:\n  servers:\n    docs: { url: \"https://docs.example/mcp\" }\n")
+	keysPath := filepath.Join(filepath.Dir(path), "keys.yaml")
+	raw, _ := config.KeysFileBytes([]config.Key{{Name: "agent", Hash: auth.Hash("pg_x"), MCP: []string{"docs"}}})
+	if err := os.WriteFile(keysPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.u.opts.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c := h.signIn("admin", testPassword)
+	res, body := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "users": {"required"}})
+	if res.Header.Get("Location") != "/keys/agent?done=key" {
+		t.Fatalf("update: %d %s", res.StatusCode, body)
+	}
+	keys, _ := config.ParseKeysFile(must(os.ReadFile(keysPath)))
+	if len(keys) != 1 || len(keys[0].MCP) != 1 || keys[0].MCP[0] != "docs" || keys[0].Users != config.UsersRequired {
+		t.Errorf("after edit: %+v", keys)
+	}
+}

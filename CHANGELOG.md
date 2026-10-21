@@ -45,6 +45,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   process never see each other's progress; cancelled calls are
   cancelled at the server; pretty-printed JSON is compacted to one line;
   stderr and stray stdout lines go to the log, rate-limited.
+- MCP configuration: `mcp.servers` (remote `url` + `headers`, or a local
+  `command` with `args`, `env`, `dir`, `start: lazy|eager`, `idle_stop`;
+  `timeout`, `tools.allow`/`deny` with patterns, `disabled`),
+  `mcp.separator`, `mcp.list_ttl`, `mcp.max_result_bytes`,
+  `surfaces.mcp_gateway.mount` (`/mcp`), `keys[].mcp` (servers or single
+  tools), `limits.mcp` (per server or `server/tool`) and
+  `guardrails.mcp` (per server); every reference is checked on load. A
+  reload reopens only servers whose settings changed — an unchanged local
+  program keeps running. See `docs/mcp.md`.
+- `promptgate mcp servers` connects to every MCP server and shows
+  transport, target, status, protocol version and tool count (exit 1 if
+  one fails); `promptgate mcp tools [server]` lists the tools agents see.
+  Both work without a running gateway.
+
+### Fixed
+
+- Web UI: saving a key kept only its hash and status of the fields the
+  form doesn't show — an `mcp:` allowlist would have been dropped — and
+  saving the global guardrails dropped override sections it didn't know
+  (now `mcp` overrides are a scope of their own, like keys and endpoints).
 
 ## [0.6.0] - 2026-10-21
 

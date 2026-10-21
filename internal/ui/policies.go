@@ -62,6 +62,9 @@ func (u *UI) scopeNames() map[string][]string {
 	for _, e := range snap.Endpoints.All() {
 		out["endpoints"] = append(out["endpoints"], e.Slug)
 	}
+	for n := range snap.Config.MCP.Servers {
+		out["mcp"] = append(out["mcp"], n)
+	}
 	for k, v := range out {
 		slices.Sort(v)
 		out[k] = append([]string{"*"}, v...)

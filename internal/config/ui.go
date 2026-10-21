@@ -62,16 +62,17 @@ func (c *Config) validateUI() []error {
 		}
 		return nil
 	}
-	m, gw := u.Mount, c.Surfaces.AIGateway.Mount
-	switch {
-	case !strings.HasPrefix(m, "/") || m == "/" || strings.HasSuffix(m, "/"):
-		return []error{fmt.Errorf("ui.mount: %q must be a path like /ui, without a trailing slash", m)}
-	case strings.ContainsAny(m, "{}* \t?#"):
-		return []error{fmt.Errorf("ui.mount: %q may not contain wildcards, spaces, ? or #", m)}
-	case m == "/v1" || strings.HasPrefix(m, "/v1/") || m == "/healthz":
-		return []error{fmt.Errorf("ui.mount: %q is taken by the agent proxy", m)}
-	case m == gw || strings.HasPrefix(m, gw+"/") || strings.HasPrefix(gw, m+"/"):
-		return []error{fmt.Errorf("ui.mount: %q overlaps surfaces.ai_gateway.mount %q", m, gw)}
+	m := u.Mount
+	if err := validateMount(m, "/ui"); err != nil {
+		return []error{fmt.Errorf("ui.mount: %w", err)}
+	}
+	for _, sf := range []struct{ field, mount string }{
+		{"surfaces.ai_gateway.mount", c.Surfaces.AIGateway.Mount},
+		{"surfaces.mcp_gateway.mount", c.Surfaces.MCPGateway.Mount},
+	} {
+		if overlaps(m, sf.mount) {
+			return []error{fmt.Errorf("ui.mount: %q overlaps %s %q", m, sf.field, sf.mount)}
+		}
 	}
 	return nil
 }

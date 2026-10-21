@@ -31,11 +31,14 @@ type Guardrails struct {
 	Models    map[string]GuardRules `yaml:"models"`
 	Endpoints map[string]GuardRules `yaml:"endpoints"`
 	Keys      map[string]GuardRules `yaml:"keys"`
+	// MCP overrides the rules per MCP server, for tool arguments and
+	// results; the key still wins.
+	MCP map[string]GuardRules `yaml:"mcp"`
 }
 
 // IsZero reports whether no guardrail is configured anywhere.
 func (g Guardrails) IsZero() bool {
-	return len(g.Rules) == 0 && len(g.Models) == 0 && len(g.Endpoints) == 0 && len(g.Keys) == 0
+	return len(g.Rules) == 0 && len(g.Models) == 0 && len(g.Endpoints) == 0 && len(g.Keys) == 0 && len(g.MCP) == 0
 }
 
 // Merge layers rule sets, later ones winning field by field.
@@ -78,6 +81,9 @@ func (g Guardrails) validate(models map[string]Model, endpoints map[string]Endpo
 	}
 	for _, k := range sortedKeys(g.Keys) {
 		check("guardrails.keys."+k, g.Keys[k])
+	}
+	for _, s := range sortedKeys(g.MCP) {
+		check("guardrails.mcp."+s, g.MCP[s]) // the server is checked with mcp:
 	}
 	return errs
 }

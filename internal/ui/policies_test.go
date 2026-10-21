@@ -188,3 +188,24 @@ func TestEffective(t *testing.T) {
 		t.Error("unknown key")
 	}
 }
+
+func TestGuardrailsKeepMCPOverrides(t *testing.T) {
+	h, path, form, c := policyHarness(t, "mcp:\n  servers:\n    docs: {url: \"https://docs.example/mcp\"}\n"+
+		"guardrails:\n  secrets: {action: block}\n  mcp:\n    docs: {pii: {action: redact}}\n")
+	_, page := h.do("GET", "/policies/guardrails", c, nil)
+	if strings.Contains(page, "docs: {pii") || !strings.Contains(page, "MCP server docs") {
+		t.Error("the MCP override is a scope of its own, not a global rule")
+	}
+	f := form("/policies/guardrails")
+	f.Set("scope", "global")
+	f.Set("content", "secrets: {action: log}\n")
+	if res, body := h.do("POST", "/policies/guardrails", c, f); res.StatusCode != 303 {
+		t.Fatalf("save: %d %s", res.StatusCode, body)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "docs: {pii: {action: redact}}") {
+		t.Errorf("global save must keep the MCP overrides:\n%s", got)
+	}
+	if _, page := h.do("GET", "/policies/guardrails?kind=mcp&name=docs", c, nil); !strings.Contains(page, "pii: {action: redact}") {
+		t.Error("the picker opens an MCP override")
+	}
+}

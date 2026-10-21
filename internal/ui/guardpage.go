@@ -18,7 +18,7 @@ import (
 )
 
 // guardScopes are the override levels under guardrails:.
-var guardScopes = []struct{ Key, Label string }{{"models", "Model alias"}, {"endpoints", "Endpoint"}, {"keys", "Key"}}
+var guardScopes = []struct{ Key, Label string }{{"models", "Model alias"}, {"endpoints", "Endpoint"}, {"mcp", "MCP server"}, {"keys", "Key"}}
 
 // guardPage is the guardrails editor's data.
 type guardPage struct {
