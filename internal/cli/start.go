@@ -82,7 +82,14 @@ func (a *App) serve(ctx context.Context) error {
 		out.closers = append(out.closers, func() { <-done })
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
-	defer mountMCP(srv, snap, log, out.observe)() // runs after Serve has drained in-flight requests
+	reloads := make(chan chan error)
+	stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, configPath: l.path, logPath: out.logPath,
+		check:  func(files config.Overlay) error { return a.checkConfig(l.path, files) },
+		reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) }})
+	if err != nil {
+		return err
+	}
+	defer stopMCP() // runs after Serve has drained in-flight requests
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {
@@ -91,7 +98,6 @@ func (a *App) serve(ctx context.Context) error {
 	// The UI stops whenever serve returns, also when the gateway's own
 	// server fails first.
 	uiCtx, stopUI := context.WithCancel(ctx)
-	reloads := make(chan chan error)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
 	})

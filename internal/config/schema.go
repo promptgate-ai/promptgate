@@ -123,6 +123,10 @@ type Key struct {
 	// Users is what the key does with user ids: optional (default),
 	// required or ignore.
 	Users UserPolicy `yaml:"users,omitempty"`
+	// Control lets the key use PromptGate's own MCP tools: none
+	// (default), read (stats, logs, config) or write (keys, endpoints,
+	// limits, budgets too).
+	Control ControlLevel `yaml:"control,omitempty"`
 	// Disabled revokes the key without deleting it.
 	Disabled bool `yaml:"disabled,omitempty"`
 }

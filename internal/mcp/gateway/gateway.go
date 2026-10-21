@@ -22,6 +22,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
+	"github.com/promptgate-ai/promptgate/internal/mcp/control"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
@@ -41,6 +42,9 @@ type Options struct {
 	// Bridge serves the AI Gateway endpoints as tools; nil leaves them
 	// out.
 	Bridge Bridge
+	// Control serves PromptGate's own tools to keys with control: read
+	// or write; nil leaves them out.
+	Control *control.Control
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.

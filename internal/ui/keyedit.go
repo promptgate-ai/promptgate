@@ -157,7 +157,7 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 		keys = append(keys, k)
 	default:
 		// What the form doesn't show stays as it was.
-		k.Hash, k.Disabled, k.MCP = keys[i].Hash, keys[i].Disabled, keys[i].MCP
+		k.Hash, k.Disabled, k.MCP, k.Control = keys[i].Hash, keys[i].Disabled, keys[i].MCP, keys[i].Control
 		keys[i] = k
 	}
 	raw, err := config.KeysFileBytes(keys)

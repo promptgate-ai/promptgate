@@ -108,6 +108,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `endpoint` and `endpoint/<slug>`. `promptgate mcp tools` and
   `promptgate mcp call` include them.
 
+- PromptGate as an MCP server, for keys with `control: read` or `write`
+  (default none): tools `promptgate__stats`, `logs`, `budgets`,
+  `anomalies`, `config` (no secrets), `endpoints` and `keys` (no
+  hashes) read; `key_create`/`rotate`/`disable`/`enable`,
+  `endpoint_disable`/`enable`/`update`, `limit_set`/`remove` and
+  `budget_set` change. Changes take the web UI's checked path — validated
+  before anything is written, backed up, reloaded — and land in the
+  audit trail as `mcp:<key>`. `promptgate keys create` takes `--mcp` and
+  `--control`; `keys list` shows both.
+
 ### Fixed
 
 - Web UI: saving a key kept only its hash and status of the fields the

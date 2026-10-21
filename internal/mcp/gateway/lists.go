@@ -153,6 +153,7 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 	}
 	if k == servers.Tools {
 		items = append(items, g.endpointTools(rq)...)
+		items = append(items, g.controlTools(rq)...)
 	}
 	out := map[string]any{k.Field: items}
 	if down != nil {

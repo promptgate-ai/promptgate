@@ -31,6 +31,8 @@ type Key struct {
 	Endpoints []string // empty: every AI Gateway endpoint
 	// Users is what the key does with user ids.
 	Users config.UserPolicy
+	// Control is what the key may do with PromptGate's own MCP tools.
+	Control config.ControlLevel
 	// MCP lists the MCP servers ("github") and single tools
 	// ("github/get_issue") the key may use; empty: all of them.
 	MCP []string
@@ -86,7 +88,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, Control: k.Control}
 	}
 	return s, nil
 }

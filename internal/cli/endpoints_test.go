@@ -90,7 +90,7 @@ func TestKeysCreateWithEndpoints(t *testing.T) {
 		t.Fatal(h.err)
 	}
 	h.run("keys", "list")
-	if !regexp.MustCompile(`app\s+active\s+all\s+chat\s+optional`).MatchString(h.out.String()) {
+	if !regexp.MustCompile(`app\s+active\s+all\s+chat\s+all\s+none\s+optional`).MatchString(h.out.String()) {
 		t.Errorf("list: %s", h.out)
 	}
 	if code := h.run("keys", "create", "bad", "--endpoint", "nope"); code != 1 || !strings.Contains(h.err.String(), `unknown endpoint "nope"`) {

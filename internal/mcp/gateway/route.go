@@ -28,8 +28,11 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 		return mcp.NewError(nil, e)
 	}
 	server, tool, ok := servers.Split(p.Name, rq.snap.Config.MCP.Separator)
-	if ok && server == config.MCPEndpoints {
+	switch {
+	case ok && server == config.MCPEndpoints:
 		return g.callEndpoint(ctx, rq, c, p.Name, tool, p.Arguments)
+	case ok && server == config.MCPControl:
+		return g.callControl(ctx, rq, c, p.Name, tool, p.Arguments)
 	}
 	c.server, c.name = server, tool
 	srv, found := g.opts.Servers.Get(server)

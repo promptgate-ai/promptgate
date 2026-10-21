@@ -37,7 +37,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `server.trusted_proxies` | — | reverse proxies (IPs, CIDRs) whose `X-Forwarded-For` names the client — see [access rules](guard-access.md#behind-a-reverse-proxy) |
 | `auth.mode` | `auto` | `auto`, `passthrough` or `keys` — see below |
 | `auth.keys_file` | `default` | file of `pg_` keys managed by `promptgate keys`; `default` = `keys.yaml` next to the config |
-| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `mcp` (allowed [MCP servers or tools](mcp.md#keys-limits-and-guardrails)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
+| `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `mcp` (allowed [MCP servers or tools](mcp.md#keys-limits-and-guardrails)), `control` (`none`, `read`, `write`: [PromptGate's own MCP tools](mcp.md#promptgates-own-tools)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
 | `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables` or `input_schema`, `output_schema`, `output_retries`, `routes`, `sessions`, `cache`, `params`, `client_params`, `stream`, `disabled`, `mcp` (`false`: not an MCP tool) — see [endpoints](endpoints.md) |

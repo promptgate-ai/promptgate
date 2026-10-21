@@ -105,6 +105,8 @@ func TestMCPInvalid(t *testing.T) {
 		"overlaps surfaces.ai_gateway.mount":         "surfaces:\n  mcp_gateway: { mount: /gw/mcp }\n",
 		"overlaps surfaces.mcp_gateway.mount":        "ui:\n  mount: /mcp\n",
 		"name the server differently":                "mcp:\n  servers:\n    endpoint: { command: node }\n",
+		`is reserved for PromptGate's own tools`:     "mcp:\n  servers:\n    promptgate: { command: node }\n",
+		`control: "admin" is not one of`:             key + "    control: admin\n",
 		`unknown endpoint "ghost"`:                   key + "    mcp: [endpoint/ghost]\n",
 		"limits.mcp.endpoint: endpoint tools follow": "limits:\n  mcp: { endpoint: 1/s }\n",
 		"guardrails.mcp.endpoint: endpoint tools":    "guardrails:\n  mcp:\n    endpoint: { secrets: {} }\n",

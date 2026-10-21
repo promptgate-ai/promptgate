@@ -135,7 +135,7 @@ func TestKeyEditKeepsMCP(t *testing.T) {
 	h := newHarness(t, "")
 	path := liveConfig(t, h, endpointsConfig+"mcp:\n  servers:\n    docs: { url: \"https://docs.example/mcp\" }\n")
 	keysPath := filepath.Join(filepath.Dir(path), "keys.yaml")
-	raw, _ := config.KeysFileBytes([]config.Key{{Name: "agent", Hash: auth.Hash("pg_x"), MCP: []string{"docs"}}})
+	raw, _ := config.KeysFileBytes([]config.Key{{Name: "agent", Hash: auth.Hash("pg_x"), MCP: []string{"docs"}, Control: config.ControlRead}})
 	if err := os.WriteFile(keysPath, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,8 @@ func TestKeyEditKeepsMCP(t *testing.T) {
 		t.Fatalf("update: %d %s", res.StatusCode, body)
 	}
 	keys, _ := config.ParseKeysFile(must(os.ReadFile(keysPath)))
-	if len(keys) != 1 || len(keys[0].MCP) != 1 || keys[0].MCP[0] != "docs" || keys[0].Users != config.UsersRequired {
+	if len(keys) != 1 || len(keys[0].MCP) != 1 || keys[0].MCP[0] != "docs" || keys[0].Control != config.ControlRead ||
+		keys[0].Users != config.UsersRequired {
 		t.Errorf("after edit: %+v", keys)
 	}
 }

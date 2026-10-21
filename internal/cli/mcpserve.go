@@ -4,36 +4,66 @@
 package cli
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard"
+	"github.com/promptgate-ai/promptgate/internal/mcp/control"
 	mcpgateway "github.com/promptgate-ai/promptgate/internal/mcp/gateway"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/store"
 )
+
+// mcpMount is what the MCP gateway needs from start.
+type mcpMount struct {
+	observe             event.Observer
+	configPath, logPath string // logPath: "" with logging.store off
+	check               func(config.Overlay) error
+	reload              func(context.Context) error
+}
 
 // mountMCP serves the MCP gateway on surfaces.mcp_gateway.mount and
 // keeps its servers in line with the config on every reload. The
 // returned stop ends the sessions and the servers — local programs
 // included — once the gateway has drained.
-func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, observe event.Observer) (stop func()) {
+func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (stop func(), err error) {
+	ctl := control.Options{Snapshot: srv.Current, ConfigPath: m.configPath, LogPath: m.logPath, Check: m.check, Reload: m.reload}
+	var acc *store.Accounts
+	if m.logPath != "" {
+		// Changes through PromptGate's own tools go into the same audit
+		// trail as the web UI's.
+		if acc, err = store.OpenAccounts(m.logPath); err != nil {
+			return nil, fmt.Errorf("mcp: %w", err)
+		}
+		ctl.Audit = acc.Audit
+	}
 	set := servers.New(srv.Pool(), log)
 	set.Apply(snap.Config.MCP)
-	gw := mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: observe,
+	gw := mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe,
 		GuardLLM: guardLLM(srv.Pool()),
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.
-		Bridge: mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount)})
+		Bridge:  mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount),
+		Control: control.New(ctl)})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
 	srv.OnReload(func(next *snapshot.Snapshot) { set.Apply(next.Config.MCP) })
 	if len(snap.Config.MCP.Servers) > 0 && snap.Keys.Len() == 0 {
 		log.Warn("the MCP gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")
 	}
-	return func() { gw.Close(); set.Close() }
+	return func() {
+		gw.Close()
+		set.Close()
+		if acc != nil {
+			_ = acc.Close()
+		}
+	}, nil
 }
 
 // guardLLM lets the MCP gateway's guardrails ask a model, through the

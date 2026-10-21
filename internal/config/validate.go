@@ -137,6 +137,9 @@ func validateKeys(keys []Key) []error {
 		if err := k.Users.Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("keys[%d] (%s): users: %w", i, k.Name, err))
 		}
+		if err := k.Control.Validate(); err != nil {
+			errs = append(errs, fmt.Errorf("keys[%d] (%s): control: %w", i, k.Name, err))
+		}
 	}
 	return errs
 }

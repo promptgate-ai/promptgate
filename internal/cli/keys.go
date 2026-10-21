@@ -6,6 +6,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -63,8 +64,8 @@ func (kf *keyFile) index(name string) int {
 func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
 
 func newKeysCreate(app *App) *cobra.Command {
-	var providers, endpoints []string
-	var users string
+	var providers, endpoints, mcpRefs []string
+	var users, control string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a key and print it once",
@@ -103,7 +104,27 @@ func newKeysCreate(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy})
+			level := config.ControlLevel(control)
+			if err := level.Validate(); err != nil {
+				return fmt.Errorf("--control: %w", err)
+			}
+			if level == config.ControlNone {
+				level = "" // the default stays out of keys.yaml
+			}
+			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy,
+				MCP: mcpRefs, Control: level})
+			if len(mcpRefs) > 0 {
+				// MCP servers and tools are checked with the whole config, as
+				// the gateway will load it.
+				raw, err := config.KeysFileBytes(kf.keys)
+				if err != nil {
+					return err
+				}
+				if _, _, err := config.Load(config.Options{Path: l.path, Getenv: app.Getenv, Flags: app.flags,
+					Files: config.Overlay{filepath.Clean(kf.path): raw}}); err != nil {
+					return err
+				}
+			}
 			if err := kf.save(); err != nil {
 				return err
 			}
@@ -112,6 +133,8 @@ func newKeysCreate(app *App) *cobra.Command {
 	}
 	cmd.Flags().StringSliceVar(&providers, "provider", nil, "restrict the key to these providers (repeatable)")
 	cmd.Flags().StringSliceVar(&endpoints, "endpoint", nil, "restrict the key to these AI Gateway endpoints (repeatable)")
+	cmd.Flags().StringSliceVar(&mcpRefs, "mcp", nil, "restrict the key to these MCP servers or server/tool (repeatable)")
+	cmd.Flags().StringVar(&control, "control", "none", "PromptGate's own MCP tools: none, read or write")
 	cmd.Flags().StringVar(&users, "users", "optional",
 		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")
 	return cmd
@@ -134,6 +157,8 @@ type keyRow struct {
 	Source    string   `json:"source"`
 	Providers []string `json:"providers"`
 	Endpoints []string `json:"endpoints"`
+	MCP       []string `json:"mcp"`
+	Control   string   `json:"control"`
 	Users     string   `json:"users"`
 	Status    string   `json:"status"`
 }
@@ -167,7 +192,12 @@ func newKeysList(app *App) *cobra.Command {
 				if users == "" {
 					users = string(config.UsersOptional)
 				}
-				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, Users: users, Status: status})
+				control := string(k.Control)
+				if control == "" {
+					control = string(config.ControlNone)
+				}
+				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, MCP: k.MCP,
+					Control: control, Users: users, Status: status})
 			}
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(rows)
@@ -177,9 +207,10 @@ func newKeysList(app *App) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tUSERS\tSOURCE")
+			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tMCP\tCONTROL\tUSERS\tSOURCE")
 			for _, r := range rows {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), r.Users, r.Source)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), allOr(r.MCP),
+					r.Control, r.Users, r.Source)
 			}
 			return w.Flush()
 		},
