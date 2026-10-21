@@ -208,7 +208,8 @@ func TestWatchReload(t *testing.T) {
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	for i := 0; i < 100; i++ {
+	// Generous: slow CI runners (Windows) take a while to flush the log.
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 		if cond() {
 			return
 		}
