@@ -8,129 +8,16 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"sync"
-	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/mcp/upstream"
 )
-
-// failedTTL keeps a failed list for a moment, so a dead server costs a
-// timeout per few seconds rather than per request.
-const failedTTL = 10 * time.Second
-
-// metaUnavailable lists, in a merged list's _meta, the servers left out
-// because they failed.
-const metaUnavailable = "dev.promptgate/unavailable"
-
-// lists caches each server's lists. Entries are keyed by connection: a
-// server reopened on reload starts with an empty cache.
-type lists struct {
-	mu  sync.Mutex
-	m   map[listKey]*listEntry
-	now func() time.Time
-}
-
-type listKey struct {
-	conn   upstream.Conn
-	method string
-}
-
-type listEntry struct {
-	done    chan struct{} // closed once loaded
-	items   []servers.Item
-	info    upstream.Info
-	err     error
-	expires time.Time
-}
-
-func newLists() *lists { return &lists{m: map[listKey]*listEntry{}, now: time.Now} }
-
-// get returns a server's list, and what the server said about itself,
-// from the cache or loads it once for all concurrent callers. A server
-// without the list's capability has an empty one. ttl is list_ttl; a
-// server's own shorter ttlMs wins. A cached list doesn't touch the
-// server, so an idle-stopped program stays stopped.
-func (l *lists) get(ctx context.Context, srv servers.Server, k servers.Kind, ttl time.Duration) ([]servers.Item, upstream.Info, error) {
-	key := listKey{srv.Conn, k.Method}
-	l.mu.Lock()
-	e := l.m[key]
-	if e != nil {
-		select {
-		case <-e.done:
-			if l.now().Before(e.expires) {
-				l.mu.Unlock()
-				return e.items, e.info, e.err
-			}
-			e = nil
-		default:
-		}
-	}
-	if e == nil {
-		e = &listEntry{done: make(chan struct{})}
-		l.m[key] = e
-		// The load outlives a caller that gives up, so the others waiting
-		// for it still get the list; the connection's timeout bounds it.
-		go l.load(context.WithoutCancel(ctx), e, srv, k, ttl)
-	}
-	l.mu.Unlock()
-	select {
-	case <-e.done:
-		return e.items, e.info, e.err
-	case <-ctx.Done():
-		return nil, upstream.Info{}, ctx.Err()
-	}
-}
-
-func (l *lists) load(ctx context.Context, e *listEntry, srv servers.Server, k servers.Kind, ttl time.Duration) {
-	info, err := srv.Conn.Info(ctx)
-	var items []servers.Item
-	if err == nil && hasMember(info.Capabilities, k.Capability) {
-		var own time.Duration
-		items, own, err = servers.List(ctx, srv, k)
-		if own > 0 && own < ttl {
-			ttl = own
-		}
-	}
-	if err != nil {
-		ttl = failedTTL
-	}
-	l.mu.Lock()
-	e.items, e.info, e.err, e.expires = items, info, err, l.now().Add(ttl)
-	l.mu.Unlock()
-	close(e.done)
-}
-
-// cached reports how many items a loaded, unexpired list holds, without
-// loading it.
-func (l *lists) cached(conn upstream.Conn, method string) (int, bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	e := l.m[listKey{conn, method}]
-	if e == nil {
-		return 0, false
-	}
-	select {
-	case <-e.done:
-		return len(e.items), e.err == nil && l.now().Before(e.expires)
-	default:
-		return 0, false
-	}
-}
-
-// prune forgets the lists of connections no longer in use.
-func (l *lists) prune(live []servers.Server) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for key := range l.m {
-		if !slices.ContainsFunc(live, func(s servers.Server) bool { return s.Conn == key.conn }) {
-			delete(l.m, key)
-		}
-	}
-}
 
 // list answers tools/list, prompts/list, resources/list and
 // resources/templates/list with the merged lists of the servers the key
@@ -149,15 +36,21 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 	all := g.opts.Servers.All()
 	g.lists.prune(all)
 	parts := make([][]jsontext.Value, len(all))
+	found := make([][]guard.Finding, len(all))
 	errs := make([]error, len(all))
 	var wg sync.WaitGroup
 	for i, srv := range all {
 		if k == servers.Tools && !rq.key.UsesMCPServer(srv.Name) || k != servers.Tools && !rq.key.AllowsMCPServer(srv.Name) {
 			continue
 		}
-		wg.Go(func() { parts[i], errs[i] = g.serverList(ctx, rq, srv, k) })
+		wg.Go(func() { parts[i], found[i], errs[i] = g.serverList(ctx, rq, srv, k) })
 	}
 	wg.Wait()
+	var merged guard.Result
+	for _, fs := range found {
+		merged.Findings = mergeFindings(merged.Findings, fs)
+	}
+	c.note(merged)
 	items := []jsontext.Value{}
 	var down []string
 	for i, err := range errs {
@@ -172,37 +65,117 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 		items = append(items, g.endpointTools(rq)...)
 		items = append(items, g.controlTools(rq)...)
 	}
-	out := map[string]any{k.Field: items}
-	if down != nil {
-		out["_meta"] = map[string]any{metaUnavailable: down}
+	// Written out directly: the items are valid JSON already, and a
+	// merged list holds hundreds of them.
+	var b bytes.Buffer
+	b.WriteString(`{"` + k.Field + `":[`)
+	for i, it := range items {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.Write(it)
 	}
-	return result(out)
+	b.WriteByte(']')
+	if down != nil {
+		meta, _ := json.Marshal(map[string]any{metaUnavailable: down})
+		b.WriteString(`,"_meta":`)
+		b.Write(meta)
+	}
+	b.WriteByte('}')
+	return result(jsontext.Value(b.Bytes()))
 }
 
 // serverList is one server's part of a merged list, renamed for agents.
-func (g *Gateway) serverList(ctx context.Context, rq *req, srv servers.Server, k servers.Kind) ([]jsontext.Value, error) {
-	items, info, err := g.lists.get(ctx, srv, k, rq.snap.Config.MCP.ListTTL.Std())
+func (g *Gateway) serverList(ctx context.Context, rq *req, srv servers.Server, k servers.Kind) ([]jsontext.Value, []guard.Finding, error) {
+	e, err := g.lists.entry(ctx, srv, k, rq.snap.Config.MCP.ListTTL.Std())
+	if err == nil {
+		err = e.err
+	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	sep := rq.snap.Config.MCP.Separator
-	out := make([]jsontext.Value, 0, len(items))
-	for _, it := range items {
-		raw := it.Raw
-		if k == servers.Tools {
-			if !rq.key.AllowsMCPTool(srv.Name, it.Name) || !headersValid(srv, info, raw) {
-				continue
+	gd, rej := g.guards(ctx, rq, srv.Name)
+	if rej != nil {
+		return nil, nil, errors.New(rej.Error.Message)
+	}
+	checked := g.checkDefinitions(e, gd, srv, k, rq.snap.Config.MCP.Separator)
+	var found []guard.Finding
+	out := make([]jsontext.Value, 0, len(e.items))
+	for i, it := range e.items {
+		if k == servers.Tools && !rq.key.AllowsMCPTool(srv.Name, it.Name) {
+			continue
+		}
+		c := checked[i]
+		found = mergeFindings(found, c.findings)
+		if !c.blocked {
+			out = append(out, c.raw)
+		}
+	}
+	return out, found, nil
+}
+
+// checkDefinitions prepares a list's definitions for agents once and
+// keeps them with the list: tools whose x-mcp-header annotations are
+// broken are left out, the guards (gd, may be nil) inspect the rest, and
+// tools and prompts get their <server><sep><name>. Descriptions go into
+// the model's prompt like a tool result: instructions planted there
+// ("tool poisoning") meet the same guards, and a blocked definition is
+// left out.
+func (g *Gateway) checkDefinitions(e *listEntry, gd *guarded, srv servers.Server, k servers.Kind, sep string) []checkedItem {
+	key := checkKey{sep: sep}
+	if gd != nil {
+		key.set = gd.set
+	}
+	if v, ok := e.checked.Load(key); ok {
+		return v.([]checkedItem)
+	}
+	out := make([]checkedItem, len(e.items))
+	for i, it := range e.items {
+		c := checkedItem{raw: it.Raw}
+		if k == servers.Tools && !headersValid(srv, e.info, it.Raw) {
+			c.blocked = true
+		}
+		if gd != nil && !c.blocked {
+			if res, err := gd.set.InspectValue(it.Raw, guard.ValueOptions{Role: guard.RoleTool, Skip: definitionSkip}, gd.req); err == nil {
+				c.raw, c.blocked, c.findings = res.Body, res.Blocked != nil, res.Findings
+				if res.Blocked != nil {
+					g.opts.Log.Warn("mcp definition withheld by guardrail", "server", srv.Name, "name", it.Name, "guard", res.Blocked.Guard)
+				}
 			}
 		}
-		if k == servers.Tools || k == servers.Prompts {
+		if !c.blocked && (k == servers.Tools || k == servers.Prompts) {
 			name, _ := json.Marshal(servers.Qualified(srv.Name, it.Name, sep))
-			if raw, err = jsonsniff.Set(raw, "name", name); err != nil {
-				continue
-			}
+			raw, err := jsonsniff.Set(c.raw, "name", name)
+			c.raw, c.blocked = raw, err != nil
 		}
-		out = append(out, raw)
+		out[i] = c
 	}
-	return out, nil
+	v, _ := e.checked.LoadOrStore(key, out)
+	return v.([]checkedItem)
+}
+
+// definitionSkip are the members of a definition that hold no text a
+// model reads as instructions.
+var definitionSkip = map[string]bool{
+	"name": true, "type": true, "required": true, "format": true, "pattern": true, "enum": true,
+	"x-mcp-header": true, "mimeType": true, "_meta": true, "icons": true, "uri": true, "uriTemplate": true,
+}
+
+// mergeFindings adds b's findings to a, summing what the same guard
+// found of the same kind.
+func mergeFindings(a, b []guard.Finding) []guard.Finding {
+	for _, f := range b {
+		i := slices.IndexFunc(a, func(x guard.Finding) bool {
+			return x.Guard == f.Guard && x.Action == f.Action && x.Kind == f.Kind && x.Where == f.Where
+		})
+		if i < 0 {
+			a = append(a, f)
+			continue
+		}
+		a[i].Count += f.Count
+		a[i].Saved += f.Saved
+	}
+	return a
 }
 
 // headersValid: a modern HTTP server's tool whose x-mcp-header

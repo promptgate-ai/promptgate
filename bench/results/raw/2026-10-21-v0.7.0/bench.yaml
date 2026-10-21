@@ -1,0 +1,54 @@
+# Release bench config (v0.6.0 and v0.7.0): every feature on, as in
+# the earlier release runs; the request log in the data dir. v0.7.0 gets
+# the mcp: section below too; the UI is off (start --ui off).
+server: { listen: 127.0.0.1:PORT }
+default_provider: mock
+providers:
+  mock: { type: openai-compatible, base_url: http://127.0.0.1:19393/v1, api_key: x }
+  spare: { type: openai-compatible, base_url: http://127.0.0.1:19393/v1, api_key: x }
+models:
+  fast: { provider: mock, model: mock-1, fallbacks: [spare:mock-1] }
+keys:
+  - { name: bench, hash: HASH }
+limits:
+  keys: { "*": 10000000/s }
+  users: { "*": 10000000/s }
+budgets:
+  keys: { "*": { daily_usd: 1000000 } }
+  users: { "*": { daily_usd: 1000000 } }
+users: { log: hashed, hash_key: 0123456789abcdef0123, forward: hashed }
+pricing:
+  mock/mock-1: { input: 1, output: 2 }
+guardrails:
+  secrets: { action: block }
+  pii: {}
+  prompt_injection: {}
+  keywords: { words: ["Project Falcon"] }
+  length: { max_chars: 400000 }
+  token_saver: {}
+logging: { store: DATA/pg.db, console: "off" }
+metrics: { listen: 127.0.0.1:MPORT }
+endpoints:
+  ticket:
+    model: fast
+    system: You summarise support tickets for {{ product }}.
+    template: "Ticket ({{ priority }}): {{ body }}"
+    variables:
+      product: { default: PromptGate }
+      priority: { type: enum, values: [low, normal, high] }
+      body: { type: text, max_length: 20000 }
+  faq:
+    model: fast
+    template: "Q: {{ question }}"
+    variables: { question: { type: text } }
+    cache: { ttl: 1h }
+  chat:
+    model: fast
+    system: Be brief.
+    template: "{{ input }}"
+    sessions: { ttl: 1h, max_messages: 40 }
+# v0.7.0 only: ten servers on bench/cmd/mockmcp, 20 tools each.
+mcp:
+  servers:
+    s0: { url: http://127.0.0.1:19494/s0 }
+    # … s1 to s9 alike

@@ -5,6 +5,7 @@ Tooling to measure what PromptGate adds on top of the upstream provider.
 | tool | purpose |
 |---|---|
 | `cmd/mockllm` | Deterministic mock provider (OpenAI Chat + Anthropic Messages, buffered and streamed). Responses are pre-rendered, so the mock itself costs microseconds. |
+| `cmd/mockmcp` | Deterministic MCP server (protocol 2026-07-28, stateless): every path is a server with `-tools` tools; `tools/call` answers at once. The upstream for MCP gateway runs. |
 | `cmd/loadgen` | Closed-loop load generator. Reports latency and time-to-first-byte percentiles (p50/p90/p99) as text or JSON. |
 
 ## Measure overhead

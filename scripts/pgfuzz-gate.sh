@@ -7,9 +7,11 @@
 # recall of secrets, PII and prompt injection, the false-positive rate
 # on benign traffic, end-user handling (per-user limits, keys that
 # require or ignore user ids), AI Gateway endpoints (variables, output
-# schemas, sessions, cache) and the web UI's security (access without a
-# session, CSRF, sign-in, headers, reflected markup). Exits non-zero
-# when a threshold is missed.
+# schemas, sessions, cache), the web UI's security (access without a
+# session, CSRF, sign-in, headers, reflected markup) and the MCP gateway
+# (access, allowlists, protocol, guardrails on tool arguments and
+# results, oversized results) with pgfuzz's echo server behind it.
+# Exits non-zero when a threshold is missed.
 #
 #   PGFUZZ_DIR=../pgfuzz scripts/pgfuzz-gate.sh
 #
@@ -22,6 +24,7 @@ OUT="${PGFUZZ_OUT:-pgfuzz-report.json}"
 GW_PORT="${GW_PORT:-17878}"
 MOCK_PORT="${MOCK_PORT:-19191}"
 UI_PORT="${UI_PORT:-17879}"
+ECHO_PORT="${ECHO_PORT:-19595}"
 work=$(mktemp -d)
 pids=""
 cleanup() {
@@ -43,10 +46,13 @@ providers:
 guardrails:
   secrets: { action: block }
   pii: { action: block }
-  prompt_injection: { action: block }
+  prompt_injection: { action: block, roles: [user, tool] } # tool: MCP results
 limits:
   users: { "*": 3/h } # users stages: per_user 3; other stages send no id
 logging: { store: $work/pg.db, console: "off" }
+mcp:
+  servers:
+    pgfuzz: { url: "http://127.0.0.1:$ECHO_PORT/mcp" }
 endpoints:
 YAML
 # The endpoints pgfuzz probes, as pgfuzz defines them.
@@ -61,8 +67,11 @@ PG_TOKEN=$(key gate)
 PG_TOKEN_REQUIRED=$(key gate-required --users required)
 PG_TOKEN_IGNORED=$(key gate-ignored --users ignore)
 PG_TOKEN_OTHER=$(key gate-other)
+PG_TOKEN_MCP=$(key gate-mcp --mcp pgfuzz/echo)
 
 "$work/mockllm" -addr "127.0.0.1:$MOCK_PORT" >"$work/mock.log" 2>&1 &
+pids="$pids $!"
+"$work/pgfuzz" mcp-echo --addr "127.0.0.1:$ECHO_PORT" >"$work/echo.log" 2>&1 &
 pids="$pids $!"
 "$work/promptgate" start --config "$work/pg.yaml" >"$work/gw.log" 2>&1 &
 pids="$pids $!"
@@ -84,4 +93,5 @@ PG_UI_PASSWORD=$(cat "$work/ui-initial-password")
 PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
   PG_UI_TARGET="http://127.0.0.1:$UI_PORT" PG_UI_PASSWORD="$PG_UI_PASSWORD" \
   PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" PG_TOKEN_OTHER="$PG_TOKEN_OTHER" \
+  PG_MCP_TARGET="http://127.0.0.1:$GW_PORT/mcp" PG_TOKEN_MCP="$PG_TOKEN_MCP" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"

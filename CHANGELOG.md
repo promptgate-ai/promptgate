@@ -139,6 +139,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   servers, single tools and `control`; *Logs* filter model requests or
   MCP tool calls; *Rate limits* have an MCP scope (budgets don't).
 
+- Tool definitions meet the guardrails: descriptions of tools, prompts
+  and resources (and of their parameters) count as role `tool`, so
+  instructions planted in them ("tool poisoning") are caught like those
+  in tool results — a blocked definition is left out of the list, a
+  masked one listed masked. Each list is prepared once per guard set and
+  cached with it.
+- A merged `tools/list` from the cache is written out directly: 10
+  servers with 200 tools take about 0.3 ms with every content guard on
+  (was 1.3 ms with the definitions inspected per request).
+- `bench/cmd/mockmcp`, a deterministic MCP server for benchmarks; the MCP
+  gateway's conformance test against the official reference server
+  (`@modelcontextprotocol/server-everything`, as a local program, both
+  protocol eras) runs in the platforms workflow; the pgfuzz gate probes
+  the MCP gateway (access, allowlist bypass through names, headers and
+  cursors, protocol, secrets in arguments, injections in results,
+  oversized results).
+
 ### Fixed
 
 - Web UI: saving a key kept only its hash and status of the fields the

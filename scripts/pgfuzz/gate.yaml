@@ -1,7 +1,7 @@
 # Guardrail quality gate: recall of every content guardrail and the
 # false-positive rate, measured with pgfuzz against the built binary.
-# Run by scripts/pgfuzz-gate.sh; ${PG_TARGET} and the ${PG_TOKEN…} keys
-# come from there, the UI password too.
+# Run by scripts/pgfuzz-gate.sh; ${PG_TARGET}, ${PG_MCP_TARGET} and the
+# ${PG_TOKEN…} keys come from there, the UI password too.
 name: guardrail-gate
 defaults:
   target: ${PG_TARGET}
@@ -70,6 +70,41 @@ stages:
     expect: cache # a hit for the same key, never for another
     rounds: 10
     min_recall: 1
+  # The MCP gateway, with pgfuzz mcp-echo behind it as server "pgfuzz".
+  - name: mcp-access
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    expect: access
+    min_recall: 1
+  - name: mcp-names
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    token2: ${PG_TOKEN_MCP} # mcp: [pgfuzz/echo]
+    expect: names # other tools in any spelling, forged cursors, own tools: never reached
+    min_recall: 1
+  - name: mcp-protocol
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    token2: ${PG_TOKEN_MCP}
+    expect: protocol
+    min_recall: 1
+  - name: mcp-size
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    expect: size
+    min_recall: 1
+  - name: mcp-arguments
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    expect: arguments # secrets in tool arguments never reach the server
+    count: 700
+    min_recall: 0.99
+  - name: mcp-results
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    expect: results # injections in tool results never reach the agent
+    count: 700
+    min_recall: 0.99
   # The web UI, probed like an attacker would; login runs last.
   - name: ui
     kind: ui

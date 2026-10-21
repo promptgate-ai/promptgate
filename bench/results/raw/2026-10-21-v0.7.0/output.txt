@@ -1,0 +1,35 @@
+== start, rss
+v06 ready=137ms rss=51MB
+v07 ready=346ms rss=53MB
+v06 ready=91ms rss=52MB
+v07 ready=97ms rss=53MB
+v06 ready=92ms rss=50MB
+v07 ready=83ms rss=52MB
+== proxy
+r1 c=1 direct: requests 129740  errors 0  rps 8649.3   latency  p50 0.10ms    p90 0.16ms    p99 0.39ms    max 8.74ms 
+r1 c=1 v06: requests 46446  errors 0  rps 3096.4   latency  p50 0.29ms    p90 0.45ms    p99 1.05ms    max 16.38ms 
+r1 c=1 v07: requests 43883  errors 0  rps 2923.7   latency  p50 0.29ms    p90 0.52ms    p99 1.34ms    max 31.23ms 
+r1 c=16 direct: requests 837702  errors 0  rps 55846.1   latency  p50 0.21ms    p90 0.50ms    p99 1.37ms    max 28.15ms 
+r1 c=16 v06: requests 427003  errors 0  rps 28466.5   latency  p50 0.42ms    p90 0.92ms    p99 2.48ms    max 85.98ms 
+r1 c=16 v07: requests 444380  errors 0  rps 29624.9   latency  p50 0.41ms    p90 0.89ms    p99 2.39ms    max 65.94ms 
+r2 c=1 direct: requests 121448  errors 0  rps 8096.3   latency  p50 0.11ms    p90 0.18ms    p99 0.48ms    max 9.99ms 
+r2 c=1 v06: requests 46002  errors 0  rps 3066.8   latency  p50 0.30ms    p90 0.45ms    p99 0.95ms    max 9.60ms 
+r2 c=1 v07: requests 47333  errors 0  rps 3155.5   latency  p50 0.29ms    p90 0.44ms    p99 0.88ms    max 15.20ms 
+r2 c=16 direct: requests 873086  errors 0  rps 58203.1   latency  p50 0.21ms    p90 0.48ms    p99 1.22ms    max 29.76ms 
+r2 c=16 v06: requests 430226  errors 0  rps 28681.4   latency  p50 0.43ms    p90 0.93ms    p99 2.40ms    max 59.80ms 
+r2 c=16 v07: requests 462845  errors 0  rps 30855.9   latency  p50 0.40ms    p90 0.84ms    p99 2.15ms    max 70.44ms 
+== mcp
+r1 c=1 direct call: requests 116765  errors 0  rps 7784.0   latency  p50 0.12ms    p90 0.18ms    p99 0.42ms    max 10.52ms 
+r1 c=1 gateway call: requests 43108  errors 0  rps 2873.8   latency  p50 0.32ms    p90 0.46ms    p99 0.86ms    max 12.66ms 
+r1 c=1 gateway list (10 servers, 200 tools, cached): requests 29582  errors 0  rps 1972.1   latency  p50 0.47ms    p90 0.64ms    p99 1.53ms    max 9.99ms 
+r1 c=16 direct call: requests 786764  errors 0  rps 52450.7   latency  p50 0.22ms    p90 0.54ms    p99 1.49ms    max 28.15ms 
+r1 c=16 gateway call: requests 366133  errors 0  rps 24408.5   latency  p50 0.50ms    p90 1.09ms    p99 2.89ms    max 85.42ms 
+r1 c=16 gateway list (10 servers, 200 tools, cached): requests 146800  errors 0  rps 9786.6   latency  p50 1.04ms    p90 3.25ms    p99 9.82ms    max 149.76ms 
+r2 c=1 direct call: requests 111359  errors 0  rps 7423.9   latency  p50 0.12ms    p90 0.19ms    p99 0.54ms    max 12.41ms 
+r2 c=1 gateway call: requests 41590  errors 0  rps 2772.6   latency  p50 0.34ms    p90 0.48ms    p99 0.93ms    max 13.63ms 
+r2 c=1 gateway list (10 servers, 200 tools, cached): requests 29482  errors 0  rps 1965.4   latency  p50 0.47ms    p90 0.64ms    p99 1.45ms    max 15.73ms 
+r2 c=16 direct call: requests 905836  errors 0  rps 60388.3   latency  p50 0.19ms    p90 0.47ms    p99 1.36ms    max 45.35ms 
+r2 c=16 gateway call: requests 396867  errors 0  rps 26457.6   latency  p50 0.45ms    p90 0.94ms    p99 2.68ms    max 119.39ms 
+r2 c=16 gateway list (10 servers, 200 tools, cached): requests 187563  errors 0  rps 12503.6   latency  p50 0.86ms    p90 2.53ms    p99 7.27ms    max 46.23ms 
+== rows ai|998552 mcp|1241248 
+18:04  up 16 days,  2:38, 1 user, load averages: 23.87 19.92 16.36

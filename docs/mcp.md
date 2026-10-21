@@ -195,8 +195,14 @@ Results are inspected whole; they are bounded by `mcp.max_result_bytes`
 anyway. Levels: global → `guardrails.mcp.<server>` → the key's rules.
 The web UI's *What applies* page shows the merged rules for a key and an
 MCP server. Findings are in the request log's guard column and in
-`promptgate_guardrail_findings_total`. Not inspected yet: tool
-descriptions in `tools/list` and progress messages.
+`promptgate_guardrail_findings_total`.
+
+**Tool definitions** count as role `tool` too: descriptions of tools,
+prompts and resources — and of their parameters — go into the model's
+prompt, and instructions planted there ("tool poisoning") meet the same
+guards. A blocked definition is left out of the list (and logged), a
+masked one is listed masked. Each list is inspected once per guard set
+and cached with it. Progress messages are not inspected.
 
 ## Logs, stats and metrics
 

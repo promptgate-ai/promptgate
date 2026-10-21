@@ -98,3 +98,27 @@ jobs:
           $env:PROMPTGATE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
           ./publish/install.ps1
           & (Join-Path $env:PROMPTGATE_INSTALL_DIR 'promptgate.exe') version
+
+  # The MCP gateway against the official reference server, started by
+  # npx as a local program behind the gateway.
+  mcp-conformance:
+    name: MCP conformance
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Reference server
+        env:
+          PG_MCP_CONFORMANCE: '1'
+        run: go test -count=1 -run TestConformance -v ./internal/mcp/gateway
