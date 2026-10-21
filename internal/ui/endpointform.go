@@ -19,7 +19,7 @@ import (
 
 // advancedKeys are edited as YAML below the form; the form has fields
 // for all other keys of an endpoint.
-var advancedKeys = []string{"params", "client_params", "input_schema", "output_schema", "output_retries", "routes", "sessions", "cache"}
+var advancedKeys = []string{"params", "client_params", "input_schema", "output_schema", "output_retries", "routes", "sessions", "cache", "mcp"}
 
 // varTypes offered in the form.
 var varTypes = []string{"string", "text", "int", "float", "bool", "date", "enum"}

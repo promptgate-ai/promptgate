@@ -31,7 +31,17 @@ type MCP struct {
 	ListTTL Duration `yaml:"list_ttl"`
 	// MaxResultBytes bounds one message from a server; default 4 MiB.
 	MaxResultBytes int64 `yaml:"max_result_bytes"`
+	// Endpoints serves the AI Gateway endpoints as tools named
+	// endpoint<separator><slug>; on unless false.
+	Endpoints *bool `yaml:"endpoints,omitempty"`
 }
+
+// MCPEndpoints is the name endpoint tools appear under, like a server;
+// no server may take it.
+const MCPEndpoints = "endpoint"
+
+// EndpointTools reports whether endpoints are served as tools.
+func (m MCP) EndpointTools() bool { return m.Endpoints == nil || *m.Endpoints }
 
 // MCPServer is one server: remote over Streamable HTTP (url) or a local
 // program PromptGate starts and talks to over stdio (command).
@@ -133,6 +143,8 @@ func (c *Config) validateMCP() []error {
 		where := "mcp.servers." + name
 		if !mcpServerName.MatchString(name) {
 			add("%s: name must be lowercase letters, digits or '-' (max 32)", where)
+		} else if name == MCPEndpoints {
+			add("%s: %q is where AI Gateway endpoints appear as tools; name the server differently", where, name)
 		} else if strings.Contains(name, m.Separator) {
 			add("%s: name must not contain the separator %q", where, m.Separator)
 		}
@@ -194,6 +206,17 @@ func (c *Config) validateMCPRefs() []error {
 	var errs []error
 	check := func(where, ref string, toolOK bool) {
 		server, tool, hasTool := strings.Cut(ref, "/")
+		if server == MCPEndpoints {
+			switch {
+			case !toolOK || !strings.HasPrefix(where, "keys["):
+				errs = append(errs, fmt.Errorf("%s: endpoint tools follow limits.endpoints and guardrails.endpoints of their endpoint", where))
+			case hasTool:
+				if _, ok := c.Endpoints[tool]; !ok {
+					errs = append(errs, fmt.Errorf("%s: unknown endpoint %q", where, tool))
+				}
+			}
+			return
+		}
 		switch {
 		case hasTool && !toolOK:
 			errs = append(errs, fmt.Errorf("%s: %q must name a server, not a tool", where, ref))

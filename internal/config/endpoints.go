@@ -53,7 +53,13 @@ type Endpoint struct {
 	Cache *EndpointCache `yaml:"cache,omitempty" json:"cache,omitempty"`
 	// Disabled answers 404 without removing the endpoint.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	// MCP false keeps the endpoint off the MCP gateway's tools.
+	MCP *bool `yaml:"mcp,omitempty" json:"mcp,omitempty"`
 }
+
+// AsTool reports whether the MCP gateway serves the endpoint as a tool
+// (mcp.endpoints decides for all of them).
+func (e Endpoint) AsTool() bool { return !e.Disabled && (e.MCP == nil || *e.MCP) }
 
 // VarType is the type of an endpoint variable.
 type VarType string

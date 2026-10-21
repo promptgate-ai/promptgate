@@ -66,29 +66,48 @@ func TestMCPToolsFilter(t *testing.T) {
 	}
 }
 
+func TestMCPEndpointTools(t *testing.T) {
+	cfg, _, err := Load(Options{Path: write(t, "keys:\n  - name: k\n    hash: sha256:"+strings.Repeat("a", 64)+
+		"\n    mcp: [endpoint, endpoint/faq]\nendpoints:\n  faq: { model: m, mcp: false }\n  open: { model: m }\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.MCP.EndpointTools() || cfg.Endpoints["faq"].AsTool() || !cfg.Endpoints["open"].AsTool() {
+		t.Error("endpoint tools are on unless switched off, per endpoint with mcp: false")
+	}
+	off := false
+	if (MCP{Endpoints: &off}).EndpointTools() || (Endpoint{Disabled: true}).AsTool() {
+		t.Error("mcp.endpoints: false and disabled endpoints serve no tools")
+	}
+}
+
 func TestMCPInvalid(t *testing.T) {
 	key := "keys:\n  - name: k\n    hash: sha256:" + strings.Repeat("a", 64) + "\n"
 	bad := map[string]string{
-		"needs url (remote server) or command":    "mcp:\n  servers:\n    x: {}\n",
-		"url and command exclude each other":      "mcp:\n  servers:\n    x: { url: https://a/, command: node }\n",
-		"must be an absolute http(s) URL":         "mcp:\n  servers:\n    x: { url: ftp://a/ }\n",
-		"are for local programs":                  "mcp:\n  servers:\n    x: { url: https://a/, args: [a] }\n",
-		"headers are for remote servers":          "mcp:\n  servers:\n    x: { command: node, headers: { A: b } }\n",
-		`start: "soon" is not one of lazy, eager`: "mcp:\n  servers:\n    x: { command: node, start: soon }\n",
-		"is not a header name":                    "mcp:\n  servers:\n    x: { url: https://a/, headers: { \"A b\": c } }\n",
-		"is not a variable name":                  "mcp:\n  servers:\n    x: { command: node, env: { \"A=B\": c } }\n",
-		"is not a tool name or pattern":           "mcp:\n  servers:\n    x: { command: node, tools: { allow: [\"[\"] } }\n",
-		"name must be lowercase letters":          "mcp:\n  servers:\n    GitHub: { command: node }\n",
-		"must not contain the separator":          "mcp:\n  separator: \"-\"\n  servers:\n    a-b: { command: node }\n",
-		"mcp.separator":                           "mcp:\n  separator: \"/\"\n",
-		"must not be negative":                    "mcp:\n  servers:\n    x: { command: node, timeout: -1s }\n",
-		`unknown MCP server "nope"`:               key + "    mcp: [nope]\n",
-		"tool name after / is not valid":          key + "    mcp: [\"x/\"]\nmcp:\n  servers:\n    x: { command: node }\n",
-		`limits.mcp.ghost: unknown MCP server`:    "limits:\n  mcp: { ghost: 1/s }\n",
-		"must name a server, not a tool":          "mcp:\n  servers:\n    x: { command: node }\nguardrails:\n  mcp:\n    x/t: { secrets: {} }\n",
-		"surfaces.mcp_gateway.mount: \"mcp\"":     "surfaces:\n  mcp_gateway: { mount: mcp }\n",
-		"overlaps surfaces.ai_gateway.mount":      "surfaces:\n  mcp_gateway: { mount: /gw/mcp }\n",
-		"overlaps surfaces.mcp_gateway.mount":     "ui:\n  mount: /mcp\n",
+		"needs url (remote server) or command":       "mcp:\n  servers:\n    x: {}\n",
+		"url and command exclude each other":         "mcp:\n  servers:\n    x: { url: https://a/, command: node }\n",
+		"must be an absolute http(s) URL":            "mcp:\n  servers:\n    x: { url: ftp://a/ }\n",
+		"are for local programs":                     "mcp:\n  servers:\n    x: { url: https://a/, args: [a] }\n",
+		"headers are for remote servers":             "mcp:\n  servers:\n    x: { command: node, headers: { A: b } }\n",
+		`start: "soon" is not one of lazy, eager`:    "mcp:\n  servers:\n    x: { command: node, start: soon }\n",
+		"is not a header name":                       "mcp:\n  servers:\n    x: { url: https://a/, headers: { \"A b\": c } }\n",
+		"is not a variable name":                     "mcp:\n  servers:\n    x: { command: node, env: { \"A=B\": c } }\n",
+		"is not a tool name or pattern":              "mcp:\n  servers:\n    x: { command: node, tools: { allow: [\"[\"] } }\n",
+		"name must be lowercase letters":             "mcp:\n  servers:\n    GitHub: { command: node }\n",
+		"must not contain the separator":             "mcp:\n  separator: \"-\"\n  servers:\n    a-b: { command: node }\n",
+		"mcp.separator":                              "mcp:\n  separator: \"/\"\n",
+		"must not be negative":                       "mcp:\n  servers:\n    x: { command: node, timeout: -1s }\n",
+		`unknown MCP server "nope"`:                  key + "    mcp: [nope]\n",
+		"tool name after / is not valid":             key + "    mcp: [\"x/\"]\nmcp:\n  servers:\n    x: { command: node }\n",
+		`limits.mcp.ghost: unknown MCP server`:       "limits:\n  mcp: { ghost: 1/s }\n",
+		"must name a server, not a tool":             "mcp:\n  servers:\n    x: { command: node }\nguardrails:\n  mcp:\n    x/t: { secrets: {} }\n",
+		"surfaces.mcp_gateway.mount: \"mcp\"":        "surfaces:\n  mcp_gateway: { mount: mcp }\n",
+		"overlaps surfaces.ai_gateway.mount":         "surfaces:\n  mcp_gateway: { mount: /gw/mcp }\n",
+		"overlaps surfaces.mcp_gateway.mount":        "ui:\n  mount: /mcp\n",
+		"name the server differently":                "mcp:\n  servers:\n    endpoint: { command: node }\n",
+		`unknown endpoint "ghost"`:                   key + "    mcp: [endpoint/ghost]\n",
+		"limits.mcp.endpoint: endpoint tools follow": "limits:\n  mcp: { endpoint: 1/s }\n",
+		"guardrails.mcp.endpoint: endpoint tools":    "guardrails:\n  mcp:\n    endpoint: { secrets: {} }\n",
 	}
 	for want, body := range bad {
 		_, _, err := Load(Options{Path: write(t, body)})

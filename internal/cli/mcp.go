@@ -17,6 +17,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/endpoint"
+	mcpgateway "github.com/promptgate-ai/promptgate/internal/mcp/gateway"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 )
@@ -188,9 +190,18 @@ func newMCPToolsCommand(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ps, err := app.probeServers(cmd.Context(), l.cfg.MCP, args, timeout)
-			if err != nil {
-				return err
+			var ps []probe
+			if len(args) == 0 || args[0] != config.MCPEndpoints {
+				if ps, err = app.probeServers(cmd.Context(), l.cfg.MCP, args, timeout); err != nil {
+					return err
+				}
+			}
+			if len(args) == 0 || args[0] == config.MCPEndpoints {
+				if ep, err := endpointProbe(l.cfg); err != nil {
+					return err
+				} else if len(ep.tools) > 0 || len(args) > 0 {
+					ps = append(ps, ep)
+				}
 			}
 			sep := l.cfg.MCP.Separator
 			if asJSON {
@@ -240,6 +251,27 @@ func printToolsJSON(app *App, ps []probe, sep string) error {
 		return err
 	}
 	return errors.Join(errs...)
+}
+
+// endpointProbe lists the AI Gateway endpoints served as tools, like a
+// server named "endpoint".
+func endpointProbe(cfg *config.Config) (probe, error) {
+	p := probe{srv: servers.Server{Name: config.MCPEndpoints}}
+	if !cfg.MCP.EndpointTools() {
+		return p, nil
+	}
+	loc, _ := cfg.Budgets.Location() // validated on load
+	set, err := endpoint.CompileAll(cfg.Endpoints, loc)
+	if err != nil {
+		return p, err
+	}
+	for _, ep := range set.All() {
+		if ep.Config.AsTool() {
+			p.tools = append(p.tools, servers.Tool{Name: ep.Slug, Description: ep.Config.Description,
+				Raw: mcpgateway.EndpointTool(ep, cfg.MCP.Separator)})
+		}
+	}
+	return p, nil
 }
 
 func oneLine(s string) string {

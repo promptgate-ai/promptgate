@@ -40,11 +40,12 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `keys` | `[]` | inline `pg_` keys: `name`, `hash` (`sha256:…`), optional `providers`, `endpoints` (allowed [AI Gateway endpoints](endpoints.md#keys)), `mcp` (allowed [MCP servers or tools](mcp.md#keys-limits-and-guardrails)), `users` (`optional`, `required`, `ignore` — see [end users](users.md#per-key-policy)), `disabled` |
 | `default_provider` | `openai` | provider used when the request doesn't pick one |
 | `providers.<name>` | built-in presets | override or add upstreams — see below |
-| `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables` or `input_schema`, `output_schema`, `output_retries`, `routes`, `sessions`, `cache`, `params`, `client_params`, `stream`, `disabled` — see [endpoints](endpoints.md) |
+| `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables` or `input_schema`, `output_schema`, `output_retries`, `routes`, `sessions`, `cache`, `params`, `client_params`, `stream`, `disabled`, `mcp` (`false`: not an MCP tool) — see [endpoints](endpoints.md) |
 | `surfaces.ai_gateway.mount` | `/gw` | path prefix endpoints answer on (`/gw/<name>`); restart to apply |
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents reach the [MCP gateway](mcp.md); restart to apply |
 | `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
 | `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server or an agent |
+| `mcp.endpoints` | `true` | serve the AI Gateway endpoints as MCP tools `endpoint__<slug>` — see [endpoint tools](mcp.md#endpoint-tools) |
 | `sessions.max` | `10000` | [endpoint sessions](endpoint-sessions.md) kept in memory; the least recently used go first; restart to apply |
 | `cache.max_bytes` | `67108864` (64 MiB) | memory for the [endpoint answer cache](endpoints.md#cache); restart to apply |
 | `anomalies.enabled` | `true` | compare each endpoint's last five minutes with its past week — see [anomaly alerts](anomalies.md); needs the request log |

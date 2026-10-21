@@ -19,12 +19,15 @@ import (
 
 // req is one agent request as the gateway handles it.
 type req struct {
-	key    *auth.Key
-	ip     netip.Addr // the agent's address, for ip_allowlist
-	snap   *snapshot.Snapshot
-	era    mcp.Era
-	sess   *session // legacy only
-	notify func(*mcp.Message)
+	key *auth.Key
+	ip  netip.Addr // the agent's address, for ip_allowlist
+	// cred, remote and forwarded let an endpoint tool call the model
+	// pipeline as the agent did.
+	cred, remote, forwarded string
+	snap                    *snapshot.Snapshot
+	era                     mcp.Era
+	sess                    *session // legacy only
+	notify                  func(*mcp.Message)
 }
 
 // post handles one POST body: a message or a legacy batch.

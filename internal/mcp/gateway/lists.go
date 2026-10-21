@@ -151,6 +151,9 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 		}
 		items = append(items, parts[i]...)
 	}
+	if k == servers.Tools {
+		items = append(items, g.endpointTools(rq)...)
+	}
 	out := map[string]any{k.Field: items}
 	if down != nil {
 		out["_meta"] = map[string]any{metaUnavailable: down}

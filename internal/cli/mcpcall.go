@@ -40,6 +40,22 @@ func newMCPCallCommand(app *App) *cobra.Command {
 			cfg := snap.Config.MCP
 			server, _, ok := servers.Split(a[0], cfg.Separator)
 			sc, found := cfg.Servers[server]
+			arguments := jsontext.Value(args)
+			if err := arguments.Compact(); err != nil || arguments.Kind() != '{' {
+				return errors.New("--args must be a JSON object")
+			}
+			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
+			defer cancel()
+			only := config.MCP{Separator: cfg.Separator, ListTTL: cfg.ListTTL, MaxResultBytes: cfg.MaxResultBytes}
+			if ok && server == config.MCPEndpoints {
+				// Endpoint tools run through a private gateway, like eval.
+				g, err := app.startGateway(snap.Config, "")
+				if err != nil {
+					return err
+				}
+				defer g.stop()
+				return app.callTool(ctx, snap, only, a[0], arguments, asJSON, localBridge{g, snap.Config.Surfaces.AIGateway.Mount})
+			}
 			switch {
 			case !ok:
 				return fmt.Errorf("%q is not <server>%s<tool> — see promptgate mcp tools", a[0], cfg.Separator)
@@ -48,14 +64,8 @@ func newMCPCallCommand(app *App) *cobra.Command {
 			case sc.Disabled:
 				return fmt.Errorf("MCP server %q is disabled", server)
 			}
-			arguments := jsontext.Value(args)
-			if err := arguments.Compact(); err != nil || arguments.Kind() != '{' {
-				return errors.New("--args must be a JSON object")
-			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
-			defer cancel()
-			return app.callTool(ctx, snap, config.MCP{Servers: map[string]config.MCPServer{server: sc},
-				Separator: cfg.Separator, ListTTL: cfg.ListTTL, MaxResultBytes: cfg.MaxResultBytes}, a[0], arguments, asJSON)
+			only.Servers = map[string]config.MCPServer{server: sc}
+			return app.callTool(ctx, snap, only, a[0], arguments, asJSON, nil)
 		},
 	}
 	cmd.Flags().StringVar(&args, "args", "{}", "the tool's arguments as a JSON object")
@@ -64,14 +74,26 @@ func newMCPCallCommand(app *App) *cobra.Command {
 	return cmd
 }
 
-func (a *App) callTool(ctx context.Context, snap *snapshot.Snapshot, cfg config.MCP, name string, args jsontext.Value, asJSON bool) error {
+// localBridge sends endpoint tool calls to the CLI's private gateway.
+type localBridge struct {
+	g     *localGateway
+	mount string
+}
+
+func (b localBridge) Endpoint(_ context.Context, c mcpgateway.BridgeCall) (int, []byte, error) {
+	res, err := b.g.post(b.mount+"/"+c.Slug, c.Body)
+	return res.Status, []byte(res.Body), err
+}
+
+func (a *App) callTool(ctx context.Context, snap *snapshot.Snapshot, cfg config.MCP, name string, args jsontext.Value, asJSON bool,
+	bridge mcpgateway.Bridge) error {
 	pool := proxy.NewPool()
 	defer pool.Close()
 	set := servers.New(pool, nil)
 	defer set.Close()
 	set.Apply(cfg)
 	gw := mcpgateway.New(mcpgateway.Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set,
-		GuardLLM: guardLLM(pool)})
+		GuardLLM: guardLLM(pool), Bridge: bridge})
 	params := map[string]any{"name": name, "arguments": args, "_meta": map[string]string{mcp.MetaProgressToken: "cli"}}
 	m, err := mcp.NewRequest(mcp.IntID(1), mcp.MethodToolsCall, params)
 	if err != nil {

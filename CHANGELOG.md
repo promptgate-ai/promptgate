@@ -98,6 +98,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `time_window`, `length`) apply to MCP calls. Levels: global →
   `guardrails.mcp.<server>` → key. *What applies* in the web UI takes an
   MCP server.
+- AI Gateway endpoints as MCP tools, `endpoint__<slug>`: variables (or
+  the `input_schema`, or one `input` message) become the tool's input
+  schema, an object `output_schema` its output schema with
+  `structuredContent`. Calls run through the model pipeline as the agent
+  — key, address, limits, budgets, guardrails, logging — and refusals
+  come back as `isError` results. `mcp.endpoints: false` turns the
+  bridge off, `mcp: false` on an endpoint hides it; `keys[].mcp` takes
+  `endpoint` and `endpoint/<slug>`. `promptgate mcp tools` and
+  `promptgate mcp call` include them.
 
 ### Fixed
 
@@ -105,6 +114,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   form doesn't show — an `mcp:` allowlist would have been dropped — and
   saving the global guardrails dropped override sections it didn't know
   (now `mcp` overrides are a scope of their own, like keys and endpoints).
+- Web UI: the endpoint editor kept only the keys it knew, so an
+  endpoint's `mcp` setting would have been dropped on save; it is now
+  under *Other settings*.
 
 ## [0.6.0] - 2026-10-21
 

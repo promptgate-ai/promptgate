@@ -177,6 +177,27 @@ func TestEditInlineEndpoint(t *testing.T) {
 	}
 }
 
+func TestEditKeepsEndpointMCP(t *testing.T) {
+	h := newHarness(t, "")
+	path := liveConfig(t, h, strings.Replace(endpointsConfig, "      body: {type: text, max_length: 200}\n",
+		"      body: {type: text, max_length: 200}\n    mcp: false\n", 1))
+	c := h.signIn("admin", testPassword)
+	page := mustPage(t, h, c, "/endpoints/ticket/edit")
+	if !strings.Contains(page, "mcp: false") {
+		t.Fatal("the editor must show mcp under other settings")
+	}
+	form := url.Values{"csrf": {h.csrf(c)}, "base": {baseRe.FindStringSubmatch(page)[1]}, "model": {"openai:gpt-4.1"},
+		"system": {"You summarise tickets for {{ product }}."}, "template": {"Ticket: {{ body }}"},
+		"var_name": {"body", "product"}, "var_type": {"text", "string"}, "var_required": {"", ""}, "var_default": {"", "PromptGate"},
+		"var_max_length": {"200", ""}, "advanced": {"mcp: false\n"}, "action": {"save"}}
+	if res, _ := h.do("POST", "/endpoints/ticket/edit", c, form); res.StatusCode != 303 {
+		t.Fatalf("save: %d", res.StatusCode)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "mcp: false") || !strings.Contains(string(got), "openai:gpt-4.1 ") {
+		t.Errorf("an edit keeps mcp: false:\n%s", got)
+	}
+}
+
 func mustPage(t *testing.T, h *harness, c *http.Cookie, p string) string {
 	t.Helper()
 	_, body := h.do("GET", p, c, nil)

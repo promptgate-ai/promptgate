@@ -38,6 +38,9 @@ type Options struct {
 	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
 	// nil leaves them to their failure policy.
 	GuardLLM func(*snapshot.Snapshot) guard.LLM
+	// Bridge serves the AI Gateway endpoints as tools; nil leaves them
+	// out.
+	Bridge Bridge
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
@@ -91,7 +94,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, nil, mcp.Errorf(mcp.CodeParseError, "parse error"), http.StatusBadRequest)
 		return
 	}
-	g.post(w, r, &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies)}, body)
+	g.post(w, r, &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies),
+		cred: credential(r), remote: r.RemoteAddr, forwarded: r.Header.Get("X-Forwarded-For")}, body)
 }
 
 // credential reads a pg_ key. MCP has no provider keys to pass through,

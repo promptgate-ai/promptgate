@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
@@ -27,6 +28,9 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 		return mcp.NewError(nil, e)
 	}
 	server, tool, ok := servers.Split(p.Name, rq.snap.Config.MCP.Separator)
+	if ok && server == config.MCPEndpoints {
+		return g.callEndpoint(ctx, rq, c, p.Name, tool, p.Arguments)
+	}
 	c.server, c.name = server, tool
 	srv, found := g.opts.Servers.Get(server)
 	if !ok || !found || !srv.Config.Tools.Allowed(tool) || !rq.key.AllowsMCPTool(server, tool) {

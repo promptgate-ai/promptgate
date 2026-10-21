@@ -24,7 +24,10 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, obs
 	set := servers.New(srv.Pool(), log)
 	set.Apply(snap.Config.MCP)
 	gw := mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: observe,
-		GuardLLM: guardLLM(srv.Pool())})
+		GuardLLM: guardLLM(srv.Pool()),
+		// The plain handler: Wrap (metrics) comes later and counts the
+		// agent's request already.
+		Bridge: mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount)})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
 	srv.OnReload(func(next *snapshot.Snapshot) { set.Apply(next.Config.MCP) })
 	if len(snap.Config.MCP.Servers) > 0 && snap.Keys.Len() == 0 {

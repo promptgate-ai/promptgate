@@ -79,3 +79,56 @@ func TestMCPRequestsInLogsAndStats(t *testing.T) {
 		t.Error("unknown surface must fail")
 	}
 }
+
+func TestEndpointToolsEndToEnd(t *testing.T) {
+	plain, hash, err := auth.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, map[string]string{"OPENAI_API_KEY": "sk-test"})
+	cfg := "keys:\n  - name: agent\n    hash: " + hash + "\nendpoints:\n  ask:\n    model: openai:mock-1\n    description: Ask a question.\n" +
+		"    template: \"Q: {{ q }}\"\n    variables:\n      q: {type: string}\n"
+	addr, stop := gateway(t, h, cfg)
+	post := func(body string) string {
+		req, _ := http.NewRequest("POST", "http://"+addr+"/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+plain)
+		hdr := http.Header{}
+		m, _ := mcp.Decode([]byte(body))
+		mcp.SetHeaders(hdr, m, mcp.LatestModern)
+		for k, v := range hdr {
+			req.Header[k] = v
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	meta := `"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}`
+	if body := post(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + meta + `}}`); !strings.Contains(body, `"name":"endpoint__ask"`) ||
+		!strings.Contains(body, "Ask a question.") {
+		t.Errorf("tools/list: %s", body)
+	}
+	body := post(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"endpoint__ask","arguments":{"q":"why?"},` + meta + `}}`)
+	if !strings.Contains(body, `"type":"text"`) || strings.Contains(body, "isError") {
+		t.Errorf("tools/call: %s", body)
+	}
+	stop()
+	h.run("logs", "--json")
+	out := h.out.String()
+	if !strings.Contains(out, `"endpoint":"ask"`) || !strings.Contains(out, `"surface":"ai"`) ||
+		!strings.Contains(out, `"provider":"endpoint","model":"ask"`) {
+		t.Errorf("one row for the model request, one for the tool call:\n%s", out)
+	}
+	if code := h.run("mcp", "tools", "endpoint"); code != 0 || !strings.Contains(h.out.String(), "endpoint__ask  Ask a question.") {
+		t.Errorf("mcp tools endpoint: %d %s %s", code, h.out, h.err)
+	}
+	if code := h.run("mcp", "call", "endpoint__ask", "--args", `{"q":"why?"}`); code != 0 || strings.TrimSpace(h.out.String()) == "" {
+		t.Errorf("mcp call endpoint__ask: %d %q %s", code, h.out, h.err)
+	}
+	if code := h.run("mcp", "call", "endpoint__ask", "--args", `{}`); code == 0 || !strings.Contains(h.out.String()+h.err.String(), "q") {
+		t.Errorf("missing variable: %d %s %s", code, h.out, h.err)
+	}
+}
