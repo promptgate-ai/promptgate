@@ -80,7 +80,10 @@ func (p *Printer) format(e event.Event) string {
 	b.WriteString(p.paint(statusColor(e.Status), fmt.Sprintf("%3d", e.Status)))
 	fmt.Fprintf(&b, "  %-10s %-28s", e.Provider, truncate(e.Model, 28))
 	mode := "     "
-	if e.Stream {
+	switch {
+	case e.Surface == event.SurfaceMCP:
+		mode = "mcp  " // provider and model columns hold server and tool
+	case e.Stream:
 		mode = "sse  "
 	}
 	b.WriteString(mode)

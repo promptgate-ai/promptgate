@@ -30,6 +30,10 @@ const (
 	ScopeUser
 	// ScopeEndpoint buckets are named by the AI Gateway endpoint.
 	ScopeEndpoint
+	// ScopeMCPServer and ScopeMCPTool buckets are named by the MCP
+	// server and by server/tool.
+	ScopeMCPServer
+	ScopeMCPTool
 )
 
 // UserName names the bucket of user under key: the same id sent with

@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
@@ -35,8 +36,10 @@ func (g *Gateway) Do(ctx context.Context, key *auth.Key, m *mcp.Message, notify 
 
 // handle answers one request.
 func (g *Gateway) handle(ctx context.Context, rq *req, m *mcp.Message) *mcp.Message {
+	start := time.Now()
 	ctx, done := track(ctx, rq, m)
 	defer done()
+	c := &call{}
 	var resp *mcp.Message
 	switch m.Method {
 	case mcp.MethodPing, logSetLevel:
@@ -47,19 +50,19 @@ func (g *Gateway) handle(ctx context.Context, rq *req, m *mcp.Message) *mcp.Mess
 	case mcp.MethodInitialize:
 		resp = mcp.NewError(nil, mcp.Errorf(mcp.CodeInvalidRequest, "invalid request: initialize opens a session; this request already has one"))
 	case mcp.MethodToolsList:
-		resp = g.list(ctx, rq, m, servers.Tools)
+		resp = g.list(ctx, rq, c, m, servers.Tools)
 	case mcp.MethodPromptsList:
-		resp = g.list(ctx, rq, m, servers.Prompts)
+		resp = g.list(ctx, rq, c, m, servers.Prompts)
 	case mcp.MethodResourcesList:
-		resp = g.list(ctx, rq, m, servers.Resources)
+		resp = g.list(ctx, rq, c, m, servers.Resources)
 	case mcp.MethodResourceTemplatesList:
-		resp = g.list(ctx, rq, m, servers.ResourceTemplates)
+		resp = g.list(ctx, rq, c, m, servers.ResourceTemplates)
 	case mcp.MethodToolsCall:
-		resp = g.callTool(ctx, rq, m)
+		resp = g.callTool(ctx, rq, c, m)
 	case mcp.MethodPromptsGet:
-		resp = g.getPrompt(ctx, rq, m)
+		resp = g.getPrompt(ctx, rq, c, m)
 	case mcp.MethodResourcesRead:
-		resp = g.readResource(ctx, rq, m)
+		resp = g.readResource(ctx, rq, c, m)
 	default:
 		resp = mcp.NewError(nil, mcp.Errorf(mcp.CodeMethodNotFound, "Method not found: %s", m.Method))
 	}
@@ -67,6 +70,7 @@ func (g *Gateway) handle(ctx context.Context, rq *req, m *mcp.Message) *mcp.Mess
 	if rq.era == mcp.EraModern && resp.Kind() == mcp.KindResult {
 		resp.Result = mcp.WithResultType(resp.Result)
 	}
+	g.record(rq, m, c, resp, start)
 	return resp
 }
 

@@ -79,4 +79,8 @@ func TestReplay(t *testing.T) {
 	if _, _, err := Replay(row, []byte("not json"), ""); err == nil {
 		t.Error("not JSON")
 	}
+	mcpRow := store.Row{ID: 9, Route: "tools/call", Provider: "github", Model: "get_issue", Surface: "mcp"}
+	if _, _, err := Replay(mcpRow, []byte(`{"name":"x"}`), ""); err == nil || !strings.Contains(err.Error(), "MCP gateway") {
+		t.Errorf("an MCP row must not be replayed as a model request: %v", err)
+	}
 }

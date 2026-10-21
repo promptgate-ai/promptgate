@@ -5,6 +5,7 @@ package metrics
 
 import (
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -109,6 +110,10 @@ func (c *Collector) loop() {
 
 // record books one event. Usage and cost are computed before the lock.
 func (c *Collector) record(e event.Event) {
+	if e.Surface == event.SurfaceMCP {
+		c.recordMCP(e)
+		return
+	}
 	u := e.Usage()
 	usd, priced := 0.0, false
 	if c.cost != nil {
@@ -150,6 +155,27 @@ func (c *Collector) record(e event.Event) {
 	}
 	if priced && usd > 0 {
 		r.inc(m.cost, usd, c.owner(append(buf[:0], e.Provider, e.Model), e)...)
+	}
+}
+
+// recordMCP books an MCP gateway request: no tokens, no cost.
+func (c *Collector) recordMCP(e event.Event) {
+	r, m := c.reg, &c.m
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.inc(m.mcpRequests, 1, e.Route, e.Provider, e.Model, e.Key, statusText(e.Status))
+	r.observe(m.mcpDuration, e.Duration.Seconds(), e.Route, e.Provider)
+	// 502: the server couldn't be reached; 200 or 500 (the server's own
+	// error): it answered. Other statuses never got to the server.
+	switch {
+	case e.Provider == "":
+	case e.Status == http.StatusBadGateway:
+		r.set(m.mcpUp, 0, e.Provider)
+	case e.Status == http.StatusOK || e.Status == http.StatusInternalServerError:
+		r.set(m.mcpUp, 1, e.Provider)
+	}
+	if e.Guard != "" {
+		recordGuard(r, m.guard, e.Guard)
 	}
 }
 

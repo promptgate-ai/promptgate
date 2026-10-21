@@ -13,6 +13,11 @@ import (
 // groupColumns whitelists the columns Stats may group by.
 var groupColumns = map[string]string{"": "''", "provider": "provider", "model": "model", "key": "key_name", "endpoint": "endpoint"}
 
+// mcpGroupColumns are MCPStats' groups: a tool is named server/tool; a
+// request that went to no single server (a list) by its method.
+var mcpGroupColumns = map[string]string{"": "''", "server": "provider", "key": "key_name",
+	"tool": "CASE provider WHEN '' THEN model ELSE provider || '/' || model END"}
+
 // Stat aggregates the requests of one group.
 type Stat struct {
 	Group    string
@@ -36,8 +41,22 @@ func (r *Reader) Stats(ctx context.Context, since time.Time, by string) ([]Stat,
 	if !ok {
 		return nil, fmt.Errorf("cannot group by %q (use provider, model, key or endpoint)", by)
 	}
+	return r.stats(ctx, "rollups", col, since)
+}
+
+// MCPStats is Stats for the MCP gateway, optionally grouped by server,
+// tool (server/tool) or key. Tokens and cost are always zero.
+func (r *Reader) MCPStats(ctx context.Context, since time.Time, by string) ([]Stat, error) {
+	col, ok := mcpGroupColumns[by]
+	if !ok {
+		return nil, fmt.Errorf("cannot group MCP requests by %q (use server, tool or key)", by)
+	}
+	return r.stats(ctx, "mcp_rollups", col, since)
+}
+
+func (r *Reader) stats(ctx context.Context, table, col string, since time.Time) ([]Stat, error) {
 	q := fmt.Sprintf(`SELECT %s, requests, errors, input_tokens, output_tokens, cost_usd, unpriced, dur_hist, ttfb_hist
-		FROM rollups WHERE minute >= ?`, col)
+		FROM %s WHERE minute >= ?`, col, table)
 	rows, err := r.db.QueryContext(ctx, q, since.Unix()/60)
 	if err != nil {
 		return nil, err

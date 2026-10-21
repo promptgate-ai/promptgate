@@ -71,6 +71,23 @@ func TestLogsList(t *testing.T) {
 	}
 }
 
+func TestLogsMCPRows(t *testing.T) {
+	h := newHarness(t, "")
+	model := request(h.now.Add(-2*time.Second), "gpt-a", "shop", 200, "10")
+	tool := event.Event{Time: h.now.Add(-time.Second), Route: "tools/call", Provider: "github", Model: "get_issue",
+		Key: "shop", Status: 200, Duration: time.Millisecond, Surface: event.SurfaceMCP}
+	h.logRequests(model, tool)
+	c := h.signIn("admin", testPassword)
+	_, body := h.do("GET", "/logs?surface=mcp", c, nil)
+	if n := len(rowIDRe.FindAllString(body, -1)); n != 1 || !strings.Contains(body, "get_issue") || !strings.Contains(body, ">MCP<") ||
+		strings.Contains(body, "gpt-a") {
+		t.Errorf("surface=mcp: %d rows\n%s", n, body)
+	}
+	if _, body = h.do("GET", "/logs?surface=web", c, nil); !strings.Contains(body, "invalid surface") {
+		t.Error("an unknown surface is reported")
+	}
+}
+
 func TestLogsHashedUserFilter(t *testing.T) {
 	h := newHarness(t, "")
 	cfg := config.Default()

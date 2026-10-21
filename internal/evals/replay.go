@@ -16,6 +16,9 @@ import (
 // took and its body as the provider got it, aimed at the provider and
 // model that answered — or at model — and never streamed.
 func Replay(row store.Row, body []byte, model string) (path string, out []byte, err error) {
+	if row.Surface == "mcp" {
+		return "", nil, fmt.Errorf("request #%d went through the MCP gateway (%s %s/%s); only model requests can be replayed", row.ID, row.Route, row.Provider, row.Model)
+	}
 	path = row.Route
 	if strings.Contains(path, "{endpoint}") || path == "" { // logged after rendering: a chat request
 		path = "/v1/chat/completions"

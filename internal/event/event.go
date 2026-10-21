@@ -26,8 +26,12 @@ type Event struct {
 	// Extra holds what only some requests have — AI Gateway endpoint
 	// details and logged bodies — behind a pointer, so the events
 	// queued for every sink stay small. Nil when there is nothing.
-	Extra    *Extra
-	Stream   bool
+	Extra  *Extra
+	Stream bool
+	// Surface is where the request came in: model traffic or MCP. For
+	// MCP, Route is the method, Provider the server, Model the tool,
+	// prompt or resource.
+	Surface  Surface
 	Status   int
 	Bytes    int64
 	TTFB     time.Duration
@@ -45,6 +49,23 @@ type Event struct {
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap
+}
+
+// Surface tells model traffic from MCP traffic.
+type Surface uint8
+
+// Surfaces.
+const (
+	SurfaceAI  Surface = iota // agent proxy and AI Gateway: model requests
+	SurfaceMCP                // the MCP gateway
+)
+
+// String is the surface's name in logs and the request log ("ai", "mcp").
+func (s Surface) String() string {
+	if s == SurfaceMCP {
+		return "mcp"
+	}
+	return "ai"
 }
 
 // Extra is the less common part of an Event.

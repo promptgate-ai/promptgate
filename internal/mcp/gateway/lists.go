@@ -119,7 +119,7 @@ func (l *lists) prune(live []servers.Server) {
 // resources/templates/list with the merged lists of the servers the key
 // may use. A failing server is left out and named in _meta. The merged
 // list comes in one page.
-func (g *Gateway) list(ctx context.Context, rq *req, m *mcp.Message, k servers.Kind) *mcp.Message {
+func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k servers.Kind) *mcp.Message {
 	var p mcp.ListParams
 	if len(m.Params) > 0 {
 		if err := json.Unmarshal(m.Params, &p); err != nil {

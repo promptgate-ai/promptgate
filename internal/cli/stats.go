@@ -32,11 +32,12 @@ type statJSON struct {
 
 func newStatsCommand(app *App) *cobra.Command {
 	var (
-		since  time.Duration
-		by     string
-		key    string
-		top    int
-		asJSON bool
+		since   time.Duration
+		by      string
+		key     string
+		surface string
+		top     int
+		asJSON  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "stats",
@@ -46,12 +47,27 @@ func newStatsCommand(app *App) *cobra.Command {
 			if key != "" && by != "user" {
 				return errors.New("--key works with --by user")
 			}
+			if by == "server" || by == "tool" {
+				surface = "mcp"
+			}
+			if surface != "ai" && surface != "mcp" {
+				return fmt.Errorf("--surface is ai or mcp, not %q", surface)
+			}
 			r, cfg, err := app.openLog()
 			if err != nil {
 				return err
 			}
 			defer r.Close()
 			var stats []store.Stat
+			if surface == "mcp" {
+				if stats, err = r.MCPStats(cmd.Context(), time.Now().Add(-since), by); err != nil {
+					return err
+				}
+				if top > 0 && len(stats) > top {
+					stats = stats[:top]
+				}
+				return printMCPStats(app.Out, stats, by, since, asJSON)
+			}
 			if by == "user" {
 				loc, _ := cfg.Budgets.Location() // validated on load
 				stats, err = r.UserStats(cmd.Context(), time.Now().Add(-since), loc, key, top)
@@ -98,11 +114,51 @@ func newStatsCommand(app *App) *cobra.Command {
 	}
 	fl := cmd.Flags()
 	fl.DurationVar(&since, "since", 24*time.Hour, "time window, e.g. 1h or 168h")
-	fl.StringVar(&by, "by", "", "group by provider, model, key, endpoint or user (whole days, biggest spenders first)")
+	fl.StringVar(&by, "by", "", "group by provider, model, key, endpoint or user (whole days, biggest spenders first); MCP: server, tool or key")
+	fl.StringVar(&surface, "surface", "ai", "ai: model requests; mcp: MCP gateway requests (implied by --by server|tool)")
 	fl.StringVar(&key, "key", "", "with --by user: only this pg_ key's users")
 	fl.IntVar(&top, "top", 0, "show only the first n groups")
 	fl.BoolVar(&asJSON, "json", false, "print as JSON")
 	return cmd
+}
+
+// printMCPStats lists MCP gateway requests: no tokens, no cost, and the
+// time to the first byte isn't measured for them.
+func printMCPStats(out io.Writer, stats []store.Stat, by string, since time.Duration, asJSON bool) error {
+	if asJSON {
+		type row struct {
+			Group    string  `json:"group,omitempty"`
+			Requests int64   `json:"requests"`
+			Errors   int64   `json:"errors"`
+			P50Ms    float64 `json:"p50_ms"`
+			P95Ms    float64 `json:"p95_ms"`
+		}
+		rows := make([]row, 0, len(stats))
+		for _, s := range stats {
+			rows = append(rows, row{s.Group, s.Requests, s.Errors, ms(s.P50), ms(s.P95)})
+		}
+		return json.NewEncoder(out).Encode(rows)
+	}
+	if len(stats) == 0 {
+		_, err := fmt.Fprintf(out, "No MCP requests in the last %s.\n", since)
+		return err
+	}
+	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', tabwriter.AlignRight)
+	if by != "" {
+		fmt.Fprint(w, "\t")
+	}
+	fmt.Fprintln(w, "REQUESTS\tERRORS\tP50\tP95\t")
+	for _, s := range stats {
+		if by != "" {
+			group := s.Group
+			if group == "" {
+				group = "(none)"
+			}
+			fmt.Fprintf(w, "%s\t", group)
+		}
+		fmt.Fprintf(w, "%d\t%d\t%s\t%s\t\n", s.Requests, s.Errors, fmtDur(s.P50), fmtDur(s.P95))
+	}
+	return w.Flush()
 }
 
 func fmtCost(s store.Stat) string {

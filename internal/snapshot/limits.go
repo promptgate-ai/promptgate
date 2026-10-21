@@ -36,6 +36,12 @@ func (s Scoped[T]) For(name string) (T, bool) {
 	return zero, false
 }
 
+// Named returns the setting of exactly name, without the "*" fallback.
+func (s Scoped[T]) Named(name string) (T, bool) {
+	v, ok := s.named[name]
+	return v, ok
+}
+
 // scoped builds a Scoped from a config map, checking names with exists
 // and converting each entry with conv.
 func scoped[C, T any](scope string, m map[string]C, exists func(string) bool, conv func(C) T) (Scoped[T], error) {
@@ -82,7 +88,12 @@ func hasProvider(set *catalog.Set) func(string) bool {
 // Limits are the resolved rate limits of a snapshot.
 type Limits struct {
 	Keys, Models, Providers, Users, Endpoints RuleSet
-	Empty                                     bool // nothing configured: skip the stage
+	Empty                                     bool // no model limits configured: skip the stage
+	// MCP holds limits.mcp: servers ("files", "*" for every other
+	// server) and single tools ("github/create_issue", looked up with
+	// Named). The MCP gateway applies them; config validation checked
+	// the names.
+	MCP RuleSet
 }
 
 func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
@@ -101,6 +112,9 @@ func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
 	}
 	hasModel := func(n string) bool { _, ok := cfg.Models[n]; return ok }
 	if out.Models, err = scoped("limits.models", ls.Models, hasModel, toRule); err != nil {
+		return out, err
+	}
+	if out.MCP, err = scoped("limits.mcp", ls.MCP, anyName, toRule); err != nil {
 		return out, err
 	}
 	out.Providers, err = scoped("limits.providers", ls.Providers, hasProvider(providers), toRule)

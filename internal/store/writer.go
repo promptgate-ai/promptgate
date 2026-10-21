@@ -64,6 +64,7 @@ type Writer struct {
 	reported   int64
 	lastReport time.Time
 	agg        *rollups
+	mcpAgg     *rollups // MCP gateway minutes
 	users      userDays // per batch
 	days       *days    // per batch
 	done       chan struct{}
@@ -85,7 +86,7 @@ func Open(path string, opts Options) (*Writer, error) {
 		db.Close()
 		return nil, err
 	}
-	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups(), users: userDays{}, days: newDays()}
+	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups("rollups"), mcpAgg: newRollups("mcp_rollups"), users: userDays{}, days: newDays()}
 	go w.loop()
 	return w, nil
 }
@@ -148,9 +149,11 @@ func (w *Writer) flush(batch []event.Event) []event.Event {
 		w.opts.Log.Error("request log write failed", "rows", len(batch), "err", err)
 		w.dropped.Add(int64(len(batch)))
 		w.agg.reset()
+		w.mcpAgg.reset()
 	} else {
 		w.written.Add(int64(len(batch)))
 		w.agg.committed(time.Now(), rollupWindow)
+		w.mcpAgg.committed(time.Now(), rollupWindow)
 	}
 	return batch[:0]
 }
@@ -175,6 +178,12 @@ func (w *Writer) insert(batch []event.Event) error {
 		for _, e := range chunk {
 			var x row
 			args, x = w.appendRow(args, e)
+			if e.Surface == event.SurfaceMCP {
+				if err := w.mcpAgg.add(tx, x); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := w.agg.add(tx, x); err != nil {
 				return err
 			}
@@ -191,6 +200,9 @@ func (w *Writer) insert(batch []event.Event) error {
 		}
 	}
 	if err := w.agg.write(tx); err != nil {
+		return err
+	}
+	if err := w.mcpAgg.write(tx); err != nil {
 		return err
 	}
 	if err := w.users.write(tx); err != nil {
@@ -226,8 +238,10 @@ func (w *Writer) reportDrops(final bool) {
 func (w *Writer) prune() {
 	if r := w.opts.StatsRetention; r > 0 {
 		cutoff := time.Now().Add(-r).Unix() / 60
-		if _, err := w.db.Exec(`DELETE FROM rollups WHERE minute < ?`, cutoff); err != nil {
-			w.opts.Log.Error("stats prune failed", "err", err)
+		for _, table := range []string{"rollups", "mcp_rollups"} {
+			if _, err := w.db.Exec(`DELETE FROM `+table+` WHERE minute < ?`, cutoff); err != nil {
+				w.opts.Log.Error("stats prune failed", "table", table, "err", err)
+			}
 		}
 		day := Day(time.Now().Add(-r), w.opts.Location)
 		if _, err := w.db.Exec(`DELETE FROM user_daily WHERE day < ?`, day); err != nil {

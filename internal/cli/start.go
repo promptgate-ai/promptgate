@@ -82,7 +82,7 @@ func (a *App) serve(ctx context.Context) error {
 		out.closers = append(out.closers, func() { <-done })
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
-	defer mountMCP(srv, snap, log)() // runs after Serve has drained in-flight requests
+	defer mountMCP(srv, snap, log, out.observe)() // runs after Serve has drained in-flight requests
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {

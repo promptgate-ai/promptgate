@@ -25,12 +25,13 @@ func newRollup() *rollup { return &rollup{dur: Hist{}, ttfb: Hist{}} }
 // rollups is the writer's in-memory aggregate state. It is owned by the
 // writer goroutine; no locking needed.
 type rollups struct {
+	table string // rollups or mcp_rollups
 	m     map[rollupKey]*rollup
 	dirty map[rollupKey]bool
 }
 
-func newRollups() *rollups {
-	return &rollups{m: map[rollupKey]*rollup{}, dirty: map[rollupKey]bool{}}
+func newRollups(table string) *rollups {
+	return &rollups{table: table, m: map[rollupKey]*rollup{}, dirty: map[rollupKey]bool{}}
 }
 
 // row is what one request contributes.
@@ -50,7 +51,7 @@ func (r *rollups) add(tx *sql.Tx, x row) error {
 	agg, ok := r.m[x.key]
 	if !ok {
 		var err error
-		if agg, err = load(tx, x.key); err != nil {
+		if agg, err = load(tx, r.table, x.key); err != nil {
 			return err
 		}
 		r.m[x.key] = agg
@@ -73,11 +74,11 @@ func (r *rollups) add(tx *sql.Tx, x row) error {
 	return nil
 }
 
-func load(tx *sql.Tx, k rollupKey) (*rollup, error) {
+func load(tx *sql.Tx, table string, k rollupKey) (*rollup, error) {
 	agg := newRollup()
 	var dur, ttfb []byte
 	err := tx.QueryRow(`SELECT requests, errors, input_tokens, output_tokens, cache_tokens, cost_usd, unpriced,
-		dur_hist, ttfb_hist FROM rollups WHERE minute = ? AND provider = ? AND model = ? AND key_name = ? AND endpoint = ?`,
+		dur_hist, ttfb_hist FROM `+table+` WHERE minute = ? AND provider = ? AND model = ? AND key_name = ? AND endpoint = ?`,
 		k.minute, k.provider, k.model, k.key, k.endpoint).Scan(&agg.requests, &agg.errors, &agg.input, &agg.output,
 		&agg.cache, &agg.cost, &agg.unpriced, &dur, &ttfb)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -98,7 +99,7 @@ func (r *rollups) write(tx *sql.Tx) error {
 	if len(r.dirty) == 0 {
 		return nil
 	}
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO rollups (minute, provider, model, key_name, endpoint, requests,
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO ` + r.table + ` (minute, provider, model, key_name, endpoint, requests,
 		errors, input_tokens, output_tokens, cache_tokens, cost_usd, unpriced, dur_hist, ttfb_hist)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {

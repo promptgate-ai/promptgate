@@ -47,6 +47,28 @@ func TestLimits(t *testing.T) {
 	}
 }
 
+func TestMCPLimits(t *testing.T) {
+	perMin := config.Rate{N: 60, Per: time.Minute}
+	s, err := limitsSnapshot(t, config.Limits{MCP: map[string]config.Limit{
+		"files": {Requests: perMin}, "github/create_issue": {Requests: config.Rate{N: 10, Per: time.Hour}}, "*": {Requests: perMin, Burst: 3},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := s.Limits.MCP.For("linear"); !ok || r.Burst != 3 {
+		t.Errorf("* = %+v", r)
+	}
+	if r, ok := s.Limits.MCP.Named("github/create_issue"); !ok || r.Text != "10/h" {
+		t.Errorf("tool = %+v", r)
+	}
+	if _, ok := s.Limits.MCP.Named("github/get_issue"); ok {
+		t.Error(`a tool without its own limit must not fall back to "*"`)
+	}
+	if !s.Limits.Empty {
+		t.Error("MCP limits leave the model limit stage empty")
+	}
+}
+
 func TestLimitsUnknownNames(t *testing.T) {
 	r := config.Limit{Requests: config.Rate{N: 1, Per: time.Second}}
 	for name, ls := range map[string]config.Limits{

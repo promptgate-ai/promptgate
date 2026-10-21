@@ -15,10 +15,10 @@ const rowsPerInsert = 32
 
 const insertHead = `INSERT INTO requests (ts, route, provider, model, key_name, stream, status, bytes,
 	ttfb_us, duration_us, input_tokens, output_tokens, cache_tokens, cost_usd, error, fallback, guard, user_id,
-	endpoint, endpoint_version, route_rule, session_id, cache_hit, request_body, response_body) VALUES `
+	endpoint, endpoint_version, route_rule, session_id, cache_hit, request_body, response_body, surface) VALUES `
 
 // columns is the number of values per row in insertHead.
-const columns = 25
+const columns = 26
 
 var rowPlaceholders = "(" + strings.TrimSuffix(strings.Repeat("?, ", columns), ", ") + ")"
 
@@ -31,6 +31,9 @@ func insertSQL(rows int) string {
 func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	u, g := e.Usage(), e.Extras()
 	usd, priced := w.opts.Cost(e)
+	if e.Surface == event.SurfaceMCP {
+		usd, priced = 0, true // tool calls cost nothing PromptGate could price
+	}
 	var cost any // NULL when unpriced
 	if priced {
 		cost = usd
@@ -49,7 +52,7 @@ func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	}
 	return append(args, e.Time.UnixMilli(), e.Route, e.Provider, e.Model, e.Key, e.Stream, e.Status, e.Bytes,
 		e.TTFB.Microseconds(), e.Duration.Microseconds(), u.Input, u.Output, x.cache, cost, errText, e.Fallback, e.Guard, e.User,
-		g.Endpoint, g.EndpointVersion, g.Rule, g.Session, g.CacheHit, nilIfEmpty(g.RequestBody), nilIfEmpty(g.ResponseBody)), x
+		g.Endpoint, g.EndpointVersion, g.Rule, g.Session, g.CacheHit, nilIfEmpty(g.RequestBody), nilIfEmpty(g.ResponseBody), e.Surface.String()), x
 }
 
 // nilIfEmpty stores NULL rather than an empty blob.

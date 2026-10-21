@@ -197,3 +197,34 @@ func TestUserLabel(t *testing.T) {
 		t.Errorf("user label without user_label:\n%s", got)
 	}
 }
+
+func TestRecordsMCP(t *testing.T) {
+	c := newCollector(t, Options{})
+	mcp := func(server, tool string, status int) event.Event {
+		return event.Event{Time: time.Now(), Route: "tools/call", Provider: server, Model: tool, Key: "agent",
+			Status: status, Duration: 30 * time.Millisecond, Surface: event.SurfaceMCP}
+	}
+	c.Observe(mcp("github", "get_issue", 200))
+	c.Observe(mcp("files", "read", 200))
+	c.Observe(mcp("files", "read", 502))
+	c.Observe(mcp("linear", "x", 429)) // refused before the server: no up sample
+	c.Observe(event.Event{Route: "tools/list", Model: "tools/list", Status: 200, Surface: event.SurfaceMCP})
+	got := text(t, c)
+	for _, want := range []string{
+		`promptgate_mcp_requests_total{method="tools/call",server="github",tool="get_issue",key="agent",status="200"} 1`,
+		`promptgate_mcp_requests_total{method="tools/list",server="",tool="tools/list",key="",status="200"} 1`,
+		`promptgate_mcp_request_duration_seconds_count{method="tools/call",server="files"} 2`,
+		`promptgate_mcp_server_up{server="github"} 1`,
+		`promptgate_mcp_server_up{server="files"} 0`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(got, `promptgate_mcp_server_up{server="linear"}`) {
+		t.Error("a refused request says nothing about the server")
+	}
+	if strings.Contains(got, `promptgate_requests_total{route="tools/call"`) {
+		t.Error("MCP requests must not count as model requests")
+	}
+}

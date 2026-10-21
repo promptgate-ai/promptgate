@@ -95,6 +95,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.User, "user", "", "filter by end user id")
 	fl.StringVar(&f.Endpoint, "endpoint", "", "filter by AI Gateway endpoint")
 	fl.StringVar(&f.Session, "session", "", "filter by endpoint session id")
+	fl.StringVar(&f.Surface, "surface", "", "only model requests (ai) or MCP gateway requests (mcp)")
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
@@ -159,6 +160,7 @@ type jsonRow struct {
 	Error      string    `json:"error,omitempty"`
 	Fallback   string    `json:"fallback,omitempty"`
 	Guard      string    `json:"guard,omitempty"`
+	Surface    string    `json:"surface"`
 }
 
 func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
@@ -166,7 +168,7 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
 			if err := enc.Encode(jsonRow{r.ID, r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.CacheHit, r.Stream, r.Status,
-				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard}); err != nil {
+				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard, r.Surface}); err != nil {
 				return err
 			}
 		}
@@ -174,9 +176,12 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, r := range rows {
-		cost := "-"
+		cost, tokens := "-", fmt.Sprintf("%d→%d", r.Input+r.Cache, r.Output)
 		if r.Cost != nil {
 			cost = fmt.Sprintf("$%.6f", *r.Cost)
+		}
+		if r.Surface == "mcp" { // provider and model are server and tool
+			cost, tokens = "-", "mcp"
 		}
 		note := r.Error
 		if r.Fallback != "" {
@@ -198,8 +203,8 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		if r.CacheHit {
 			who += " cache=hit"
 		}
-		fmt.Fprintf(w, "#%d\t%s\t%d\t%s\t%s\t%s\t%s\t%d→%d\t%s\t%s\t%s\n", r.ID, r.Time.Format("2006-01-02 15:04:05"), r.Status,
-			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), r.Input+r.Cache, r.Output, cost, who, note)
+		fmt.Fprintf(w, "#%d\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Time.Format("2006-01-02 15:04:05"), r.Status,
+			r.Provider, r.Model, fmtDur(r.TTFB), fmtDur(r.Duration), tokens, cost, who, note)
 	}
 	return w.Flush()
 }

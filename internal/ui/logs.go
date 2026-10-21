@@ -21,8 +21,8 @@ const pageSize = 100
 
 // logFilter is the filter form: what was typed, and the store filter.
 type logFilter struct {
-	Since, Status, Provider, Model, Key, User, Endpoint, Session string
-	f                                                            store.Filter
+	Since, Status, Provider, Model, Key, User, Endpoint, Session, Surface string
+	f                                                                     store.Filter
 }
 
 // windows are the "since" choices; "" is all of the log.
@@ -34,12 +34,13 @@ func parseFilter(q url.Values, snap *snapshot.Snapshot, now time.Time) (logFilte
 	lf := logFilter{Since: q.Get("since"), Status: strings.TrimSpace(q.Get("status")),
 		Provider: strings.TrimSpace(q.Get("provider")), Model: strings.TrimSpace(q.Get("model")),
 		Key: strings.TrimSpace(q.Get("key")), User: strings.TrimSpace(q.Get("user")),
-		Endpoint: strings.TrimSpace(q.Get("endpoint")), Session: strings.TrimSpace(q.Get("session"))}
+		Endpoint: strings.TrimSpace(q.Get("endpoint")), Session: strings.TrimSpace(q.Get("session")),
+		Surface: strings.TrimSpace(q.Get("surface"))}
 	if !slices.ContainsFunc(windows, func(w struct{ Key, Label string }) bool { return w.Key == lf.Since }) {
 		lf.Since = "24h"
 	}
 	f := store.Filter{Status: lf.Status, Provider: lf.Provider, Model: lf.Model, Key: lf.Key,
-		Endpoint: lf.Endpoint, Session: lf.Session}
+		Endpoint: lf.Endpoint, Session: lf.Session, Surface: lf.Surface}
 	switch lf.Since {
 	case "1h":
 		f.Since = now.Add(-time.Hour)
@@ -66,7 +67,7 @@ func parseFilter(q url.Values, snap *snapshot.Snapshot, now time.Time) (logFilte
 func (lf logFilter) query() url.Values {
 	v := url.Values{}
 	for k, s := range map[string]string{"since": lf.Since, "status": lf.Status, "provider": lf.Provider, "model": lf.Model,
-		"key": lf.Key, "user": lf.User, "endpoint": lf.Endpoint, "session": lf.Session} {
+		"key": lf.Key, "user": lf.User, "endpoint": lf.Endpoint, "session": lf.Session, "surface": lf.Surface} {
 		if s != "" && !(k == "since" && s == "24h") {
 			v.Set(k, s)
 		}
@@ -98,6 +99,9 @@ func viewRow(r store.Row, loc *time.Location, now time.Time) logRow {
 	}
 	if r.Cost != nil {
 		v.Cost = usd(*r.Cost)
+	}
+	if r.Surface == "mcp" { // provider and model are the MCP server and tool
+		v.Tokens, v.Cost = "MCP", "—"
 	}
 	return v
 }

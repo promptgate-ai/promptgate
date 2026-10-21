@@ -40,6 +40,11 @@ func TestFormat(t *testing.T) {
 	if !strings.Contains(errLine, "\x1b[31m502") || !strings.Contains(errLine, "upstream down") || !strings.Contains(errLine, "…") {
 		t.Errorf("error line = %q", errLine)
 	}
+	mcpLine := (&Printer{cost: noCost}).format(event.Event{Time: now, Status: 200, Provider: "github", Model: "get_issue",
+		Key: "agent", Surface: event.SurfaceMCP, Stream: true})
+	if !strings.Contains(mcpLine, "github     get_issue") || !strings.Contains(mcpLine, "mcp  ") || strings.Contains(mcpLine, "sse") {
+		t.Errorf("mcp line = %q", mcpLine)
+	}
 }
 
 func TestHelpers(t *testing.T) {

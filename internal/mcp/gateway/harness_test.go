@@ -10,13 +10,17 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
+	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -29,12 +33,25 @@ type harness struct {
 	full   string
 	other  string // a second full-access key
 	narrow string
+
+	mu     sync.Mutex
+	events []event.Event
 }
 
-func newHarness(t *testing.T, srvs map[string]config.MCPServer) *harness {
+// logged returns the events observed so far.
+func (h *harness) logged() []event.Event {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.events)
+}
+
+func newHarness(t *testing.T, srvs map[string]config.MCPServer, mutate ...func(*config.Config)) *harness {
 	t.Helper()
 	cfg := config.Default()
 	cfg.MCP.Servers = srvs
+	for _, m := range mutate {
+		m(cfg)
+	}
 	h := &harness{t: t}
 	var keys []config.Key
 	for _, k := range []struct {
@@ -49,15 +66,19 @@ func newHarness(t *testing.T, srvs map[string]config.MCPServer) *harness {
 		*k.dst = plain
 		keys = append(keys, config.Key{Name: k.name, Hash: hash, MCP: k.mcp})
 	}
-	store, err := auth.NewKeyStore(keys)
+	cfg.Keys = keys
+	snap, err := snapshot.Build(cfg, catalog.Builtin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
-	snap := &snapshot.Snapshot{Config: cfg, Keys: store}
 	set := servers.New(nil, nil)
 	set.Apply(cfg.MCP)
 	t.Cleanup(set.Close)
-	h.gw = New(Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set})
+	h.gw = New(Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set, Observe: func(e event.Event) {
+		h.mu.Lock()
+		h.events = append(h.events, e)
+		h.mu.Unlock()
+	}})
 	srv := httptest.NewServer(h.gw)
 	t.Cleanup(srv.Close)
 	h.url = srv.URL

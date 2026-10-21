@@ -73,6 +73,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   servers that changed.
 - `promptgate mcp call <server__tool> --args '{…}'` calls one tool through
   the gateway's routing and prints the result; progress goes to stderr.
+- MCP requests in the request log, console and metrics: one row per
+  request (surface `mcp`; method, server and tool as route, provider and
+  model; cost 0; tool errors, unreachable servers, limits and cancelled
+  calls told apart). Schema v13 adds `requests.surface` and separate
+  per-minute MCP totals, so model stats, budgets, cost and anomalies
+  never count tool calls. `promptgate logs --surface ai|mcp`,
+  `promptgate stats --by server|tool` (or `--surface mcp`), metrics
+  `promptgate_mcp_requests_total`, `promptgate_mcp_request_duration_seconds`
+  and `promptgate_mcp_server_up`.
+- `limits.mcp` is enforced: per server (`"*"` for every other one) and
+  per `server/tool`, shared by all keys; a call over a limit gets
+  JSON-RPC error `-32029` with `retryAfter` and never reaches the server.
+- `promptgate replay` and the playground refuse MCP rows instead of
+  sending them to a model.
 
 ### Fixed
 

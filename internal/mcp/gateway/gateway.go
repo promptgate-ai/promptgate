@@ -18,8 +18,10 @@ import (
 	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
+	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -28,6 +30,9 @@ type Options struct {
 	Snapshot func() *snapshot.Snapshot
 	Servers  *servers.Set
 	Log      *slog.Logger
+	// Observe receives one event per request (the request log, console
+	// and metrics); may be nil.
+	Observe event.Observer
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
@@ -35,6 +40,7 @@ type Gateway struct {
 	opts     Options
 	sessions *sessions
 	lists    *lists
+	limiter  *ratelimit.Limiter // outlives snapshots: reloads keep counters
 }
 
 // New returns a gateway; mount it with Handler.
@@ -42,7 +48,7 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Gateway{opts: o, sessions: newSessions(), lists: newLists()}
+	return &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New()}
 }
 
 // ServeHTTP answers POST (messages) and DELETE (end a legacy session).

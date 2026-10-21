@@ -133,6 +133,32 @@ guardrails:
     files: { pii: { action: redact } }       # per server, the key's rules still win
 ```
 
+Limits on MCP servers protect the server: they count calls from every
+key together, like provider limits. A call over one gets JSON-RPC error
+`-32029` with `retryAfter` (seconds) in its data; the server never sees
+it. A tool limit and its server's limit are both taken, or neither.
+
+## Logs, stats and metrics
+
+Every MCP request except `ping` and `server/discover` is a row in the
+request log, with surface `mcp`: the method as route, the server as
+provider and the tool, prompt or resource as model; cost 0. A tool that
+answered with `isError` is logged with status 200 and "the tool reported
+an error"; a server that couldn't be reached with 502, a call over a
+limit with 429, an agent that gave up with 499.
+
+```sh
+promptgate logs --surface mcp            # MCP requests only (ai: model requests only)
+promptgate stats --by tool               # per server/tool: requests, errors, p50, p95
+promptgate stats --surface mcp --by key
+```
+
+MCP requests have their own minute totals, so `stats`, budgets, cost and
+[anomalies](anomalies.md) of model traffic never count tool calls. The
+console shows them with `mcp` instead of `sse`. Metrics:
+`promptgate_mcp_requests_total`, `promptgate_mcp_request_duration_seconds`
+and `promptgate_mcp_server_up` — see [metrics](metrics.md).
+
 ## Protocol versions
 
 MCP changed shape with version 2026-07-28: requests carry their protocol

@@ -107,7 +107,7 @@ func (u *upstreamServer) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: message\ndata: %s\n\n", out)
 			return
 		}
-		res = `{"content":[{"type":"text","text":"called ` + p.Name + `"}]}`
+		res = `{"content":[{"type":"text","text":"called ` + p.Name + `"}],"isError":` + fmt.Sprint(p.Name == "fails") + `}`
 	case mcp.MethodPromptsList:
 		res = `{"prompts":[{"name":"summary","description":"Summarize"}]}`
 	case mcp.MethodPromptsGet:

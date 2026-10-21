@@ -39,13 +39,16 @@ allows five at once, then one per second.
 | `endpoints.<name>` | requests to that [AI Gateway endpoint](endpoints.md) | must name an endpoint |
 | `models.<alias>` | requests for that [alias](routing.md#model-aliases) | must name an alias in `models:` |
 | `providers.<name>` | every request routed to that provider | shared by all callers — protects the provider account's own quota |
+| `mcp.<server>`, `mcp.<server>/<tool>` | calls through the [MCP gateway](mcp.md#keys-limits-and-guardrails) to that server or tool | shared by all callers, like providers; `"*"` covers servers only — a tool limit is always named |
 
 `"*"` sets the limit for every name in a scope without an entry of its own;
 each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
 *per key*, not 60 shared).
 
 A request is checked against its key, its user, its endpoint, its alias
-and its provider, in that order, and must pass all of them. If a later check refuses it, the earlier
+and its provider, in that order, and must pass all of them. MCP calls
+count only against `limits.mcp` — tool, then server — not against the
+key's model limits; MCP list requests are cached and not limited. If a later check refuses it, the earlier
 ones are not charged.
 
 ## Behaviour
