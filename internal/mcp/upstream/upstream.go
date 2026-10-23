@@ -69,8 +69,9 @@ type State struct {
 
 // Errors a Conn reports.
 var (
-	// ErrUnauthorized: the server wants credentials PromptGate doesn't
-	// have (OAuth for upstream servers arrives with v0.8).
+	// ErrUnauthorized: the server refused the credentials PromptGate
+	// sent, or wants an OAuth token the server's connection doesn't
+	// have yet (promptgate oauth connect).
 	ErrUnauthorized = errors.New("mcp server requires authorization")
 	// ErrTooLarge: a message exceeded the configured size limit.
 	ErrTooLarge = errors.New("mcp server message too large")

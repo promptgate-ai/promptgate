@@ -1,0 +1,44 @@
+== start, rss
+v07 ready=88ms rss=53MB
+v08 ready=92ms rss=19MB
+v07 ready=250ms rss=52MB
+v08 ready=219ms rss=53MB
+v07 ready=248ms rss=53MB
+v08 ready=233ms rss=52MB
+== proxy
+r1 c=1 direct: requests 48124  errors 0  rps 3208.2  status map[200:48124]   latency  p50 0.12ms    p90 0.71ms    p99 2.69ms    max 45.70ms 
+r1 c=1 v07: requests 21538  errors 0  rps 1435.8  status map[200:21538]   latency  p50 0.33ms    p90 1.63ms    p99 4.61ms    max 24.10ms 
+r1 c=1 v08: requests 14992  errors 0  rps 999.4  status map[200:14992]   latency  p50 0.67ms    p90 2.09ms    p99 5.20ms    max 40.94ms 
+r1 c=16 direct: requests 129845  errors 0  rps 8655.4  status map[200:129845]   latency  p50 1.21ms    p90 3.94ms    p99 9.28ms    max 110.24ms 
+r1 c=16 v07: requests 109447  errors 0  rps 7296.2  status map[200:109447]   latency  p50 1.52ms    p90 3.70ms    p99 11.11ms   max 323.06ms 
+r1 c=16 v08: requests 110827  errors 0  rps 7387.5  status map[200:110827]   latency  p50 1.52ms    p90 3.43ms    p99 10.99ms   max 370.25ms 
+r2 c=1 direct: requests 60071  errors 0  rps 4004.7  status map[200:60071]   latency  p50 0.11ms    p90 0.58ms    p99 2.03ms    max 21.99ms 
+r2 c=1 v07: requests 30010  errors 0  rps 2000.7  status map[200:30010]   latency  p50 0.30ms    p90 1.06ms    p99 2.75ms    max 17.94ms 
+r2 c=1 v08: requests 33698  errors 0  rps 2246.5  status map[200:33698]   latency  p50 0.30ms    p90 0.86ms    p99 2.37ms    max 12.79ms 
+r2 c=16 direct: requests 369097  errors 0  rps 24605.8  status map[200:369097]   latency  p50 0.50ms    p90 1.09ms    p99 3.29ms    max 77.56ms 
+r2 c=16 v07: requests 117604  errors 0  rps 7839.7  status map[200:117604]   latency  p50 1.45ms    p90 3.17ms    p99 10.72ms   max 289.72ms 
+r2 c=16 v08: requests 102497  errors 0  rps 6833.0  status map[200:102497]   latency  p50 1.59ms    p90 4.04ms    p99 12.84ms   max 288.78ms 
+== mcp tool call
+c=1 v07: requests 25110  errors 0  rps 1674.0  status map[200:25110]   latency  p50 0.36ms    p90 1.28ms    p99 3.17ms    max 20.16ms 
+c=1 v08: requests 21209  errors 0  rps 1413.9  status map[200:21209]   latency  p50 0.40ms    p90 1.51ms    p99 3.96ms    max 17.29ms 
+c=16 v07: requests 102351  errors 0  rps 6821.6  status map[200:102351]   latency  p50 1.57ms    p90 3.75ms    p99 12.45ms   max 385.07ms 
+c=16 v08: requests 95224  errors 0  rps 6348.0  status map[200:95224]   latency  p50 1.73ms    p90 4.01ms    p99 13.67ms   max 340.31ms 
+== api gateway (v0.8.0, guardrails on both bodies)
+r1 c=1 direct: requests 49265  errors 0  rps 3284.3  status map[200:49265]   latency  p50 0.13ms    p90 0.74ms    p99 2.13ms    max 18.29ms 
+r1 c=1 api: requests 21903  errors 0  rps 1460.0  status map[200:21903]   latency  p50 0.40ms    p90 1.44ms    p99 4.06ms    max 21.28ms 
+r1 c=16 direct: requests 299330  errors 0  rps 19954.7  status map[200:299330]   latency  p50 0.59ms    p90 1.39ms    p99 4.21ms    max 90.54ms 
+r1 c=16 api: requests 78365  errors 0  rps 5224.2  status map[200:78365]   latency  p50 2.02ms    p90 5.10ms    p99 17.76ms   max 293.01ms 
+r2 c=1 direct: requests 104531  errors 0  rps 6968.7  status map[200:104531]   latency  p50 0.10ms    p90 0.25ms    p99 0.82ms    max 11.51ms 
+r2 c=1 api: requests 29545  errors 0  rps 1969.6  status map[200:29545]   latency  p50 0.36ms    p90 0.99ms    p99 2.19ms    max 10.51ms 
+r2 c=16 direct: requests 276485  errors 0  rps 18429.8  status map[200:276485]   latency  p50 0.63ms    p90 1.54ms    p99 4.51ms    max 95.48ms 
+r2 c=16 api: requests 88627  errors 0  rps 5908.2  status map[200:88627]   latency  p50 1.79ms    p90 4.25ms    p99 16.09ms   max 297.65ms 
+== rows v08 ai|262127 api|218194 mcp|116487 
+./run.sh: line 44: 22555 Terminated: 15          ./mockllm -addr 127.0.0.1:19393 -chunks 20 > /dev/null 2>&1
+
+== proxy A/B again, c=1, 10 s, alternating (load average 24)
+r1 v07: requests 16735  errors 0  rps 1673.1  status map[200:16735]   latency  p50 0.38ms    p90 1.25ms    p99 2.87ms    max 32.18ms 
+r1 v08: requests 13001  errors 0  rps 1300.0  status map[200:13001]   latency  p50 0.52ms    p90 1.58ms    p99 3.75ms    max 43.63ms 
+r2 v07: requests 12609  errors 0  rps 1260.8  status map[200:12609]   latency  p50 0.57ms    p90 1.57ms    p99 3.80ms    max 20.25ms 
+r2 v08: requests 10951  errors 0  rps 1095.0  status map[200:10951]   latency  p50 0.60ms    p90 1.91ms    p99 4.92ms    max 21.25ms 
+r3 v07: requests 8510  errors 0  rps 850.7  status map[200:8510]   latency  p50 0.93ms    p90 2.22ms    p99 4.79ms    max 26.25ms 
+r3 v08: requests 5485  errors 0  rps 548.5  status map[200:5485]   latency  p50 1.46ms    p90 3.73ms    p99 7.27ms    max 19.17ms 

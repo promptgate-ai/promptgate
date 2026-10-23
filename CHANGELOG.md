@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-10-23
+
+The API Gateway release: agents and apps call more than models and MCP
+servers — GitHub, Jira, Salesforce, an internal service — and until now
+every one of them carried long-lived tokens and bypassed the log.
+PromptGate now serves those APIs on `/api/<name>/…` behind the same
+`pg_` keys: the API's credential — a static header or an OAuth token —
+lives only in PromptGate, every call is logged and rate-limited, the
+guardrails read request bodies and answers, and an SSRF check at dial
+time keeps configured URLs from becoming a door into the network
+PromptGate runs in. OAuth connections hold the tokens — 30 providers
+with v1's mistakes fixed (PKCE sent, the right client authentication,
+refresh tokens at all), sealed with AES-256-GCM, renewed before they
+expire — for APIs and for remote MCP servers, which with `oauth: auto`
+find their authorization server and register PromptGate by themselves.
+Own implementation, no OAuth module.
+
 ### Added
 
 - API Gateway (`internal/apigw`) on `surfaces.api_gateway.mount`:
@@ -116,6 +133,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   needs it, written whole and linked into place — concurrent first
   starts agree on one key and never read a half-written file.
 - Surface mounts are checked pairwise for overlaps (three surfaces now).
+
+### Performance
+
+Release run, on a machine kept busy by unrelated projects (load average
+13–24): the proxy path is unchanged code and measures as v0.7.0 does
+within the run's noise (0.30 ms at the median at one client in the
+steadier round, 52–53 MB RSS); an API Gateway call with guardrails on
+both bodies costs 0.26–0.27 ms at the median over calling the API
+directly, 0.24 ms without — see
+[bench/results](bench/results/2026-10-23-go-v0.8.0-release.md).
 
 ## Earlier releases
 

@@ -59,9 +59,11 @@ mcp:
 apis:
 YAML
 # The APIs and endpoints pgfuzz probes, as pgfuzz defines them.
-"$work/pgfuzz" api --print-config "127.0.0.1:$API_ECHO_PORT" | sed 's/^/  /' >> "$work/pg.yaml"
-echo "endpoints:" >> "$work/pg.yaml"
-"$work/pgfuzz" endpoints --print-config --model mock:mock-1 | sed 's/^/  /' >> "$work/pg.yaml"
+{
+  "$work/pgfuzz" api --print-config "127.0.0.1:$API_ECHO_PORT" | sed 's/^/  /'
+  echo "endpoints:"
+  "$work/pgfuzz" endpoints --print-config --model mock:mock-1 | sed 's/^/  /'
+} >> "$work/pg.yaml"
 
 # key <name> [--users policy]: create a pg_ key and print it.
 key() {
