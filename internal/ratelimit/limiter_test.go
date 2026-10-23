@@ -143,15 +143,21 @@ func TestPruneIsAmortised(t *testing.T) {
 	l := New()
 	r := Rule{Rate: 0.001, Burst: 2} // nothing refills: every bucket stays active
 	n := shardCount * pruneAt * 3
-	start := time.Now()
 	for i := range n {
 		l.Take(Key{ScopeUser, UserName("k", strconv.Itoa(i))}, r, t0)
 	}
 	if l.Len() != n {
 		t.Fatalf("active buckets must survive pruning: %d of %d", l.Len(), n)
 	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("%d inserts took %s: pruning is not amortised", n, d)
+	// Each prune lets a shard double before the next, so all prunes
+	// together look at fewer buckets than were inserted, twice over; a
+	// prune on every insert past the threshold would look at billions.
+	scanned := 0
+	for i := range l.shards {
+		scanned += l.shards[i].scanned
+	}
+	if scanned > 2*n {
+		t.Errorf("prunes looked at %d buckets for %d inserts: pruning is not amortised", scanned, n)
 	}
 }
 

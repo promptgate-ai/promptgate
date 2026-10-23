@@ -54,14 +54,14 @@ func stampDir(path string, info os.FileInfo) stamp {
 	return st
 }
 
-// watchFiles polls files and signals trigger when any of them changes.
-// Polling two stat calls is cheaper than a file-notification dependency
-// and behaves the same on Linux, macOS and Windows.
-func watchFiles(ctx context.Context, paths []string, every time.Duration, trigger chan<- struct{}) {
-	last := make([]stamp, len(paths))
-	for i, p := range paths {
-		last[i] = stampOf(p)
-	}
+// watchFiles polls files and signals trigger when any of them differs
+// from last, the files as the running config was loaded from (taken
+// right after loading, so a change made while the gateway starts isn't
+// mistaken for the starting point). Polling two stat calls is cheaper
+// than a file-notification dependency and behaves the same on Linux,
+// macOS and Windows.
+func watchFiles(ctx context.Context, paths []string, last []stamp, every time.Duration, trigger chan<- struct{}) {
+	last = slices.Clone(last)
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {

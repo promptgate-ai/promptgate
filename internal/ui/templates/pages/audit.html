@@ -1,9 +1,12 @@
 {{/* Audit trail. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn" href="{{.Page.Data.CSV}}" download>{{icon "file" 14}}<span>Export CSV</span></a>
+<a class="btn" href="{{.Page.Data.JSONL}}" download>{{icon "file" 14}}<span>JSONL</span></a>{{end}}
 {{define "content"}}
 {{- $p := .}}
 {{- with .Data}}
-{{template "page-header" dict "Eyebrow" "Settings" "Title" "Audit trail" "Desc" "Sign-ins, failed sign-ins, password and user changes, and every change made through this UI — newest first." "Page" $p}}
+{{template "page-header" dict "Eyebrow" "Settings" "Title" "Audit trail" "Desc" "Sign-ins, failed sign-ins, password and user changes, and every change made through this UI, the command line and the MCP control plane — newest first, signed into a hash chain." "Page" $p}}
 <div class="page-body stack">
+  <div class="alert {{.Chain.Status}}">{{.Chain.Text}}{{with .Chain.Head}} <span class="mono small" title="Note this head: entries cut off after it only show against an earlier head or an export.">Head {{.}}</span>{{end}}</div>
   <form method="get" action="{{link "/settings/audit"}}" class="card pad filters">
     <label class="field"><span class="field-label">Actor</span><input class="input mono" name="actor" value="{{.Actor}}" placeholder="ui:admin, cli, mcp:&lt;key&gt;"></label>
     <label class="field"><span class="field-label">Action</span><select name="action"><option value="">all</option>{{$a := .Action}}{{range .Actions}}<option{{if eq . $a}} selected{{end}}>{{.}}</option>{{end}}</select></label>

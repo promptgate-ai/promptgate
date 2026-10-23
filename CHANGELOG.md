@@ -41,6 +41,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `audit.retention` (minimum `1d`) deletes old entries daily and
     leaves a signed `audit.pruned` marker, so the chain still verifies.
   - The UI's audit page filters by actor and shows each entry's number.
+- `promptgate audit list | verify | export` ([audit trail](docs/audit.md#command-line)):
+  - `verify` walks the chain, prints the head and exits 1 at the first
+    bad entry.
+  - `export` writes every field, the chain's included, as JSON lines or
+    CSV. CSV cells are guarded against spreadsheet formulas, and an
+    existing file is never overwritten.
+  - Filters: `--since` and `--until` (duration, date or RFC 3339),
+    `--actor`, `--action key.*`.
+- The web UI's audit page shows the chain's state (intact with its head,
+  broken at an entry, or not signed yet) and exports the filtered
+  entries as CSV or JSONL.
+- Exports are recorded as `audit.exported`.
 
 ### Changed
 
@@ -58,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   noticed the write before the UI's reload request arrived, both
   reloaded. A reload now happens only when the files changed since the
   last successful one. SIGHUP still always reloads.
+  The watcher test now writes files the way the UI does (temp file and
+  rename). Before, the watcher could read a half-written file under
+  load and reload once more.
 
 ## [0.8.0] - 2026-10-23
 

@@ -57,6 +57,8 @@ func (a *App) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	watched := []string{l.path, l.src.KeysPath, l.src.EndpointsPath}
+	loadedFiles := stamps(watched)
 	snap, err := snapshot.Build(l.cfg, a.Catalog, a.Getenv)
 	if err != nil {
 		return err
@@ -131,9 +133,8 @@ func (a *App) serve(ctx context.Context) error {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
 	trigger, hup := make(chan struct{}, 1), make(chan struct{}, 1)
-	watched := []string{l.path, l.src.KeysPath, l.src.EndpointsPath}
 	go a.watchReload(ctx, srv, log, trigger, hup, reloads, watched, out.versions)
-	go watchFiles(ctx, watched, watchInterval, trigger)
+	go watchFiles(ctx, watched, loadedFiles, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
 		signal.Notify(ch, sigs...)

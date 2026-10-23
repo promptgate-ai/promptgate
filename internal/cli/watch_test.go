@@ -26,7 +26,7 @@ func TestWatchFilesTriggersOnChange(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	trigger := make(chan struct{}, 1)
-	go watchFiles(ctx, []string{a, b}, 10*time.Millisecond, trigger)
+	go watchFiles(ctx, []string{a, b}, stamps([]string{a, b}), 10*time.Millisecond, trigger)
 
 	time.Sleep(30 * time.Millisecond)
 	select {

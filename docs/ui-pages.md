@@ -260,8 +260,10 @@ every change made through the UI — config file, endpoints, keys,
 policies, prices, eval runs — and through the command line and the MCP
 control plane, with who, when, from which address and a short detail
 (never a secret). Each entry is signed into a hash chain and shows its
-number in it. Filter by actor (`ui:admin`, `cli`, `mcp:<key>`) and
-action, 100 per page. See [audit trail](audit.md).
+number in it. On top, the chain's state: intact (with its head), broken
+(at which entry) or not signed yet. Filter by actor (`ui:admin`, `cli`,
+`mcp:<key>`) and action, 100 per page; **Export CSV** / **JSONL**
+download the selection with every field. See [audit trail](audit.md).
 
 ## Settings
 

@@ -75,7 +75,8 @@ type shard struct {
 	// prune left, so many active buckets don't make every insert scan
 	// the shard.
 	nextPrune int
-	_         [32]byte // keep shards on separate cache lines
+	scanned   int      // buckets prunes looked at, for the amortisation test
+	_         [24]byte // keep shards on separate cache lines
 }
 
 // Limiter holds the buckets. The zero value is not usable; call New.
@@ -170,6 +171,7 @@ func (b *bucket) refill(r Rule, ns int64) {
 // prune drops buckets that have refilled completely: forgetting them is
 // indistinguishable from keeping them.
 func (s *shard) prune(ns int64) {
+	s.scanned += len(s.m)
 	for k, b := range s.m {
 		full := b.tokens + float64(ns-b.last)/float64(time.Second)*b.rule.Rate
 		if full >= b.rule.Burst {

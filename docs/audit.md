@@ -76,8 +76,36 @@ names the last deleted entry and its MAC, so the rest still verifies.
 Deleting old entries without that signed marker shows as a gap. The
 minimum is `1d`, so a typo can't empty the trail.
 
+## Command line
+
+```sh
+promptgate audit list                         # the newest 50
+promptgate audit list --actor cli --action 'key.*' --since 30d -n 200
+promptgate audit verify                       # exit 1 when the chain is broken
+promptgate audit export --format csv -o audit.csv --since 2026-01-01
+```
+
+| command | |
+|---|---|
+| `list` | newest first: number, time, actor, action, detail, address; `-n` (default 50), `--json` (one object per line, with the chain's fields) |
+| `verify` | walks the chain and prints the number of entries, the range, entries pruned and from before v0.9, and the **head** (the last entry's number and MAC). Exit 1 names the first entry that doesn't verify. `--json` for scripts. |
+| `export` | every field (`seq`, `time`, `actor`, `action`, `detail`, `ip`, `legacy`, `prev`, `mac`), oldest first, as `--format jsonl` (default) or `csv`, to stdout or `-o file` (never overwritten). Recorded as `audit.exported`. |
+
+`list` and `export` take `--since` and `--until` (a duration such as `24h`
+or `30d`, a date, or an RFC 3339 time), `--actor`, and `--action` (an
+action or a prefix such as `key.*`).
+
+Record the head from time to time, for example in a CI job or a ticket.
+A later `verify` whose chain no longer reaches that entry, or reaches it
+with a different MAC, shows that entries at the end were removed. A CSV
+export protects a spreadsheet from formulas: a value starting with `=`,
+`+`, `-` or `@` gets a leading `'`.
+
 ## In the web UI
 
-*Settings → Audit trail* lists entries newest first, with their number
-in the chain. You can filter by actor (`ui:admin`, `cli`, `mcp:ci-bot`)
-and by action.
+*Settings → Audit trail* shows the state of the chain on top: intact
+(with the head), broken (with the first bad entry) or not signed yet.
+Below it, entries are listed newest first with their number in the
+chain. You can filter by actor (`ui:admin`, `cli`, `mcp:ci-bot`) and by
+action. **Export CSV** and **JSONL** download what the filters select,
+with every field, and are recorded as `audit.exported`.

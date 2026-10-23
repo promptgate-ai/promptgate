@@ -210,6 +210,7 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("POST /settings/users", u.authed(u.userAction))
 	mux.Handle("POST /settings/users/{name}/{action}", u.authed(u.userAction))
 	mux.Handle("GET /settings/audit", u.authed(u.auditLog))
+	mux.Handle("GET /settings/audit/export", u.authed(u.auditExport))
 	mux.Handle("GET /settings/pricing", u.authed(u.pricingView))
 	mux.Handle("POST /settings/pricing", u.authed(u.pricingSave))
 	mux.Handle("GET /config", u.authed(u.configEditor))

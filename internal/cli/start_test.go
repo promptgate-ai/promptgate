@@ -233,7 +233,7 @@ func TestIsLoopback(t *testing.T) {
 func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 	h := newHarness(t, nil)
 	cfg := filepath.Join(h.home, "pg.yaml")
-	_ = os.WriteFile(cfg, []byte("default_provider: openai\n"), 0o600)
+	writeAtomic(t, cfg, "default_provider: openai\n")
 	h.app.configPath = cfg
 	l, _ := h.app.load()
 	snap, _ := snapshot.Build(l.cfg, h.app.Catalog, h.app.Getenv)
@@ -245,17 +245,17 @@ func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 	trigger, reqs := make(chan struct{}, 1), make(chan chan error)
 	go h.app.watchReload(ctx, srv, log, trigger, nil, reqs, []string{cfg}, nil)
 
-	_ = os.WriteFile(cfg, []byte("default_provider: groq\n"), 0o600)
+	writeAtomic(t, cfg, "default_provider: groq\n")
 	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {
 		t.Fatalf("requested reload: %v", err)
 	}
 	trigger <- struct{}{} // the watcher noticing the same write
-	_ = os.WriteFile(cfg, []byte("default_provider: anthropic\n"), 0o600)
+	writeAtomic(t, cfg, "default_provider: anthropic\n")
 	trigger <- struct{}{} // a later change: reloads
 	waitFor(t, func() bool { return strings.Count(logs.String(), "config reloaded") == 2 })
 	// The watcher may also notice a save before the UI's request comes:
 	// the request then finds the files loaded already.
-	_ = os.WriteFile(cfg, []byte("default_provider: groq\n"), 0o600)
+	writeAtomic(t, cfg, "default_provider: groq\n")
 	trigger <- struct{}{}
 	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {
 		t.Fatalf("requested after the watcher: %v", err)
@@ -264,7 +264,7 @@ func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 		t.Fatalf("one save, %d reloads in all (want 3)", n)
 	}
 
-	_ = os.WriteFile(cfg, []byte("default_provider: nope\n"), 0o600)
+	writeAtomic(t, cfg, "default_provider: nope\n")
 	if err := reloadNow(ctx, reqs); err == nil {
 		t.Error("a broken file must report its error")
 	}
@@ -272,5 +272,18 @@ func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 	stop()
 	if err := reloadNow(cancelled, make(chan chan error)); err == nil {
 		t.Error("a cancelled request returns")
+	}
+}
+
+// writeAtomic replaces a file the way the web UI and configedit do:
+// a temporary file renamed over it, so a watcher never reads half of it.
+func writeAtomic(t *testing.T, path, content string) {
+	t.Helper()
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
 	}
 }
