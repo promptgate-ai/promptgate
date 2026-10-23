@@ -64,7 +64,7 @@ func newOAuthListCommand(app *App) *cobra.Command {
 				return err
 			}
 			defer e.close()
-			sts, err := oauth.Statuses(cmd.Context(), e.cfg.OAuth, e.store)
+			sts, err := oauth.Statuses(cmd.Context(), e.cfg, e.store)
 			if err != nil {
 				return err
 			}
@@ -152,7 +152,7 @@ func newOAuthPruneCommand(app *App) *cobra.Command {
 				return err
 			}
 			defer e.close()
-			sts, err := oauth.Statuses(cmd.Context(), e.cfg.OAuth, e.store)
+			sts, err := oauth.Statuses(cmd.Context(), e.cfg, e.store)
 			if err != nil {
 				return err
 			}
@@ -173,7 +173,7 @@ func newOAuthPruneCommand(app *App) *cobra.Command {
 
 // printOne shows one connection after a change.
 func printOne(app *App, e *oauthEnv, ctx context.Context, name, verb string) error {
-	sts, err := oauth.Statuses(ctx, e.cfg.OAuth, e.store)
+	sts, err := oauth.Statuses(ctx, e.cfg, e.store)
 	if err != nil {
 		return err
 	}

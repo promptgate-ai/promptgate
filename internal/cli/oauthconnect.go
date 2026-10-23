@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os/exec"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -54,12 +55,17 @@ func newOAuthConnectCommand(app *App) *cobra.Command {
 			defer e.close()
 			name := args[0]
 			c, ok := e.cfg.OAuth.Connections[name]
-			if !ok {
-				return fmt.Errorf("no OAuth connection %q in oauth.connections", name)
+			server, auto := strings.CutPrefix(name, "mcp:")
+			if auto {
+				sc, found := e.cfg.MCP.Servers[server]
+				auto = found && sc.OAuth == config.OAuthAuto
+			}
+			if !ok && !auto {
+				return fmt.Errorf("no OAuth connection %q in oauth.connections, and no MCP server with oauth: auto by that name (mcp:<server>)", name)
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
-			if c.Resolve().Grant == config.GrantClientCredentials {
+			if ok && c.Resolve().Grant == config.GrantClientCredentials {
 				if err := e.m.Refresh(ctx, name); err != nil {
 					return err
 				}

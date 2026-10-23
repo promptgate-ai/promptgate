@@ -24,6 +24,8 @@ var (
 const (
 	TokenConnected      = "connected"
 	TokenNeedsReconnect = "needs_reconnect"
+	// TokenRegistered: a client was registered, consent is still to come.
+	TokenRegistered = "registered"
 )
 
 // OAuthToken is what PromptGate holds for one connection. Access,

@@ -35,7 +35,8 @@ type Status struct {
 
 // Statuses lists every configured connection, and stored tokens whose
 // connection is gone (oauth prune deletes them).
-func Statuses(ctx context.Context, cfg config.OAuth, s *store.OAuthStore) ([]Status, error) {
+func Statuses(ctx context.Context, full *config.Config, s *store.OAuthStore) ([]Status, error) {
+	cfg := full.OAuth
 	rows, err := s.Tokens(ctx)
 	if err != nil {
 		return nil, err
@@ -61,6 +62,31 @@ func Statuses(ctx context.Context, cfg config.OAuth, s *store.OAuthStore) ([]Sta
 		}
 		if ok {
 			st.Scope, st.ExpiresAt, st.ObtainedAt = r.Scope, r.ExpiresAt, r.ObtainedAt
+		}
+		out = append(out, st)
+		delete(byName, name)
+	}
+	for _, server := range slices.Sorted(maps.Keys(full.MCP.Servers)) {
+		sc := full.MCP.Servers[server]
+		if sc.OAuth != config.OAuthAuto {
+			continue
+		}
+		name := config.MCPConnection(server)
+		st := Status{Name: name, Preset: "discovered", Grant: config.GrantAuthorizationCode, State: StateNotConnected}
+		if r, ok := byName[name]; ok {
+			switch {
+			case r.State == store.TokenNeedsReconnect:
+				st.State, st.Error = StateNeedsReconnect, r.Error
+			case len(r.Access) > 0:
+				st.State = StateConnected
+			}
+			st.Scope, st.ExpiresAt = r.Scope, r.ExpiresAt
+			if len(r.Access) > 0 {
+				st.ObtainedAt = r.ObtainedAt
+			}
+		}
+		if sc.Disabled {
+			st.State = StateDisabled
 		}
 		out = append(out, st)
 		delete(byName, name)

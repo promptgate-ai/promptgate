@@ -130,7 +130,7 @@ func (c *Config) validateAPIs() []error {
 		for _, err := range a.validate() {
 			errs = append(errs, fmt.Errorf("%s: %w", where, err))
 		}
-		if err := c.checkOAuthRef(a.OAuth, a.Headers.Set); err != nil {
+		if err := c.checkOAuthRef(a.OAuth, a.Headers.Set, false); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", where, err))
 		}
 	}

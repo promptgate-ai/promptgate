@@ -110,6 +110,9 @@ func (m *Manager) save(ctx context.Context, name string, tr tokenResponse, previ
 	now := m.o.Now()
 	row := store.OAuthToken{Connection: name, TokenType: tr.TokenType, Scope: tr.Scope, ObtainedAt: now,
 		Access: box.Seal([]byte(tr.AccessToken), sealContext(name, "access")), Refresh: previousRefresh}
+	if prev, err := m.o.Store.Token(ctx, name); err == nil {
+		row.Client = prev.Client // a registered client stays with its tokens
+	}
 	if tr.RefreshToken != "" {
 		row.Refresh = box.Seal([]byte(tr.RefreshToken), sealContext(name, "refresh"))
 	}
@@ -148,6 +151,9 @@ func (m *Manager) refresh(ctx context.Context, name string, c config.OAuthConnec
 		return Token{}, m.unreadable(ctx, name, err)
 	}
 	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {string(rt)}}
+	if c.Resource != "" {
+		form.Set("resource", c.Resource)
+	}
 	tr, err := m.post(ctx, c, c.RefreshURL, form)
 	if invalidGrant(err) {
 		return m.reconnect(ctx, name, err.Error())
@@ -177,6 +183,9 @@ func (m *Manager) clientCredentials(ctx context.Context, name string, c config.O
 	for k, v := range c.Params {
 		form.Set(k, v)
 	}
+	if c.Resource != "" {
+		form.Set("resource", c.Resource)
+	}
 	tr, err := m.post(ctx, c, c.TokenURL, form)
 	if err != nil {
 		return Token{}, fmt.Errorf("OAuth connection %q: %w", name, err)
@@ -186,7 +195,7 @@ func (m *Manager) clientCredentials(ctx context.Context, name string, c config.O
 
 // Refresh renews a connection's token now.
 func (m *Manager) Refresh(ctx context.Context, name string) error {
-	c, err := m.connection(name)
+	c, err := m.connection(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -221,7 +230,7 @@ func (m *Manager) Disconnect(ctx context.Context, name string) error {
 	}
 	var revokeErr error
 	box, berr := m.box()
-	if c, cerr := m.connection(name); cerr == nil && berr == nil && c.RevokeURL != "" {
+	if c, cerr := m.connection(ctx, name); cerr == nil && berr == nil && c.RevokeURL != "" {
 		for _, f := range []struct {
 			sealed []byte
 			hint   string

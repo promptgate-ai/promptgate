@@ -41,6 +41,10 @@ type Server struct {
 	Counts   map[string]int   // grant_type → token requests
 	Revoked  []string
 	LastAuth url.Values // the last authorization request
+	// Resources are the resource parameters of token requests.
+	Resources []string
+	// public are clients registered without a secret (RFC 7591).
+	public map[string]bool
 }
 
 type grant struct{ redirect, challenge string }
@@ -48,11 +52,13 @@ type grant struct{ redirect, challenge string }
 // New starts a server for one client.
 func New() *Server {
 	s := &Server{ClientID: "client-1", ClientSecret: "s3cret/+&", TTL: time.Hour,
-		codes: map[string]grant{}, refresh: map[string]bool{}, access: map[string]bool{}, Counts: map[string]int{}}
+		codes: map[string]grant{}, refresh: map[string]bool{}, access: map[string]bool{}, Counts: map[string]int{}, public: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /authorize", s.authorize)
 	mux.HandleFunc("POST /token", s.token)
 	mux.HandleFunc("POST /revoke", s.revoke)
+	mux.HandleFunc("POST /register", s.registerClient)
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.metadata)
 	s.Server = httptest.NewServer(mux)
 	return s
 }
@@ -87,10 +93,10 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	redirect, err := url.Parse(q.Get("redirect_uri"))
 	switch {
-	case q.Get("client_id") != s.ClientID || q.Get("response_type") != "code" || err != nil || redirect.Host == "":
+	case (q.Get("client_id") != s.ClientID && !s.isPublic(q.Get("client_id"))) || q.Get("response_type") != "code" || err != nil || redirect.Host == "":
 		http.Error(w, "bad authorization request", http.StatusBadRequest)
 		return
-	case s.RequirePKCE && q.Get("code_challenge_method") != "S256":
+	case (s.RequirePKCE || s.isPublic(q.Get("client_id"))) && q.Get("code_challenge_method") != "S256":
 		http.Error(w, "PKCE required", http.StatusBadRequest)
 		return
 	}
@@ -118,6 +124,9 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	gt := r.PostForm.Get("grant_type")
 	s.Counts[gt]++
+	if res := r.PostForm.Get("resource"); res != "" {
+		s.Resources = append(s.Resources, res)
+	}
 	switch gt {
 	case "authorization_code":
 		g, ok := s.codes[r.PostForm.Get("code")]
@@ -146,6 +155,9 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 
 // clientOK checks the client's credentials the configured way.
 func (s *Server) clientOK(r *http.Request) bool {
+	if s.isPublic(r.PostForm.Get("client_id")) {
+		return r.PostForm.Get("client_secret") == ""
+	}
 	if s.Basic {
 		id, secret, ok := r.BasicAuth()
 		id, _ = url.QueryUnescape(id)
@@ -204,4 +216,38 @@ func token() string {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+func (s *Server) isPublic(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.public[id]
+}
+
+// metadata is RFC 8414's document.
+func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"issuer": s.URL, "authorization_endpoint": s.URL + "/authorize",
+		"token_endpoint": s.URL + "/token", "registration_endpoint": s.URL + "/register", "revocation_endpoint": s.URL + "/revoke",
+		"code_challenge_methods_supported": []string{"S256"}, "token_endpoint_auth_methods_supported": []string{"none", "client_secret_post"}})
+}
+
+// registerClient registers a public client (RFC 7591).
+func (s *Server) registerClient(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RedirectURIs []string `json:"redirect_uris"`
+		AuthMethod   string   `json:"token_endpoint_auth_method"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.RedirectURIs) == 0 || req.AuthMethod != "none" {
+		fail(w, http.StatusBadRequest, "invalid_client_metadata")
+		return
+	}
+	id := "dyn-" + token()
+	s.mu.Lock()
+	s.public[id] = true
+	s.Counts["register"]++
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]any{"client_id": id, "token_endpoint_auth_method": "none", "redirect_uris": req.RedirectURIs})
 }

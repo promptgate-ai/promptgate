@@ -182,7 +182,7 @@ func (c *Config) validateMCP() []error {
 		for _, err := range m.Servers[name].validate() {
 			add("%s: %w", where, err)
 		}
-		if err := c.checkOAuthRef(m.Servers[name].OAuth, m.Servers[name].Headers); err != nil {
+		if err := c.checkOAuthRef(m.Servers[name].OAuth, m.Servers[name].Headers, true); err != nil {
 			add("%s: %w", where, err)
 		}
 	}

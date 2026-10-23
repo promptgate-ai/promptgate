@@ -55,12 +55,16 @@ func (noOAuth) Rejected(string)                               {}
 
 // remote returns the client and authorizer of a remote server. Called
 // with s.mu held.
-func (s *Set) remote(sc config.MCPServer, origin string) (*http.Client, upstream.Authorizer) {
+func (s *Set) remote(name string, sc config.MCPServer, origin string) (*http.Client, upstream.Authorizer) {
 	var auth upstream.Authorizer
 	if sc.OAuth != "" {
+		conn := sc.OAuth
+		if conn == config.OAuthAuto {
+			conn = config.MCPConnection(name)
+		}
 		auth = noOAuth{}
 		if s.extras.OAuth != nil {
-			auth = s.extras.OAuth(sc.OAuth)
+			auth = s.extras.OAuth(conn)
 		}
 	}
 	if s.extras.SSRF.MCP {

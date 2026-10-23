@@ -32,7 +32,12 @@ var ErrOwner = errors.New("this authorization was started in another session")
 // the URL to open in a browser. owner binds the request: only the same
 // web UI session (or, for OwnerCLI, any signed-in one) may complete it.
 func (m *Manager) Begin(ctx context.Context, name, owner, redirect string) (string, error) {
-	c, err := m.connection(name)
+	if server, ok := strings.CutPrefix(name, "mcp:"); ok {
+		if _, err := m.registered(ctx, server, redirect); err != nil { // discover and register on first use
+			return "", err
+		}
+	}
+	c, err := m.connection(ctx, name)
 	if err != nil {
 		return "", err
 	}
@@ -59,6 +64,9 @@ func (m *Manager) Begin(ctx context.Context, name, owner, redirect string) (stri
 	}
 	for k, v := range c.Params {
 		q.Set(k, v)
+	}
+	if c.Resource != "" {
+		q.Set("resource", c.Resource)
 	}
 	if err := m.o.Store.AddPending(ctx, p); err != nil {
 		return "", err
@@ -100,11 +108,14 @@ func (m *Manager) Complete(ctx context.Context, cb Callback, owner string) (stri
 	if cb.Code == "" {
 		return p.Connection, errors.New("the callback has no code")
 	}
-	c, err := m.connection(p.Connection)
+	c, err := m.connection(ctx, p.Connection)
 	if err != nil {
 		return p.Connection, err
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {cb.Code}, "redirect_uri": {p.Redirect}}
+	if c.Resource != "" {
+		form.Set("resource", c.Resource)
+	}
 	if len(p.Verifier) > 0 {
 		box, err := m.box()
 		if err != nil {

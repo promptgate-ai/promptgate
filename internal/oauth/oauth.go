@@ -94,15 +94,6 @@ type Token struct {
 // Header is the Authorization header value.
 func (t Token) Header() string { return t.Type + " " + t.Access }
 
-// connection returns a configured, enabled connection, resolved.
-func (m *Manager) connection(name string) (config.OAuthConnection, error) {
-	c, ok := m.o.Config().OAuth.Connections[name]
-	if !ok || c.Disabled {
-		return config.OAuthConnection{}, fmt.Errorf("%w %q", ErrUnknown, name)
-	}
-	return c.Resolve(), nil
-}
-
 func (m *Manager) lock(name string) *sync.Mutex {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -118,7 +109,7 @@ func (m *Manager) lock(name string) *sync.Mutex {
 // or, for client credentials, fetching a new one — when it is about to
 // expire or a 401 rejected it.
 func (m *Manager) Token(ctx context.Context, name string) (Token, error) {
-	c, err := m.connection(name)
+	c, err := m.connection(ctx, name)
 	if err != nil {
 		return Token{}, err
 	}
@@ -136,7 +127,7 @@ func (m *Manager) Token(ctx context.Context, name string) (Token, error) {
 	switch {
 	case c.Grant == config.GrantClientCredentials:
 		return m.clientCredentials(ctx, name, c)
-	case errors.Is(err, store.ErrNoToken):
+	case errors.Is(err, store.ErrNoToken) || (err == nil && len(row.Access) == 0):
 		return Token{}, fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
 	case err != nil:
 		return Token{}, err
@@ -152,6 +143,9 @@ func (m *Manager) current(ctx context.Context, name string) (Token, bool, error)
 	}
 	if err != nil {
 		return Token{}, false, err
+	}
+	if len(row.Access) == 0 { // a registered client, no consent yet
+		return Token{}, false, nil
 	}
 	if row.State == store.TokenNeedsReconnect {
 		return Token{}, false, fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, row.Error)
@@ -209,6 +203,9 @@ func (m *Manager) For(name string) Authorizer { return Authorizer{m: m, name: na
 // Authorization returns the current Authorization header value.
 func (a Authorizer) Authorization(ctx context.Context) (string, error) {
 	t, err := a.m.Token(ctx, a.name)
+	if errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNeedsReconnect) {
+		return "", fmt.Errorf("%w — connect it with: promptgate oauth connect %s", err, a.name)
+	}
 	if err != nil {
 		return "", err
 	}

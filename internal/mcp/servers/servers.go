@@ -131,7 +131,7 @@ func (s *Set) open(name string, sc config.MCPServer, maxBytes int64) upstream.Co
 	if u, err := url.Parse(sc.URL); err == nil {
 		origin = u.Scheme + "://" + u.Host
 	}
-	client, auth := s.remote(sc, origin)
+	client, auth := s.remote(name, sc, origin)
 	return upstream.NewHTTP(upstream.HTTPOptions{URL: sc.URL, Headers: h, Timeout: sc.Timeout.Std(),
 		MaxBytes: maxBytes, Client: client, Auth: auth})
 }

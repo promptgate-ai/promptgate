@@ -178,7 +178,7 @@ func TestRefresh(t *testing.T) {
 	if _, err := e2.m.Token(ctx, "app"); !errors.Is(err, ErrNeedsReconnect) {
 		t.Fatalf("voided refresh token: %v", err)
 	}
-	if st, _ := Statuses(ctx, e2.m.o.Config().OAuth, e2.st); st[0].State != StateNeedsReconnect || st[0].Error == "" {
+	if st, _ := Statuses(ctx, e2.m.o.Config(), e2.st); st[0].State != StateNeedsReconnect || st[0].Error == "" {
 		t.Errorf("status %+v", st[0])
 	}
 }

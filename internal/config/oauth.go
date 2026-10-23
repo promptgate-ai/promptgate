@@ -48,9 +48,20 @@ type OAuthConnection struct {
 	PKCE *bool `yaml:"pkce,omitempty" json:"pkce,omitempty"`
 	// Params are extra parameters of the authorization request (and of
 	// a client_credentials token request), e.g. {audience: …}.
-	Params   map[string]string `yaml:"params,omitempty" json:"params,omitempty"`
-	Disabled bool              `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Params map[string]string `yaml:"params,omitempty" json:"params,omitempty"`
+	// Resource names the API the token is for (RFC 8707), sent with the
+	// authorization and every token request; MCP servers require it.
+	Resource string `yaml:"resource,omitempty" json:"resource,omitempty"`
+	Disabled bool   `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 }
+
+// OAuthAuto is the oauth value of an MCP server that finds its
+// authorization server itself (MCP authorization: RFC 9728 metadata,
+// dynamic client registration). Its connection is named MCPConnection.
+const OAuthAuto = "auto"
+
+// MCPConnection names the discovered connection of an MCP server.
+func MCPConnection(server string) string { return "mcp:" + server }
 
 // OAuth grants.
 const (
@@ -60,7 +71,7 @@ const (
 
 // oauthReserved are parameters PromptGate sets itself.
 var oauthReserved = []string{"response_type", "client_id", "client_secret", "redirect_uri", "state", "scope",
-	"code_challenge", "code_challenge_method", "grant_type", "code", "code_verifier", "refresh_token"}
+	"code_challenge", "code_challenge_method", "grant_type", "code", "code_verifier", "refresh_token", "resource"}
 
 // Resolve returns the connection with its preset applied: every
 // endpoint filled in, scopes, client authentication and PKCE settled.
@@ -184,6 +195,11 @@ func (c OAuthConnection) validate() []error {
 			add("scopes: %q is not one scope", s)
 		}
 	}
+	if c.Resource != "" {
+		if u, err := url.Parse(c.Resource); err != nil || !u.IsAbs() || u.Fragment != "" {
+			add("resource: %q must be an absolute URI without fragment", c.Resource)
+		}
+	}
 	return errs
 }
 
@@ -250,12 +266,17 @@ func (c OAuthConnection) APIURL() string {
 
 // checkOAuthRef checks an oauth: reference of an API or MCP server: the
 // connection exists, and no static Authorization header competes.
-func (c *Config) checkOAuthRef(ref string, headers map[string]string) error {
-	if ref == "" {
+func (c *Config) checkOAuthRef(ref string, headers map[string]string, auto bool) error {
+	switch {
+	case ref == "":
 		return nil
-	}
-	if _, ok := c.OAuth.Connections[ref]; !ok {
-		return fmt.Errorf("oauth: unknown connection %q (oauth.connections)", ref)
+	case ref == OAuthAuto && !auto:
+		return fmt.Errorf("oauth: auto is for MCP servers; name a connection of oauth.connections")
+	case ref == OAuthAuto:
+	default:
+		if _, ok := c.OAuth.Connections[ref]; !ok {
+			return fmt.Errorf("oauth: unknown connection %q (oauth.connections)", ref)
+		}
 	}
 	for h := range headers {
 		if strings.EqualFold(h, "Authorization") {

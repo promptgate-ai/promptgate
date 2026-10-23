@@ -40,6 +40,7 @@ oauth:
 | `token_auth` | the preset's, else `post` | client authentication at the token endpoint: `post` (form body) or `basic` |
 | `pkce` | the preset's, else `true` | send an S256 code challenge |
 | `params` | — | extra parameters of the authorization request (and of a `client_credentials` token request), e.g. `audience`; PromptGate's own (`state`, `redirect_uri`, …) can't be set |
+| `resource` | — | the API the token is for (RFC 8707), sent with the authorization and every token request |
 | `disabled` | `false` | keep the entry, use no token |
 
 Names are lowercase letters, digits and `-` (max 32). Client secrets
@@ -98,6 +99,41 @@ request again (an API request's body is kept for that). A connection
 without a token answers 502 `oauth_unavailable` with what to do —
 `promptgate oauth connect <name>`. An `oauth` reference and a static
 `Authorization` header exclude each other.
+
+## MCP servers: `oauth: auto`
+
+Remote MCP servers that follow the MCP authorization spec need no
+OAuth app of your own:
+
+```yaml
+mcp:
+  servers:
+    linear: { url: https://mcp.linear.app/mcp, oauth: auto }
+```
+
+```sh
+promptgate oauth connect mcp:linear
+```
+
+PromptGate asks the server without a token and follows its 401
+(`WWW-Authenticate: Bearer resource_metadata="…"`, or the well-known
+URI `/.well-known/oauth-protected-resource/<path>`) to the protected
+resource metadata (RFC 9728), from there to the authorization server's
+metadata (RFC 8414 or OpenID Connect discovery), and registers itself
+as a client (RFC 7591) for the redirect URL — a public client with PKCE
+unless the server hands out a secret. Servers of the 2025-03-26 spec
+without metadata are tried at their origin (`/authorize`, `/token`,
+`/register`). The scope comes from the 401's `scope` or the metadata's
+`scopes_supported`; every authorization and token request names the
+server as `resource` (RFC 8707), so the token is good for that server
+only. An authorization server that doesn't announce PKCE S256 is
+refused, as the spec requires.
+
+The registered client is stored sealed with the tokens and reused; it
+is registered again when the server's URL or the redirect URL changes,
+or after `oauth disconnect mcp:<server>`. Servers without dynamic
+registration need a named connection with your own OAuth app and
+`resource: <server URL>`.
 
 ## Tokens over time
 

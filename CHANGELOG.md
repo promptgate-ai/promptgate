@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to its preset's API; without a token the API Gateway answers 502
   `oauth_unavailable` with the command to run. `promptgate mcp
   servers|tools|call` use the stored tokens too.
+- MCP authorization discovery: `mcp.servers.<name>.oauth: auto` finds
+  the authorization server from the 401's `resource_metadata` or the
+  well-known URIs (RFC 9728), reads its metadata (RFC 8414 / OpenID),
+  registers PromptGate as a client (RFC 7591, public with PKCE), sends
+  `resource` (RFC 8707) with every request and refuses servers without
+  PKCE S256; `promptgate oauth connect mcp:<server>`; 2025-03-26
+  servers without metadata are tried at their origin. Named
+  connections get `resource` too.
 - `security.ssrf.mcp: true` checks remote MCP servers' addresses; a
   changed SSRF setting reconnects them at once.
 - Guardrails on API Gateway bodies: global rules, `guardrails.apis.<api>`,
