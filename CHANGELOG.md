@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request log database (schema v15) sealed with AES-256-GCM
   (`PROMPTGATE_SECRET_KEY` or a generated `secret.key`), pending
   authorizations only as the hash of their state.
+- OAuth connections, part 2: the authorization code flow with PKCE
+  (`promptgate oauth connect`, the web UI's `/oauth/callback` or a
+  loopback listener of the command), state bound to the web UI user
+  and single-use; client credentials; renewal a minute before expiry,
+  one renewal for concurrent requests, renewal after a 401;
+  *needs reconnect* with the reason when the provider refuses the
+  refresh token or the secret key changed; RFC 7009 revocation on
+  `oauth disconnect`; `oauth list`, `refresh`, `prune`; token
+  endpoints reached through the SSRF check, never following redirects.
 - Guardrails on API Gateway bodies: global rules, `guardrails.apis.<api>`,
   then the key's; requests read as role `assistant`, answers as role
   `tool`; JSON (every string value) and text bodies, binary bodies and

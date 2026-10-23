@@ -1,0 +1,17 @@
+{{/* OAuth connect result. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+<div class="page-body">
+  <div class="card">
+    <div class="empty">
+      {{with .Data}}{{if .Error}}
+      <div class="empty-title">{{if .Connection}}Connecting {{.Connection}} failed{{else}}Connecting failed{{end}}</div>
+      <p class="mono">{{.Error}}</p>
+      {{else}}
+      <div class="empty-title">{{.Connection}} is connected</div>
+      <p>PromptGate holds its tokens and renews them; nobody calling through the gateway sees them.</p>
+      {{end}}{{end}}
+      <p><a class="btn" href="{{link "/"}}">{{icon "arrow-right" 14}}<span>Back to the dashboard</span></a></p>
+    </div>
+  </div>
+</div>
+{{end}}

@@ -87,3 +87,18 @@ func TestOAuthInvalid(t *testing.T) {
 		t.Errorf("loopback http: %v", err)
 	}
 }
+
+func TestOAuthRedirect(t *testing.T) {
+	c := Default()
+	if got := c.OAuthRedirect(); got != "http://127.0.0.1:7879/oauth/callback" {
+		t.Errorf("default = %s", got)
+	}
+	c.UI.Mount, c.Server.Listen = "/ui", "0.0.0.0:8080"
+	if got := c.OAuthRedirect(); got != "http://127.0.0.1:8080/ui/oauth/callback" {
+		t.Errorf("mounted = %s", got)
+	}
+	c.OAuth.RedirectURL = "https://gw.example.com/ui/oauth/callback"
+	if got := c.OAuthRedirect(); got != c.OAuth.RedirectURL {
+		t.Errorf("explicit = %s", got)
+	}
+}

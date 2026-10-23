@@ -18,6 +18,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -46,6 +47,7 @@ type uiEdit struct {
 	Check  func(files config.Overlay) error
 	Reload func(context.Context) error
 	MCP    ui.MCPPanel
+	OAuth  *oauth.Manager
 }
 
 // checkConfig loads the config as it would be with files changed — the
@@ -101,7 +103,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), LogPath: storePath, Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },
-		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload, MCP: edit.MCP,
+		ConfigPath:      edit.Path, CheckConfig: edit.Check, Reload: edit.Reload, MCP: edit.MCP, OAuth: edit.OAuth,
 		// Resolved per call: middleware (metrics) is added after this.
 		Gateway: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { srv.Handler().ServeHTTP(w, r) }),
 		Cost:    func(e event.Event) (float64, bool) { return costOf(srv.Current(), e) },

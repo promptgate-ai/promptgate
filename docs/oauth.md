@@ -46,6 +46,62 @@ Names are lowercase letters, digits and `-` (max 32). Client secrets
 belong in the environment (`${…}`), like every other secret in the
 config.
 
+## Connecting
+
+Register an OAuth app with the provider and give it PromptGate's
+redirect URL — `oauth.redirect_url`, by default the web UI's
+`http://127.0.0.1:7879/oauth/callback` (with `ui.mount`:
+`http://<server.listen><mount>/oauth/callback`). Then:
+
+```sh
+promptgate oauth connect github     # opens the consent page in the browser
+```
+
+After you allow access, the provider sends the browser back to the
+redirect URL. A running web UI receives it there (sign in if asked;
+the authorization can be finished by any signed-in user, since you
+opened the link yourself); without one, the command listens on that
+address itself. The tokens are stored, and `connect` reports how long
+the access token is valid. `--no-browser` only prints the link,
+`--timeout` (default 10m) limits the wait.
+
+`client_credentials` connections need no consent: `connect` fetches a
+token right away to check the credentials, and PromptGate fetches new
+ones by itself.
+
+Every authorization request carries a random `state` (stored only as
+its hash, single-use, ten minutes) and, unless the preset or
+`pkce: false` says otherwise, a PKCE S256 challenge. A callback for an
+authorization another web UI user started is refused. The provider's
+redirect is a cross-site navigation, which doesn't carry the web UI's
+`SameSite=Strict` session cookie; the callback page therefore hands
+over to `/oauth/complete` on the same site, where the session is
+checked. Token endpoints are reached through the
+[SSRF check](api-gateway.md#ssrf-protection) and never follow
+redirects.
+
+## Tokens over time
+
+- **Renewal:** a token is renewed a minute before it expires, by the
+  first request that needs it — concurrent requests wait for that one
+  renewal instead of each refreshing (providers that rotate refresh
+  tokens would void all but one). A token without an expiry is used
+  until an upstream answers 401; then it is renewed once.
+- **Reconnect:** when the provider refuses the refresh token
+  (`invalid_grant`, a revoked app) or the token can't be decrypted (the
+  secret key changed), the connection shows as *needs reconnect* with
+  the reason, and requests that need it fail with a clear error until
+  someone runs `connect` again.
+- **Disconnect:** `promptgate oauth disconnect <name>` revokes the
+  refresh and access token where the provider supports RFC 7009
+  (`revoke_url`) and forgets them either way.
+
+```sh
+promptgate oauth list             # connected, expiry, needs reconnect (and why)
+promptgate oauth refresh github   # renew now
+promptgate oauth prune            # delete tokens of connections removed from the config
+```
+
 ## Presets
 
 `promptgate oauth presets` lists the 30 built-in providers,

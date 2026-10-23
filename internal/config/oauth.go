@@ -209,3 +209,31 @@ func loopbackHost(h string) bool {
 	ip := net.ParseIP(h)
 	return ip != nil && ip.IsLoopback()
 }
+
+// OAuthCallbackPath is where the web UI receives authorizations.
+const OAuthCallbackPath = "/oauth/callback"
+
+// OAuthRedirect is the redirect_uri sent to providers: oauth.redirect_url,
+// or the web UI's callback — on the gateway's port with ui.mount, else
+// on ui.listen. An unspecified host (0.0.0.0) becomes 127.0.0.1; set
+// redirect_url when the browser reaches PromptGate under another name.
+func (c *Config) OAuthRedirect() string {
+	if c.OAuth.RedirectURL != "" {
+		return c.OAuth.RedirectURL
+	}
+	if c.UI.Mount != "" {
+		return "http://" + localAddr(c.Server.Listen) + c.UI.Mount + OAuthCallbackPath
+	}
+	return "http://" + localAddr(c.UI.Listen) + OAuthCallbackPath
+}
+
+func localAddr(hostport string) string {
+	host, port, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return hostport
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}

@@ -1,0 +1,73 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package oauth
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/store"
+)
+
+// Connection states shown to people.
+const (
+	StateConnected      = "connected"
+	StateNotConnected   = "not connected"
+	StateNeedsReconnect = "needs reconnect"
+	StateMachine        = "client credentials"
+	StateDisabled       = "disabled"
+)
+
+// Status is what a person sees of one connection — never a token.
+type Status struct {
+	Name, Preset, Grant string
+	State               string
+	Scope               string
+	ExpiresAt           time.Time // zero: unknown or no token
+	ObtainedAt          time.Time
+	Error               string // why a reconnect is needed
+	Orphan              bool   // a stored token whose connection left the config
+}
+
+// Statuses lists every configured connection, and stored tokens whose
+// connection is gone (oauth prune deletes them).
+func Statuses(ctx context.Context, cfg config.OAuth, s *store.OAuthStore) ([]Status, error) {
+	rows, err := s.Tokens(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byName := map[string]store.OAuthToken{}
+	for _, r := range rows {
+		byName[r.Connection] = r
+	}
+	var out []Status
+	for _, name := range slices.Sorted(maps.Keys(cfg.Connections)) {
+		c := cfg.Connections[name].Resolve()
+		st := Status{Name: name, Preset: c.Preset, Grant: c.Grant, State: StateNotConnected}
+		r, ok := byName[name]
+		switch {
+		case c.Disabled:
+			st.State = StateDisabled
+		case ok && r.State == store.TokenNeedsReconnect:
+			st.State, st.Error = StateNeedsReconnect, r.Error
+		case ok:
+			st.State = StateConnected
+		case c.Grant == config.GrantClientCredentials:
+			st.State = StateMachine
+		}
+		if ok {
+			st.Scope, st.ExpiresAt, st.ObtainedAt = r.Scope, r.ExpiresAt, r.ObtainedAt
+		}
+		out = append(out, st)
+		delete(byName, name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		r := byName[name]
+		out = append(out, Status{Name: name, State: StateConnected, Orphan: true, Scope: r.Scope, ExpiresAt: r.ExpiresAt, ObtainedAt: r.ObtainedAt})
+	}
+	return out, nil
+}

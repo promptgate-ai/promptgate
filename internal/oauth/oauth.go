@@ -1,0 +1,180 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package oauth holds the tokens of the OAuth connections under
+// oauth.connections: it runs the authorization code flow (with PKCE)
+// and the client credentials grant, keeps the tokens sealed in the
+// store, refreshes them before they expire and revokes them on
+// disconnect. The API Gateway and the MCP gateway ask it for a token
+// per request; callers never see one.
+package oauth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/secretbox"
+	"github.com/promptgate-ai/promptgate/internal/store"
+)
+
+// Errors returned by Token.
+var (
+	// ErrNotConnected: nobody has consented yet (authorization code).
+	ErrNotConnected = errors.New("not connected yet")
+	// ErrNeedsReconnect: the provider refused the refresh token, or the
+	// secret key changed; a person has to consent again.
+	ErrNeedsReconnect = errors.New("needs to be connected again")
+	// ErrUnknown: no such connection, or it is disabled.
+	ErrUnknown = errors.New("no such OAuth connection")
+)
+
+// refreshEarly renews a token this long before it expires.
+const refreshEarly = time.Minute
+
+// Options wire the manager.
+type Options struct {
+	Config func() *config.Config // the live config
+	Store  *store.OAuthStore
+	Box    *secretbox.Box
+	Log    *slog.Logger
+	Now    func() time.Time
+	// Dial overrides how token endpoints are reached (tests); default:
+	// through the SSRF guard of security.ssrf.
+	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+}
+
+// Manager hands out tokens. It is safe for concurrent use.
+type Manager struct {
+	o       Options
+	mu      sync.Mutex
+	locks   map[string]*sync.Mutex // per connection: one refresh at a time
+	clients map[string]*http.Client
+	stale   map[string]string // connection → access token a 401 rejected
+}
+
+// New returns a manager.
+func New(o Options) *Manager {
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Manager{o: o, locks: map[string]*sync.Mutex{}, clients: map[string]*http.Client{}, stale: map[string]string{}}
+}
+
+// Token is what goes upstream.
+type Token struct {
+	Access string
+	Type   string // "Bearer" unless the provider says otherwise
+}
+
+// Header is the Authorization header value.
+func (t Token) Header() string { return t.Type + " " + t.Access }
+
+// connection returns a configured, enabled connection, resolved.
+func (m *Manager) connection(name string) (config.OAuthConnection, error) {
+	c, ok := m.o.Config().OAuth.Connections[name]
+	if !ok || c.Disabled {
+		return config.OAuthConnection{}, fmt.Errorf("%w %q", ErrUnknown, name)
+	}
+	return c.Resolve(), nil
+}
+
+func (m *Manager) lock(name string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.locks[name]
+	if !ok {
+		l = &sync.Mutex{}
+		m.locks[name] = l
+	}
+	return l
+}
+
+// Token returns a valid access token for a connection, refreshing it —
+// or, for client credentials, fetching a new one — when it is about to
+// expire or a 401 rejected it.
+func (m *Manager) Token(ctx context.Context, name string) (Token, error) {
+	c, err := m.connection(name)
+	if err != nil {
+		return Token{}, err
+	}
+	if t, ok, err := m.current(ctx, name); err != nil || ok {
+		return t, err
+	}
+	l := m.lock(name)
+	l.Lock()
+	defer l.Unlock()
+	// Someone else may have renewed it meanwhile — this process or the CLI.
+	if t, ok, err := m.current(ctx, name); err != nil || ok {
+		return t, err
+	}
+	row, err := m.o.Store.Token(ctx, name)
+	switch {
+	case c.Grant == config.GrantClientCredentials:
+		return m.clientCredentials(ctx, name, c)
+	case errors.Is(err, store.ErrNoToken):
+		return Token{}, fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
+	case err != nil:
+		return Token{}, err
+	}
+	return m.refresh(ctx, name, c, row)
+}
+
+// current returns the stored token when it is still good.
+func (m *Manager) current(ctx context.Context, name string) (Token, bool, error) {
+	row, err := m.o.Store.Token(ctx, name)
+	if errors.Is(err, store.ErrNoToken) {
+		return Token{}, false, nil
+	}
+	if err != nil {
+		return Token{}, false, err
+	}
+	if row.State == store.TokenNeedsReconnect {
+		return Token{}, false, fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, row.Error)
+	}
+	access, err := m.o.Box.Open(row.Access, sealContext(name, "access"))
+	if err != nil {
+		return Token{}, false, m.unreadable(ctx, name, err)
+	}
+	m.mu.Lock()
+	rejected := m.stale[name] == string(access)
+	m.mu.Unlock()
+	if rejected || (!row.ExpiresAt.IsZero() && m.o.Now().Add(refreshEarly).After(row.ExpiresAt)) {
+		return Token{}, false, nil
+	}
+	return Token{Access: string(access), Type: tokenType(row.TokenType)}, true, nil
+}
+
+// Invalidate marks a token an upstream rejected with 401: the next
+// Token renews it. Tokens issued since are not affected.
+func (m *Manager) Invalidate(name string, rejected Token) {
+	m.mu.Lock()
+	m.stale[name] = rejected.Access
+	m.mu.Unlock()
+}
+
+// unreadable turns a token sealed with another key into a reconnect.
+func (m *Manager) unreadable(ctx context.Context, name string, err error) error {
+	msg := "the stored token can't be decrypted (" + err.Error() + ")"
+	_ = m.o.Store.MarkToken(ctx, name, store.TokenNeedsReconnect, msg)
+	return fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, msg)
+}
+
+func tokenType(t string) string {
+	if t == "" || strings.EqualFold(t, "bearer") {
+		return "Bearer"
+	}
+	return t
+}
+
+func sealContext(name, field string) string { return "oauth:" + name + ":" + field }

@@ -90,6 +90,12 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer stopMCP() // runs after Serve has drained in-flight requests
+	live := func() *config.Config { return srv.Current().Config }
+	tokens, closeOAuth, err := a.openOAuth(live, l.path, out.logPath, log)
+	if err != nil {
+		return err
+	}
+	defer closeOAuth()
 	defer mountAPIs(srv, snap, log, out.observe)()
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
@@ -101,7 +107,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
-		MCP: mcpPanel{gw},
+		MCP: mcpPanel{gw}, OAuth: tokens,
 	})
 	if err != nil {
 		stopUI()

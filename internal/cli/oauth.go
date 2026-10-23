@@ -23,7 +23,8 @@ func newOAuthCommand(app *App) *cobra.Command {
 		Long: "PromptGate holds OAuth tokens for the APIs and MCP servers behind it,\n" +
 			"so callers never see them. Connections are configured under oauth.connections.",
 	}
-	cmd.AddCommand(newOAuthPresetsCommand(app))
+	cmd.AddCommand(newOAuthPresetsCommand(app), newOAuthListCommand(app), newOAuthConnectCommand(app),
+		newOAuthRefreshCommand(app), newOAuthDisconnectCommand(app), newOAuthPruneCommand(app))
 	return cmd
 }
 

@@ -19,6 +19,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/version"
@@ -64,6 +65,9 @@ type Options struct {
 	// evals; Cost prices a request's event.
 	Gateway http.Handler
 	Cost    func(event.Event) (float64, bool)
+	// OAuth completes the authorizations providers send back; nil when
+	// the request log (where tokens live) is off.
+	OAuth *oauth.Manager
 	// Done ends live views when the gateway shuts down.
 	Done <-chan struct{}
 	// Now is the clock; tests set it.
@@ -144,6 +148,8 @@ func New(opts Options) (*UI, error) {
 	mux.HandleFunc("GET /static/{file}", a.serve)
 	mux.HandleFunc("GET /login", u.loginPage)
 	mux.HandleFunc("POST /login", u.login)
+	mux.HandleFunc("GET "+config.OAuthCallbackPath, u.oauthCallback)
+	mux.Handle("GET /oauth/complete", u.authed(u.oauthComplete))
 	mux.Handle("POST /logout", u.authed(u.logout))
 	mux.Handle("GET /account/password", u.authed(u.passwordPage))
 	mux.Handle("POST /account/password", u.authed(u.changePassword))
