@@ -16,6 +16,7 @@ const DefaultGatewayMount = "/gw"
 type Surfaces struct {
 	AIGateway  Surface `yaml:"ai_gateway"`
 	MCPGateway Surface `yaml:"mcp_gateway"`
+	APIGateway Surface `yaml:"api_gateway"`
 }
 
 // Surface is one mounted surface.
@@ -32,21 +33,37 @@ func (s *Surfaces) applyDefaults() {
 	if s.MCPGateway.Mount == "" {
 		s.MCPGateway.Mount = DefaultMCPMount
 	}
+	if s.APIGateway.Mount == "" {
+		s.APIGateway.Mount = DefaultAPIMount
+	}
+}
+
+// mounts lists every surface with its config field, in a stable order.
+func (s Surfaces) mounts() []struct{ field, mount, example string } {
+	return []struct{ field, mount, example string }{
+		{"surfaces.ai_gateway.mount", s.AIGateway.Mount, DefaultGatewayMount},
+		{"surfaces.mcp_gateway.mount", s.MCPGateway.Mount, DefaultMCPMount},
+		{"surfaces.api_gateway.mount", s.APIGateway.Mount, DefaultAPIMount},
+	}
 }
 
 func (s Surfaces) validate() []error {
 	var errs []error
-	for _, m := range []struct{ field, mount, example string }{
-		{"surfaces.ai_gateway.mount", s.AIGateway.Mount, DefaultGatewayMount},
-		{"surfaces.mcp_gateway.mount", s.MCPGateway.Mount, DefaultMCPMount},
-	} {
+	ms := s.mounts()
+	for _, m := range ms {
 		if err := validateMount(m.mount, m.example); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", m.field, err))
 		}
 	}
-	if len(errs) == 0 && overlaps(s.AIGateway.Mount, s.MCPGateway.Mount) {
-		errs = append(errs, fmt.Errorf("surfaces.mcp_gateway.mount: %q overlaps surfaces.ai_gateway.mount %q",
-			s.MCPGateway.Mount, s.AIGateway.Mount))
+	if len(errs) > 0 {
+		return errs
+	}
+	for i, a := range ms {
+		for _, b := range ms[:i] {
+			if overlaps(a.mount, b.mount) {
+				errs = append(errs, fmt.Errorf("%s: %q overlaps %s %q", a.field, a.mount, b.field, b.mount))
+			}
+		}
 	}
 	return errs
 }

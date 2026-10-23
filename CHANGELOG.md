@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- API Gateway configuration: `apis.<name>` (`url`, `methods`, header
+  policy `forward`/`block`/`set` with `${ENV}` and `{{ key }}`,
+  `{{ user }}`, `{{ request_id }}`, timeouts, body caps, `query`,
+  `retries`, `private`, `forwarded`), `surfaces.api_gateway.mount`
+  (default `/api`) and `keys[].apis` — see [API Gateway](docs/api-gateway.md).
+- SSRF protection (`internal/netguard`): outbound connections are
+  checked at dial time on the resolved address — loopback, private,
+  link-local and metadata, CGNAT, multicast and reserved ranges, IPv4
+  in mapped/NAT64/6to4 form — so DNS rebinding can't get through;
+  exceptions in `security.ssrf.allow`.
+
+### Changed
+
+- Surface mounts are checked pairwise for overlaps (three surfaces now).
+
 ## [0.7.0] - 2026-10-21
 
 The MCP release: agents reach far more than models — through the Model

@@ -34,10 +34,13 @@ type Config struct {
 	EndpointsDir string     `yaml:"endpoints_dir"`
 	Guardrails   Guardrails `yaml:"guardrails"`
 	// MCP is the MCP gateway's servers.
-	MCP     MCP     `yaml:"mcp"`
-	Logging Logging `yaml:"logging"`
-	Metrics Metrics `yaml:"metrics"`
-	UI      UI      `yaml:"ui"`
+	MCP MCP `yaml:"mcp"`
+	// APIs are the API Gateway's HTTP APIs, keyed by name.
+	APIs     map[string]API `yaml:"apis"`
+	Security Security       `yaml:"security"`
+	Logging  Logging        `yaml:"logging"`
+	Metrics  Metrics        `yaml:"metrics"`
+	UI       UI             `yaml:"ui"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`
@@ -120,6 +123,8 @@ type Key struct {
 	// MCP restricts the key to these MCP servers ("github") or single
 	// tools ("github/create_issue"); empty allows all.
 	MCP []string `yaml:"mcp,omitempty"`
+	// APIs restricts the key to these API Gateway APIs; empty allows all.
+	APIs []string `yaml:"apis,omitempty"`
 	// Users is what the key does with user ids: optional (default),
 	// required or ignore.
 	Users UserPolicy `yaml:"users,omitempty"`

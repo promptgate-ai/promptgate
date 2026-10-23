@@ -66,10 +66,7 @@ func (c *Config) validateUI() []error {
 	if err := validateMount(m, "/ui"); err != nil {
 		return []error{fmt.Errorf("ui.mount: %w", err)}
 	}
-	for _, sf := range []struct{ field, mount string }{
-		{"surfaces.ai_gateway.mount", c.Surfaces.AIGateway.Mount},
-		{"surfaces.mcp_gateway.mount", c.Surfaces.MCPGateway.Mount},
-	} {
+	for _, sf := range c.Surfaces.mounts() {
 		if overlaps(m, sf.mount) {
 			return []error{fmt.Errorf("ui.mount: %q overlaps %s %q", m, sf.field, sf.mount)}
 		}

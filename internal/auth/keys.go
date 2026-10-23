@@ -36,6 +36,8 @@ type Key struct {
 	// MCP lists the MCP servers ("github") and single tools
 	// ("github/get_issue") the key may use; empty: all of them.
 	MCP []string
+	// APIs lists the API Gateway APIs the key may call; empty: all.
+	APIs []string
 }
 
 // Allows reports whether the key may use the named provider.
@@ -46,6 +48,11 @@ func (k *Key) Allows(provider string) bool {
 // AllowsEndpoint reports whether the key may call an AI Gateway endpoint.
 func (k *Key) AllowsEndpoint(name string) bool {
 	return len(k.Endpoints) == 0 || slices.Contains(k.Endpoints, name)
+}
+
+// AllowsAPI reports whether the key may call an API Gateway API.
+func (k *Key) AllowsAPI(name string) bool {
+	return len(k.APIs) == 0 || slices.Contains(k.APIs, name)
 }
 
 // AllowsMCPServer reports whether the key may use the whole server —
@@ -88,7 +95,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, Control: k.Control}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, APIs: k.APIs, Control: k.Control}
 	}
 	return s, nil
 }

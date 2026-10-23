@@ -134,3 +134,20 @@ func TestKeyMCP(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyAPIs(t *testing.T) {
+	if !(&Key{}).AllowsAPI("github") {
+		t.Error("an empty list allows every API")
+	}
+	k := &Key{APIs: []string{"github"}}
+	if !k.AllowsAPI("github") || k.AllowsAPI("jira") {
+		t.Error("APIs allowlist")
+	}
+	s, err := NewKeyStore([]config.Key{{Name: "ci", Hash: Hash("pg_x"), APIs: []string{"github"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Lookup("pg_x"); got == nil || got.AllowsAPI("jira") {
+		t.Errorf("store key = %+v", got)
+	}
+}
