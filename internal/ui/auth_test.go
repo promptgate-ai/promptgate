@@ -69,12 +69,13 @@ func TestSignInAndOut(t *testing.T) {
 	if res, _ := h.do("GET", "/", c, nil); res.StatusCode != http.StatusSeeOther {
 		t.Error("the old cookie must not work after sign-out")
 	}
-	log, _ := h.acc.AuditLog(context.Background(), 10)
+	log := h.audited(10)
 	var actions []string
 	for _, e := range log {
 		actions = append(actions, e.Action)
 	}
-	if strings.Join(actions, ",") != "logout,login,login_failed,login_failed,login_failed" || log[0].IP != "192.0.2.1" {
+	if strings.Join(actions, ",") != "auth.logout,auth.login,auth.login_failed,auth.login_failed,auth.login_failed" ||
+		log[0].IP != "192.0.2.1" || log[0].Actor != "ui:admin" {
 		t.Errorf("audit %v %+v", actions, log[0])
 	}
 }
@@ -213,7 +214,7 @@ func TestMountedAuth(t *testing.T) {
 func TestEnsureAdmin(t *testing.T) {
 	h := newHarness(t, "")
 	_ = h.acc.RemoveUser(context.Background(), "admin")
-	pw, err := EnsureAdmin(context.Background(), h.acc)
+	pw, err := EnsureAdmin(context.Background(), h.acc, h.trail)
 	if err != nil || len(pw) != 20 {
 		t.Fatalf("%q %v", pw, err)
 	}
@@ -221,7 +222,7 @@ func TestEnsureAdmin(t *testing.T) {
 	if ok, _ := password.Verify(u.Hash, pw); !ok || !u.MustChange {
 		t.Errorf("admin %+v", u)
 	}
-	if again, err := EnsureAdmin(context.Background(), h.acc); again != "" || err != nil {
+	if again, err := EnsureAdmin(context.Background(), h.acc, h.trail); again != "" || err != nil {
 		t.Errorf("second start: %q %v", again, err)
 	}
 }

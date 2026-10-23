@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
@@ -30,7 +31,7 @@ type env struct {
 	c       *Control
 
 	mu     sync.Mutex
-	audits []store.AuditEntry
+	audits []audit.Entry
 }
 
 func getenv(string) string { return "" }
@@ -46,7 +47,7 @@ func newEnv(t *testing.T, cfg string, events ...event.Event) *env {
 		t.Fatal(err)
 	}
 	o := Options{Snapshot: e.snap.Load, ConfigPath: e.cfgPath, Reload: e.reload, Check: e.check,
-		Audit: func(_ context.Context, a store.AuditEntry) error {
+		Audit: func(_ context.Context, a audit.Entry) error {
 			e.mu.Lock()
 			e.audits = append(e.audits, a)
 			e.mu.Unlock()

@@ -113,3 +113,18 @@ func TestEnvKey(t *testing.T) {
 		t.Error("a broken key file must fail")
 	}
 }
+
+func TestDerive(t *testing.T) {
+	k1, k2 := make([]byte, 32), make([]byte, 32)
+	k2[0] = 1
+	a, _ := New(k1)
+	a2, _ := New(k1)
+	b, _ := New(k2)
+	if !bytes.Equal(a.Derive("audit"), a2.Derive("audit")) || len(a.Derive("audit")) != 32 {
+		t.Fatal("same key and purpose must give the same key")
+	}
+	if bytes.Equal(a.Derive("audit"), a.Derive("other")) || bytes.Equal(a.Derive("audit"), b.Derive("audit")) ||
+		bytes.Equal(a.Derive("audit"), k1) {
+		t.Fatal("derived keys must differ by purpose and secret, and never be the secret")
+	}
+}

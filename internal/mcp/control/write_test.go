@@ -27,7 +27,7 @@ func TestKeyTools(t *testing.T) {
 	if f := e.file("keys.yaml"); strings.Contains(f, plain) || !strings.Contains(f, "control: read") {
 		t.Errorf("keys file:\n%s", f)
 	}
-	if a := e.audits[0]; a.User != "mcp:admin" || a.Action != "mcp_key_create" || a.IP != "127.0.0.1" || !strings.Contains(a.Detail, "agent in keys.yaml") {
+	if a := e.audits[0]; a.Actor != "mcp:admin" || a.Action != "key_create" || a.IP != "127.0.0.1" || !strings.Contains(a.Detail, "agent in keys.yaml") {
 		t.Errorf("audit = %+v", a)
 	}
 	for args, want := range map[string]string{

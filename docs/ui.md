@@ -67,7 +67,7 @@ library, no third-party crypto.
 | sign-out | ends the session; changing a password ends all of that user's sessions except the current one |
 | failed sign-ins | 5 per user name and 20 per address within 15 minutes, then `429` until the window ends; unknown names take as long as wrong passwords |
 | cross-site requests | refused for every form post (`Sec-Fetch-Site` / `Origin`); each form and script also sends the session's CSRF token |
-| audit | sign-ins, failed sign-ins, sign-outs, password changes and user changes, with the address (behind `server.trusted_proxies`, the client's) |
+| audit | sign-ins, failed sign-ins, sign-outs, password changes, user changes and every save, with the address (behind `server.trusted_proxies`, the client's), signed into a hash chain ([audit trail](audit.md)) |
 
 Every response carries a strict Content-Security-Policy: scripts,
 styles, fonts and images only from the UI itself, no inline scripts or

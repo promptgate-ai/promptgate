@@ -71,4 +71,25 @@ var gatewayMigrations = []string{
 		redirect    TEXT    NOT NULL,
 		expires_at  INTEGER NOT NULL
 	) WITHOUT ROWID;`,
+
+	// v16: the audit trail as a hash chain. Every entry carries the MAC
+	// of the one before and its own (HMAC-SHA256 with a key derived from
+	// the secret key), so an edited, deleted or reordered entry shows.
+	// The web UI's entries move over unsigned (legacy); the first entry
+	// written after the upgrade signs them in order.
+	`CREATE TABLE audit (
+		seq    INTEGER PRIMARY KEY,
+		ts     INTEGER NOT NULL,                  -- unix ms
+		actor  TEXT    NOT NULL,
+		action TEXT    NOT NULL,
+		detail TEXT    NOT NULL DEFAULT '',
+		ip     TEXT    NOT NULL DEFAULT '',
+		legacy INTEGER NOT NULL DEFAULT 0,
+		prev   BLOB,
+		mac    BLOB
+	);
+	CREATE INDEX audit_ts ON audit (ts);
+	INSERT INTO audit (ts, actor, action, detail, ip, legacy)
+		SELECT ts, user, action, detail, ip, 1 FROM ui_audit ORDER BY id;
+	DROP TABLE ui_audit;`,
 }

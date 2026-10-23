@@ -100,11 +100,12 @@ func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- s
 	}
 }
 
-// watchReload rebuilds the snapshot on every trigger; a broken config
-// keeps the previous one running. reqs are reloads the web UI asks for
-// after writing a file: it gets the outcome, and the file watcher's
-// trigger for that same change is skipped, so a save reloads once.
-func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger <-chan struct{},
+// watchReload rebuilds the snapshot when the watched files changed; a
+// broken config keeps the previous one running. reqs are reloads the web
+// UI asks for after writing a file: it gets the outcome, and the file
+// watcher's trigger for that same change finds nothing new, so a save
+// reloads once. forced (SIGHUP) reloads even unchanged files.
+func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger, forced <-chan struct{},
 	reqs <-chan chan error, paths []string, loaded func(*snapshot.Snapshot)) {
 	reload := func() error {
 		next, err := a.rebuild()
@@ -118,25 +119,32 @@ func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Log
 		}
 		return nil
 	}
-	var seen []stamp // the files as the last requested reload read them
+	// current are the files as the last successful reload found them: a
+	// trigger or request that finds them unchanged has nothing to load,
+	// whichever of the two arrives first after a save.
+	var current []stamp
+	load := func(force bool) error {
+		st := stamps(paths)
+		if !force && current != nil && slices.Equal(st, current) {
+			return nil
+		}
+		current = st
+		err := reload()
+		if err != nil {
+			current = nil
+		}
+		return err
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-trigger:
-			if seen != nil && slices.Equal(stamps(paths), seen) {
-				seen = nil // our own change, loaded already
-				continue
-			}
-			seen = nil
-			_ = reload()
+			_ = load(false)
+		case <-forced:
+			_ = load(true)
 		case reply := <-reqs:
-			seen = stamps(paths)
-			err := reload()
-			if err != nil {
-				seen = nil
-			}
-			reply <- err
+			reply <- load(false)
 		}
 	}
 }

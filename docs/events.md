@@ -35,6 +35,11 @@ receives:
 
 ## Catalogue
 
+Besides the runtime and health events below, every [audit trail](audit.md)
+action is an event too: `key.created`, `config.changed`,
+`auth.login_failed` and so on, with `seq`, `actor`, `detail` and `ip` in
+`data`. `promptgate events` lists all of them.
+
 ### Runtime
 
 Runtime events come from requests. Each one is deduplicated, so a

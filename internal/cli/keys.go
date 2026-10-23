@@ -37,6 +37,7 @@ type keyFile struct {
 	path   string
 	keys   []config.Key
 	inline []string
+	cfg    *config.Config
 }
 
 func (a *App) openKeys() (*keyFile, error) {
@@ -48,7 +49,7 @@ func (a *App) openKeys() (*keyFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	kf := &keyFile{path: l.src.KeysPath, keys: keys}
+	kf := &keyFile{path: l.src.KeysPath, keys: keys, cfg: l.cfg}
 	for _, k := range l.cfg.Keys {
 		if !slices.ContainsFunc(keys, func(f config.Key) bool { return f.Name == k.Name }) {
 			kf.inline = append(kf.inline, k.Name)
@@ -60,8 +61,6 @@ func (a *App) openKeys() (*keyFile, error) {
 func (kf *keyFile) index(name string) int {
 	return slices.IndexFunc(kf.keys, func(k config.Key) bool { return k.Name == name })
 }
-
-func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
 
 func newKeysCreate(app *App) *cobra.Command {
 	var providers, endpoints, mcpRefs, apis []string
@@ -130,7 +129,7 @@ func newKeysCreate(app *App) *cobra.Command {
 					return err
 				}
 			}
-			if err := kf.save(); err != nil {
+			if err := app.saveKeys(kf, "key.created", name); err != nil {
 				return err
 			}
 			return app.printNewKey(name, plain)
@@ -237,7 +236,7 @@ func newKeysToggle(app *App, use, short string, disable bool) *cobra.Command {
 				return err
 			}
 			kf.keys[i].Disabled = disable
-			if err := kf.save(); err != nil {
+			if err := app.saveKeys(kf, map[bool]string{true: "key.disabled", false: "key.enabled"}[disable], args[0]); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintf(app.Out, "Key %q %sd.\n", args[0], use)
@@ -257,7 +256,7 @@ func newKeysDelete(app *App) *cobra.Command {
 				return err
 			}
 			kf.keys = slices.Delete(kf.keys, i, i+1)
-			if err := kf.save(); err != nil {
+			if err := app.saveKeys(kf, "key.deleted", args[0]); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintf(app.Out, "Key %q deleted.\n", args[0])

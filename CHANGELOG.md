@@ -26,6 +26,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     appear in `limit.exceeded`.
   - Metrics `promptgate_events_total{type}` and
     `promptgate_events_dropped_total{subscriber}`.
+- Hash-chained audit trail ([audit trail](docs/audit.md)): every entry
+  signed with HMAC-SHA256 over its fields and the previous entry's MAC,
+  keyed from the secret key (`PROMPTGATE_SECRET_KEY` / `secret.key`), in
+  the request log database (schema v16, table `audit`). An edited,
+  deleted, inserted or reordered entry breaks the chain. One writer for
+  the web UI (`ui:<user>`), the command line (`cli`), the MCP control
+  plane (`mcp:<key>`) and the gateway, and every entry is published as an
+  event under its action.
+  - Actions follow the event catalogue (`key.created`,
+    `config.changed`, `auth.login_failed`, …).
+  - The web UI's v0.8 entries move over as *legacy* and are signed by
+    the first write after the upgrade.
+  - `audit.retention` (minimum `1d`) deletes old entries daily and
+    leaves a signed `audit.pruned` marker, so the chain still verifies.
+  - The UI's audit page filters by actor and shows each entry's number.
+
+### Changed
+
+- The command line now records its changes in the audit trail:
+  `keys create/revoke/enable/delete`, `oauth connect/refresh/disconnect/prune`,
+  `mcp import --write` and the key `mcp setup` creates. Before, only
+  `ui users` and `ui passwd` were recorded.
+- Control-plane changes are recorded under the tool's action
+  (`key.created`), with the agent as `mcp:<key>`. Before, the action
+  carried an `mcp_` prefix.
+
+### Fixed
+
+- A web UI save could reload the config twice. When the file watcher
+  noticed the write before the UI's reload request arrived, both
+  reloaded. A reload now happens only when the files changed since the
+  last successful one. SIGHUP still always reloads.
 
 ## [0.8.0] - 2026-10-23
 

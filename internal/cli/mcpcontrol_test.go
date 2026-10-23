@@ -86,13 +86,13 @@ func TestControlToolsEndToEnd(t *testing.T) {
 	stopped = true
 	l, _ := h.app.load()
 	path, _ := h.app.logPath(l.cfg)
-	acc, err := store.OpenAccounts(path)
+	trail, err := h.app.openAudit(h.configPath(), path, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer acc.Close()
-	entries, _ := acc.AuditPage(context.Background(), store.AuditFilter{}, 10)
-	if len(entries) != 1 || entries[0].User != "mcp:admin" || entries[0].Action != "mcp_key_create" {
+	defer trail.Close()
+	entries, _ := trail.Page(context.Background(), store.AuditFilter{}, 10)
+	if len(entries) != 1 || entries[0].Actor != "mcp:admin" || entries[0].Action != "key.created" {
 		t.Errorf("audit = %+v", entries)
 	}
 }

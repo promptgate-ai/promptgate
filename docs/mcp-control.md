@@ -33,7 +33,7 @@ keys:
 Every change takes the web UI's path: the new file is checked as the
 gateway would load it (an invalid change is refused and nothing is
 written), the previous version is backed up, the gateway reloads, and
-the audit trail records it as `mcp:<key>` with the agent's address
+the [audit trail](audit.md) records it as `mcp:<key>` with the agent's address
 (*Settings → Audit trail* in the web UI). Keys from the keys file can be
 changed; keys written into the config itself can't. Without the request
 log (`logging.store: off`) there is no audit trail and no write tool,

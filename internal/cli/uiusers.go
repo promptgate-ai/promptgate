@@ -130,16 +130,16 @@ func (a *App) setUIPassword(ctx context.Context, name string, add, fromStdin boo
 	if err != nil {
 		return err
 	}
-	action := "password"
+	action := "user.password_reset"
 	if add {
-		action, err = "user_add", acc.AddUser(ctx, name, h, generated)
+		action, err = "user.created", acc.AddUser(ctx, name, h, generated)
 	} else {
 		err = acc.SetPassword(ctx, name, h, generated)
 	}
 	if err != nil {
 		return err
 	}
-	_ = acc.Audit(ctx, store.AuditEntry{User: "cli", Action: action, Detail: name})
+	a.recordCLIAt(ctx, dbPath, action, name)
 	forgetInitialPassword(filepath.Join(filepath.Dir(dbPath), initialPasswordFile), name)
 	switch {
 	case generated:
@@ -185,7 +185,7 @@ func (a *App) readNewPassword(fromStdin bool) (pw string, generated bool, err er
 }
 
 func (a *App) removeUIUser(ctx context.Context, name string) error {
-	acc, _, err := a.openAccounts()
+	acc, dbPath, err := a.openAccounts()
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,7 @@ func (a *App) removeUIUser(ctx context.Context, name string) error {
 	} else if err != nil {
 		return err
 	}
-	_ = acc.Audit(ctx, store.AuditEntry{User: "cli", Action: "user_remove", Detail: name})
+	a.recordCLIAt(ctx, dbPath, "user.deleted", name)
 	fmt.Fprintf(a.Out, "Removed %s; their sessions have ended.\n", name)
 	return nil
 }

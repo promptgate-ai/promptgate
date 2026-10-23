@@ -19,6 +19,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
@@ -38,7 +39,7 @@ type Options struct {
 	Reload func(context.Context) error
 	// Audit records a change; nil refuses every write tool — a change
 	// nobody can trace isn't made.
-	Audit func(context.Context, store.AuditEntry) error
+	Audit func(context.Context, audit.Entry) error
 	Now   func() time.Time
 }
 

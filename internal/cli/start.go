@@ -89,7 +89,12 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer closeOAuth() // last: the gateways below use it until they stop
-	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, events: out.events, configPath: l.path, logPath: out.logPath, tokens: tokens,
+	trail, stopAudit, err := a.startAudit(ctx, l.path, out, live, log)
+	if err != nil {
+		return err
+	}
+	defer stopAudit()
+	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, events: out.events, configPath: l.path, logPath: out.logPath, tokens: tokens, audit: trail,
 		check:  func(files config.Overlay) error { return a.checkConfig(l.path, files) },
 		reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) }})
 	if err != nil {
@@ -107,7 +112,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
-		MCP: mcpPanel{gw}, OAuth: tokens,
+		MCP: mcpPanel{gw}, OAuth: tokens, Audit: trail,
 	})
 	if err != nil {
 		stopUI()
@@ -125,15 +130,15 @@ func (a *App) serve(ctx context.Context) error {
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
-	trigger := make(chan struct{}, 1)
+	trigger, hup := make(chan struct{}, 1), make(chan struct{}, 1)
 	watched := []string{l.path, l.src.KeysPath, l.src.EndpointsPath}
-	go a.watchReload(ctx, srv, log, trigger, reloads, watched, out.versions)
+	go a.watchReload(ctx, srv, log, trigger, hup, reloads, watched, out.versions)
 	go watchFiles(ctx, watched, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
 		signal.Notify(ch, sigs...)
 		defer signal.Stop(ch)
-		go forwardSignals(ctx, ch, trigger)
+		go forwardSignals(ctx, ch, hup)
 	}
 	return srv.Serve(ctx, ln)
 }

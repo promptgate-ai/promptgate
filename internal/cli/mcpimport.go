@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -178,7 +179,7 @@ func (a *App) writeImported(l *loaded, found []agentcfg.Imported) error {
 	if err != nil {
 		return err
 	}
-	n := 0
+	var names []string
 	for _, im := range found {
 		if im.Skip != "" {
 			continue
@@ -190,9 +191,9 @@ func (a *App) writeImported(l *loaded, found []agentcfg.Imported) error {
 		if err := d.SetNode(node, "mcp", "servers", im.Name); err != nil {
 			return err
 		}
-		n++
+		names = append(names, im.Name)
 	}
-	if n == 0 {
+	if len(names) == 0 {
 		return nil
 	}
 	raw, err := d.Bytes()
@@ -206,6 +207,7 @@ func (a *App) writeImported(l *loaded, found []agentcfg.Imported) error {
 	if _, err := w.Save(l.path, cur.Hash, raw); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(a.Out, "\nAdded %d server(s) to %s; a running gateway picks them up.\n", n, l.path)
+	a.recordCLI(context.Background(), l.cfg, "mcp_server.imported", strings.Join(names, ", ")+" into "+filepath.Base(l.path))
+	_, err = fmt.Fprintf(a.Out, "\nAdded %d server(s) to %s; a running gateway picks them up.\n", len(names), l.path)
 	return err
 }

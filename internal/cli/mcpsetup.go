@@ -127,7 +127,7 @@ func (a *App) createAgentKey(name string) (string, error) {
 		return "", err
 	}
 	kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash})
-	return plain, kf.save()
+	return plain, a.saveKeys(kf, "key.created", name)
 }
 
 func newMCPConnectCommand(app *App) *cobra.Command {

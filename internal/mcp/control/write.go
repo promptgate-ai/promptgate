@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
-	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/textdiff"
 )
 
@@ -170,7 +170,7 @@ func (c *Control) save(ctx context.Context, who Caller, path, base string, raw [
 		return nil
 	}
 	removed, added := textdiff.Count(res.Diff)
-	if err := c.o.Audit(ctx, store.AuditEntry{Time: c.o.Now(), User: "mcp:" + who.Key, Action: "mcp_" + action, IP: who.IP,
+	if err := c.o.Audit(ctx, audit.Entry{Time: c.o.Now(), Actor: "mcp:" + who.Key, Action: action, IP: who.IP,
 		Detail: fmt.Sprintf("%s in %s: -%d +%d lines", detail, filepath.Base(path), removed, added)}); err != nil {
 		return fmt.Errorf("saved, but the audit trail failed: %v", err)
 	}

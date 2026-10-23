@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/password"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
+	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -29,6 +31,7 @@ type harness struct {
 	t       *testing.T
 	u       *UI
 	acc     *store.Accounts
+	trail   *audit.Log
 	db      string
 	snap    *snapshot.Snapshot
 	now     time.Time
@@ -48,9 +51,18 @@ func newHarness(t *testing.T, mount string) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { r.Close() })
-	h := &harness{t: t, acc: acc, db: db, now: time.Now()}
+	box, err := secretbox.Load(t.TempDir(), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	trail, err := audit.Open(db, audit.Options{Box: func() (*secretbox.Box, error) { return box, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { trail.Close() })
+	h := &harness{t: t, acc: acc, trail: trail, db: db, now: time.Now()}
 	h.setConfig(config.Default())
-	h.u, err = New(Options{Mount: mount, Accounts: acc, Requests: r, GatewayURL: "http://127.0.0.1:7878",
+	h.u, err = New(Options{Mount: mount, Accounts: acc, Audit: trail, Requests: r, GatewayURL: "http://127.0.0.1:7878",
 		Snapshot: func() *snapshot.Snapshot { return h.snap }, Started: h.now.Add(-90 * time.Minute),
 		Now:             func() time.Time { return h.now },
 		PasswordChanged: func(u string) { h.changed = append(h.changed, u) }})
@@ -59,6 +71,16 @@ func newHarness(t *testing.T, mount string) *harness {
 	}
 	h.addUser("admin", false)
 	return h
+}
+
+// audited returns the newest n audit entries.
+func (h *harness) audited(n int) []store.AuditRow {
+	h.t.Helper()
+	rows, err := h.trail.Page(context.Background(), store.AuditFilter{}, n)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return rows
 }
 
 // setConfig swaps the live config, as a reload would.

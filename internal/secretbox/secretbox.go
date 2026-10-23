@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Package secretbox encrypts the secrets PromptGate stores itself —
-// OAuth tokens — with AES-256-GCM. The key comes from
+// OAuth tokens — with AES-256-GCM, and derives the keys that sign what
+// must not change unnoticed (the audit trail). The key comes from
 // PROMPTGATE_SECRET_KEY or from a key file PromptGate creates next to
 // its config; the database alone reveals nothing.
 package secretbox
@@ -10,6 +11,7 @@ package secretbox
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -41,6 +43,7 @@ var (
 type Box struct {
 	aead cipher.AEAD
 	id   [4]byte // first bytes of SHA-256(key): tells a wrong key from corruption
+	kdf  []byte  // HMAC key for Derive, itself derived so it never equals the AES key
 }
 
 // New returns a box for a 32-byte key.
@@ -56,7 +59,7 @@ func New(key []byte) (*Box, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Box{aead: aead}
+	b := &Box{aead: aead, kdf: mac(key, "promptgate secretbox derive v1")}
 	sum := sha256.Sum256(key)
 	copy(b.id[:], sum[:])
 	return b, nil
@@ -118,6 +121,17 @@ func create(path string) (*Box, error) {
 		return nil, err
 	}
 	return New(key)
+}
+
+// Derive returns a 32-byte key for purpose, e.g. "audit chain v1": the
+// same secret key always gives the same derived key, and different
+// purposes unrelated ones.
+func (b *Box) Derive(purpose string) []byte { return mac(b.kdf, purpose) }
+
+func mac(key []byte, msg string) []byte {
+	h := hmac.New(sha256.New, key)
+	h.Write([]byte(msg))
+	return h.Sum(nil)
 }
 
 func decode(s string) ([]byte, error) {

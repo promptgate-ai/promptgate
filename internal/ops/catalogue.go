@@ -50,12 +50,15 @@ var catalogue = []Kind{
 	{LogDropped, GroupHealth, "the request log dropped entries because the writer could not keep up"},
 }
 
+// all is the whole catalogue: runtime, health, then the changes.
+var all = append(append([]Kind(nil), catalogue...), changes...)
+
 // Catalogue lists every event type.
-func Catalogue() []Kind { return append([]Kind(nil), catalogue...) }
+func Catalogue() []Kind { return append([]Kind(nil), all...) }
 
 // Known reports whether typ is in the catalogue.
 func Known(typ string) bool {
-	for _, k := range catalogue {
+	for _, k := range all {
 		if k.Type == typ {
 			return true
 		}
@@ -88,7 +91,7 @@ func MatchAny(patterns []string, typ string) bool {
 // CheckPattern reports a pattern that selects no event type — almost
 // always a typo that would silently deliver nothing.
 func CheckPattern(pattern string) error {
-	for _, k := range catalogue {
+	for _, k := range all {
 		if Match(pattern, k.Type) {
 			return nil
 		}

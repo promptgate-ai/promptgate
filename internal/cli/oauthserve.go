@@ -6,13 +6,11 @@ package cli
 import (
 	"fmt"
 	"log/slog"
-	"path/filepath"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/ops"
-	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -26,25 +24,11 @@ func (a *App) openOAuth(live func() *config.Config, configPath, logPath string, 
 		}
 		return nil, func() {}, nil
 	}
-	dir := filepath.Dir(configPath)
-	if configPath == "" {
-		file, err := a.Paths.ConfigFile()
-		if err != nil {
-			return nil, nil, err
-		}
-		dir = filepath.Dir(file)
-	}
 	st, err := store.OpenOAuth(logPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("oauth: %w", err)
 	}
-	m := oauth.New(oauth.Options{Config: live, Store: st, Log: log, Events: events, LoadBox: func() (*secretbox.Box, error) {
-		box, err := secretbox.Load(dir, a.Getenv)
-		if err != nil {
-			return nil, fmt.Errorf("oauth: %w", err)
-		}
-		return box, nil
-	}})
+	m := oauth.New(oauth.Options{Config: live, Store: st, Log: log, Events: events, LoadBox: a.boxLoader(configPath, "oauth")})
 	return m, func() { _ = st.Close() }, nil
 }
 

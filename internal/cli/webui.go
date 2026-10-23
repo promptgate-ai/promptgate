@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
@@ -48,6 +49,7 @@ type uiEdit struct {
 	Reload func(context.Context) error
 	MCP    ui.MCPPanel
 	OAuth  *oauth.Manager
+	Audit  *audit.Log // set whenever the request log is on
 }
 
 // checkConfig loads the config as it would be with files changed — the
@@ -88,7 +90,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		w.close()
 		return nil, fmt.Errorf("web UI: %w", err)
 	}
-	if w.password, err = ui.EnsureAdmin(ctx, acc); err != nil {
+	if w.password, err = ui.EnsureAdmin(ctx, acc, edit.Audit); err != nil {
 		w.close()
 		return nil, fmt.Errorf("web UI: %w", err)
 	}
@@ -99,7 +101,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 	}
 	trusted, _ := clientip.ParsePrefixes(cfg.Server.TrustedProxies) // validated with the config
 	h, err := ui.New(ui.Options{
-		Mount: c.Mount, Log: log, Accounts: acc, Requests: w.requests, Snapshot: srv.Current,
+		Mount: c.Mount, Log: log, Accounts: acc, Audit: edit.Audit, Requests: w.requests, Snapshot: srv.Current,
 		GatewayURL: "http://" + displayAddr(gatewayAddr), Started: time.Now(), LogPath: storePath, Done: ctx.Done(), SessionTTL: c.SessionTTL.Std(),
 		SecureCookies: c.SecureCookies, TrustedProxies: trusted,
 		PasswordChanged: func(user string) { forgetInitialPassword(w.pwFile, user) },

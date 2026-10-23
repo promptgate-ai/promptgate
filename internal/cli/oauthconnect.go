@@ -69,6 +69,7 @@ func newOAuthConnectCommand(app *App) *cobra.Command {
 				if err := e.m.Refresh(ctx, name); err != nil {
 					return err
 				}
+				app.recordCLI(ctx, e.cfg, "oauth.connected", name)
 				return printOne(app, e, ctx, name, "connected")
 			}
 			redirect := e.cfg.OAuthRedirect()
@@ -91,6 +92,7 @@ func newOAuthConnectCommand(app *App) *cobra.Command {
 			if err := waitConnected(ctx, e.store, name, start); err != nil {
 				return err
 			}
+			app.recordCLI(cmd.Context(), e.cfg, "oauth.connected", name)
 			return printOne(app, e, cmd.Context(), name, "connected")
 		},
 	}

@@ -80,7 +80,7 @@ func TestAccountsUsers(t *testing.T) {
 	}
 }
 
-func TestAccountsSessionsAndAudit(t *testing.T) {
+func TestAccountsSessions(t *testing.T) {
 	ctx := context.Background()
 	a := openAccounts(t)
 	t0 := time.Now().Add(-time.Hour)
@@ -103,34 +103,5 @@ func TestAccountsSessionsAndAudit(t *testing.T) {
 	_ = a.DeleteSession(ctx, []byte("live"))
 	if _, err := a.GetSession(ctx, []byte("live")); err == nil {
 		t.Error("deleted session")
-	}
-
-	_ = a.Audit(ctx, AuditEntry{User: "admin", Action: "login", IP: "127.0.0.1"})
-	_ = a.Audit(ctx, AuditEntry{User: "cli", Action: "password", Detail: "admin"})
-	log, err := a.AuditLog(ctx, 10)
-	if err != nil || len(log) != 2 || log[0].Action != "password" || log[1].IP != "127.0.0.1" || log[0].Time.IsZero() {
-		t.Errorf("%+v %v", log, err)
-	}
-}
-
-func TestAuditPage(t *testing.T) {
-	ctx := context.Background()
-	a := openAccounts(t)
-	for i, e := range []AuditEntry{{User: "admin", Action: "login"}, {User: "bob", Action: "login"}, {User: "admin", Action: "config_write"}} {
-		e.Time = time.Now().Add(time.Duration(i) * time.Second)
-		_ = a.Audit(ctx, e)
-	}
-	all, _ := a.AuditPage(ctx, AuditFilter{}, 10)
-	if len(all) != 3 || all[0].Action != "config_write" {
-		t.Fatalf("%+v", all)
-	}
-	if got, _ := a.AuditPage(ctx, AuditFilter{User: "admin"}, 10); len(got) != 2 {
-		t.Errorf("by user: %d", len(got))
-	}
-	if got, _ := a.AuditPage(ctx, AuditFilter{Action: "login", BeforeID: all[1].ID}, 10); len(got) != 1 || got[0].User != "admin" {
-		t.Errorf("by action, paged: %+v", got)
-	}
-	if acts, _ := a.AuditActions(ctx); len(acts) != 2 || acts[0] != "config_write" {
-		t.Errorf("actions %v", acts)
 	}
 }

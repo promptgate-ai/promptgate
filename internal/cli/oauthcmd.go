@@ -116,6 +116,7 @@ func newOAuthDisconnectCommand(app *App) *cobra.Command {
 			if err := e.m.Disconnect(cmd.Context(), args[0]); err != nil {
 				return err
 			}
+			app.recordCLI(cmd.Context(), e.cfg, "oauth.disconnected", args[0])
 			_, err = fmt.Fprintf(app.Out, "%s disconnected.\n", args[0])
 			return err
 		},
@@ -136,6 +137,7 @@ func newOAuthRefreshCommand(app *App) *cobra.Command {
 			if err := e.m.Refresh(cmd.Context(), args[0]); err != nil {
 				return err
 			}
+			app.recordCLI(cmd.Context(), e.cfg, "oauth.refreshed", args[0])
 			return printOne(app, e, cmd.Context(), args[0], "renewed")
 		},
 	}
@@ -162,6 +164,7 @@ func newOAuthPruneCommand(app *App) *cobra.Command {
 					if err := e.store.DeleteToken(cmd.Context(), s.Name); err != nil {
 						return err
 					}
+					app.recordCLI(cmd.Context(), e.cfg, "oauth.deleted", s.Name+" (token of a removed connection)")
 					n++
 				}
 			}

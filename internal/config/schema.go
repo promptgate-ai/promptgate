@@ -40,6 +40,7 @@ type Config struct {
 	Security Security       `yaml:"security"`
 	OAuth    OAuth          `yaml:"oauth"`
 	Logging  Logging        `yaml:"logging"`
+	Audit    Audit          `yaml:"audit"`
 	Metrics  Metrics        `yaml:"metrics"`
 	UI       UI             `yaml:"ui"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider

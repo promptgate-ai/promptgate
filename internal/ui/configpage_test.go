@@ -88,8 +88,8 @@ func TestConfigEditorSaves(t *testing.T) {
 	if !strings.Contains(body, "Earlier versions") || !strings.Contains(body, "Saved — the gateway runs the new config.") {
 		t.Error("after save")
 	}
-	log, _ := h.acc.AuditLog(context.Background(), 1)
-	if len(log) != 1 || log[0].Action != "config_write" || log[0].Detail != "promptgate.yaml: -1 +1 lines" {
+	log := h.audited(1)
+	if len(log) != 1 || log[0].Action != "config.changed" || log[0].Detail != "promptgate.yaml: -1 +1 lines" {
 		t.Errorf("audit %+v", log)
 	}
 

@@ -257,8 +257,11 @@ price falls back to the input price); an override can be removed again.
 
 Sign-ins, failed sign-ins, sign-outs, password and user changes, and
 every change made through the UI — config file, endpoints, keys,
-policies, prices, eval runs — with who, when, from which address and a
-short detail (never a secret). Filter by user and action, 100 per page.
+policies, prices, eval runs — and through the command line and the MCP
+control plane, with who, when, from which address and a short detail
+(never a secret). Each entry is signed into a hash chain and shows its
+number in it. Filter by actor (`ui:admin`, `cli`, `mcp:<key>`) and
+action, 100 per page. See [audit trail](audit.md).
 
 ## Settings
 

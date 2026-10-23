@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/password"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -98,14 +99,14 @@ func (u *UI) clientIP(r *http.Request) string {
 	return "unknown"
 }
 
-// audit records a sign-in event or change; a failure is logged, never
-// shown to the user.
+// audit records a sign-in event or change by user; a failure is logged,
+// never shown to the user.
 func (u *UI) audit(r *http.Request, user, action, detail string) {
 	if len(user) > 64 {
 		user = user[:64]
 	}
-	err := u.opts.Accounts.Audit(r.Context(), store.AuditEntry{
-		Time: u.now(), User: user, Action: action, Detail: detail, IP: u.clientIP(r),
+	err := u.opts.Audit.Record(r.Context(), audit.Entry{
+		Time: u.now(), Actor: "ui:" + user, Action: action, Detail: detail, IP: u.clientIP(r),
 	})
 	if err != nil {
 		u.opts.Log.Error("ui: audit failed", "action", action, "err", err)
@@ -121,7 +122,7 @@ func (u *UI) fail(w http.ResponseWriter, what string, err error) {
 // EnsureAdmin creates the first user, "admin", with a random password
 // that must be changed at the first sign-in. It returns the password,
 // or "" when users already exist.
-func EnsureAdmin(ctx context.Context, a *store.Accounts) (string, error) {
+func EnsureAdmin(ctx context.Context, a *store.Accounts, log *audit.Log) (string, error) {
 	n, err := a.CountUsers(ctx)
 	if err != nil || n > 0 {
 		return "", err
@@ -134,6 +135,6 @@ func EnsureAdmin(ctx context.Context, a *store.Accounts) (string, error) {
 	if err := a.AddUser(ctx, "admin", h, true); err != nil {
 		return "", err
 	}
-	_ = a.Audit(ctx, store.AuditEntry{Time: time.Now(), User: "gateway", Action: "user_add", Detail: "admin (first start)"})
+	log.Recorder()(ctx, audit.Entry{Time: time.Now(), Actor: "gateway", Action: "user.created", Detail: "admin (first start)"})
 	return pw, nil
 }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -58,12 +59,12 @@ func TestSettingsAndUsers(t *testing.T) {
 			t.Errorf("%s: %d", p, res.StatusCode)
 		}
 	}
-	log, _ := h.acc.AuditLog(context.Background(), 10)
+	log := h.audited(10)
 	var acts []string
 	for _, e := range log {
 		acts = append(acts, e.Action)
 	}
-	if !strings.Contains(strings.Join(acts, ","), "user_remove") || !strings.Contains(strings.Join(acts, ","), "user_reset") {
+	if !strings.Contains(strings.Join(acts, ","), "user.deleted") || !strings.Contains(strings.Join(acts, ","), "user.password_reset") {
 		t.Errorf("audited: %v", acts)
 	}
 	if _, body := h.do("GET", "/settings/licenses", c, nil); !strings.Contains(body, "Space Grotesk") {
@@ -75,18 +76,18 @@ func TestAuditTrail(t *testing.T) {
 	h := newHarness(t, "")
 	c := h.signIn("admin", testPassword)
 	for i := range pageSize + 3 {
-		_ = h.acc.Audit(context.Background(), store.AuditEntry{User: "cli", Action: "user_add", Detail: fmt.Sprint("u", i)})
+		_ = h.trail.Record(context.Background(), audit.Entry{Actor: "cli", Action: "user.created", Detail: fmt.Sprint("u", i)})
 	}
 	_, body := h.do("GET", "/settings/audit", c, nil)
-	if !strings.Contains(body, "Older entries") || !strings.Contains(body, "<option>login</option>") {
+	if !strings.Contains(body, "Older entries") || !strings.Contains(body, "<option>auth.login</option>") {
 		t.Fatal("paging and action filter")
 	}
-	_, body = h.do("GET", "/settings/audit?action=login", c, nil)
-	if strings.Contains(body, `class="chip">user_add<`) || !strings.Contains(body, `class="chip">login<`) {
+	_, body = h.do("GET", "/settings/audit?action=auth.login", c, nil)
+	if strings.Contains(body, `class="chip">user.created<`) || !strings.Contains(body, `class="chip">auth.login<`) {
 		t.Error("filter by action")
 	}
 	older := regexp.MustCompile(`href="(/settings/audit\?before=\d+)"`).FindStringSubmatch(mustPage(t, h, c, "/settings/audit"))
-	if _, body := h.do("GET", older[1], c, nil); strings.Count(body, "<tr><td class=\"small nowrap\"") != 4 {
+	if _, body := h.do("GET", older[1], c, nil); strings.Count(body, "<tr><td class=\"mono small\"") != 4 {
 		t.Errorf("second page")
 	}
 }

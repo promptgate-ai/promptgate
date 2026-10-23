@@ -5,14 +5,14 @@
 {{template "page-header" dict "Eyebrow" "Settings" "Title" "Audit trail" "Desc" "Sign-ins, failed sign-ins, password and user changes, and every change made through this UI — newest first." "Page" $p}}
 <div class="page-body stack">
   <form method="get" action="{{link "/settings/audit"}}" class="card pad filters">
-    <label class="field"><span class="field-label">User</span><input class="input mono" name="user" value="{{.User}}"></label>
+    <label class="field"><span class="field-label">Actor</span><input class="input mono" name="actor" value="{{.Actor}}" placeholder="ui:admin, cli, mcp:&lt;key&gt;"></label>
     <label class="field"><span class="field-label">Action</span><select name="action"><option value="">all</option>{{$a := .Action}}{{range .Actions}}<option{{if eq . $a}} selected{{end}}>{{.}}</option>{{end}}</select></label>
     <div class="filter-actions"><button class="btn primary">Filter</button><a class="btn ghost" href="{{link "/settings/audit"}}">Reset</a></div>
   </form>
   <div class="card">
     {{if .Rows}}<div class="table-wrap"><table class="table">
-      <thead><tr><th>When</th><th>User</th><th>Action</th><th>Detail</th><th>Address</th></tr></thead>
-      <tbody>{{range .Rows}}<tr><td class="small nowrap" title="{{.Full}}">{{.Time}}</td><td class="mono">{{.User}}</td><td><span class="chip{{if eq .Action "login_failed" "password_failed"}} warn{{end}}">{{.Action}}</span></td><td class="small">{{.Detail}}</td><td class="mono small">{{.IP}}</td></tr>{{end}}</tbody>
+      <thead><tr><th>#</th><th>When</th><th>Actor</th><th>Action</th><th>Detail</th><th>Address</th></tr></thead>
+      <tbody>{{range .Rows}}<tr><td class="mono small">{{.Seq}}</td><td class="small nowrap" title="{{.Full}}">{{.Time}}</td><td class="mono">{{.Actor}}</td><td><span class="chip{{if eq .Action "auth.login_failed" "auth.password_failed"}} warn{{end}}">{{.Action}}</span></td><td class="small">{{.Detail}}</td><td class="mono small">{{.IP}}</td></tr>{{end}}</tbody>
     </table></div>
     {{else}}{{template "empty" dict "Title" "Nothing recorded" "Text" "No entry matches."}}{{end}}
   </div>

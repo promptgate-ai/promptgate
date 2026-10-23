@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
@@ -33,6 +34,8 @@ type Options struct {
 	Log   *slog.Logger
 	// Accounts holds users and sessions; required.
 	Accounts *store.Accounts
+	// Audit records sign-ins and changes and shows the trail; required.
+	Audit *audit.Log
 	// Requests reads the request log for statistics; required.
 	Requests *store.Reader
 	// Snapshot returns the gateway's live config; required.
@@ -124,8 +127,8 @@ var bufs = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 // New builds the UI; templates and assets are checked here, so a broken
 // build fails at start rather than on the first request.
 func New(opts Options) (*UI, error) {
-	if opts.Accounts == nil || opts.Requests == nil || opts.Snapshot == nil {
-		return nil, errors.New("ui: accounts, log and snapshot are required")
+	if opts.Accounts == nil || opts.Audit == nil || opts.Requests == nil || opts.Snapshot == nil {
+		return nil, errors.New("ui: accounts, audit, log and snapshot are required")
 	}
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.DiscardHandler)

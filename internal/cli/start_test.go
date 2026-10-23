@@ -188,7 +188,8 @@ func TestWatchReload(t *testing.T) {
 	ch := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() {
-		h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), ch, nil, nil, nil)
+		// ch is SIGHUP's channel: it reloads even with no file changed.
+		h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), nil, ch, nil, nil, nil)
 		close(done)
 	}()
 
@@ -242,15 +243,26 @@ func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	trigger, reqs := make(chan struct{}, 1), make(chan chan error)
-	go h.app.watchReload(ctx, srv, log, trigger, reqs, []string{cfg}, nil)
+	go h.app.watchReload(ctx, srv, log, trigger, nil, reqs, []string{cfg}, nil)
 
 	_ = os.WriteFile(cfg, []byte("default_provider: groq\n"), 0o600)
 	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {
 		t.Fatalf("requested reload: %v", err)
 	}
 	trigger <- struct{}{} // the watcher noticing the same write
+	_ = os.WriteFile(cfg, []byte("default_provider: anthropic\n"), 0o600)
 	trigger <- struct{}{} // a later change: reloads
 	waitFor(t, func() bool { return strings.Count(logs.String(), "config reloaded") == 2 })
+	// The watcher may also notice a save before the UI's request comes:
+	// the request then finds the files loaded already.
+	_ = os.WriteFile(cfg, []byte("default_provider: groq\n"), 0o600)
+	trigger <- struct{}{}
+	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {
+		t.Fatalf("requested after the watcher: %v", err)
+	}
+	if n := strings.Count(logs.String(), "config reloaded"); n != 3 {
+		t.Fatalf("one save, %d reloads in all (want 3)", n)
+	}
 
 	_ = os.WriteFile(cfg, []byte("default_provider: nope\n"), 0o600)
 	if err := reloadNow(ctx, reqs); err == nil {

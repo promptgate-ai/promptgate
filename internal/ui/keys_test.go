@@ -47,7 +47,7 @@ func TestKeysLifecycle(t *testing.T) {
 	if k, ok := h.snap.Keys.Lookup(secret); !ok || k.Name != "support-app" {
 		t.Error("the gateway accepts the new key at once")
 	}
-	log, _ := h.acc.AuditLog(context.Background(), 5)
+	log := h.audited(5)
 	for _, e := range log {
 		if strings.Contains(e.Detail, secret) {
 			t.Error("the secret must not reach the audit trail")

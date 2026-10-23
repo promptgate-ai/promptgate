@@ -5,9 +5,9 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard"
@@ -21,7 +21,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/ui"
 )
 
@@ -33,6 +32,7 @@ type mcpMount struct {
 	check               func(config.Overlay) error
 	reload              func(context.Context) error
 	tokens              *oauth.Manager // nil: OAuth unavailable
+	audit               *audit.Log     // nil: no request log, so no trail and no write tools
 }
 
 // serverExtras is what remote MCP servers need beyond their entries.
@@ -50,14 +50,10 @@ func serverExtras(cfg *config.Config, tokens *oauth.Manager) servers.Extras {
 // included — once the gateway has drained.
 func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (gw *mcpgateway.Gateway, stop func(), err error) {
 	ctl := control.Options{Snapshot: srv.Current, ConfigPath: m.configPath, LogPath: m.logPath, Check: m.check, Reload: m.reload}
-	var acc *store.Accounts
-	if m.logPath != "" {
+	if m.audit != nil {
 		// Changes through PromptGate's own tools go into the same audit
 		// trail as the web UI's.
-		if acc, err = store.OpenAccounts(m.logPath); err != nil {
-			return nil, nil, fmt.Errorf("mcp: %w", err)
-		}
-		ctl.Audit = acc.Audit
+		ctl.Audit = m.audit.Record
 	}
 	set := servers.New(srv.Pool(), log)
 	set.SetEvents(m.events)
@@ -80,9 +76,6 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 	return gw, func() {
 		gw.Close()
 		set.Close()
-		if acc != nil {
-			_ = acc.Close()
-		}
 	}, nil
 }
 
