@@ -133,8 +133,8 @@ func TestKeysUserPolicy(t *testing.T) {
 		t.Errorf("only non-default policies are written:\n%s", raw)
 	}
 	h.run("keys", "list")
-	if out := h.out.String(); !strings.Contains(out, "USERS") || !regexp.MustCompile(`shop\s+active\s+all\s+all\s+all\s+none\s+required`).MatchString(out) ||
-		!regexp.MustCompile(`plain\s+active\s+all\s+all\s+all\s+none\s+optional`).MatchString(out) {
+	if out := h.out.String(); !strings.Contains(out, "USERS") || !regexp.MustCompile(`shop\s+active\s+all\s+all\s+all\s+all\s+none\s+required`).MatchString(out) ||
+		!regexp.MustCompile(`plain\s+active\s+all\s+all\s+all\s+all\s+none\s+optional`).MatchString(out) {
 		t.Errorf("list: %s", out)
 	}
 	if code := h.run("keys", "create", "x", "--users", "maybe"); code != 1 || !strings.Contains(h.err.String(), `--users: "maybe" is not one of`) {
@@ -149,7 +149,7 @@ func TestKeysCreateMCPAndControl(t *testing.T) {
 		t.Fatal(h.err)
 	}
 	h.run("keys", "list", "--json")
-	if !strings.Contains(h.out.String(), `"mcp":["docs","endpoint"],"control":"read"`) {
+	if !strings.Contains(h.out.String(), `"mcp":["docs","endpoint"],"apis":null,"control":"read"`) {
 		t.Errorf("list: %s", h.out)
 	}
 	if code := h.run("keys", "create", "x", "--mcp", "ghost"); code != 1 || !strings.Contains(h.err.String(), `unknown MCP server "ghost"`) {

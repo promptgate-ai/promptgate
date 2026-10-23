@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
@@ -24,6 +25,10 @@ func TestExtras(t *testing.T) {
 	var got string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.Header.Get("Authorization")
+		if got == "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		w.WriteHeader(http.StatusTeapot)
 	}))
 	t.Cleanup(srv.Close)
@@ -36,12 +41,13 @@ func TestExtras(t *testing.T) {
 	if got != "Bearer for-jira" {
 		t.Errorf("Authorization = %q", got)
 	}
-	// Without the token store, an OAuth server fails clearly.
+	// Without the token store the request goes out bare; the server's
+	// 401 then says why there is no token.
 	off := New(nil, nil)
 	defer off.Close()
 	off.Apply(mcpConfig(map[string]config.MCPServer{"a": {URL: srv.URL, OAuth: "jira"}}))
 	oa, _ := off.Get("a")
-	if _, err := oa.Conn.Info(context.Background()); !errors.Is(err, upstream.ErrUnauthorized) {
+	if _, err := oa.Conn.Info(context.Background()); !errors.Is(err, upstream.ErrUnauthorized) || !strings.Contains(err.Error(), "logging.store") {
 		t.Errorf("no store: %v", err)
 	}
 	// security.ssrf.mcp: the loopback server is refused, and a changed

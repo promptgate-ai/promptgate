@@ -87,7 +87,13 @@ type call struct {
 }
 
 // ServeHTTP answers <mount>/<api>/<path>.
-func (g *Gateway) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+func (g *Gateway) ServeHTTP(rw http.ResponseWriter, r *http.Request) { g.serve(rw, r, nil) }
+
+// ServeAs answers like ServeHTTP for a caller already known — the CLI's
+// promptgate apis call — without a pg_ key.
+func (g *Gateway) ServeAs(rw http.ResponseWriter, r *http.Request, as *auth.Key) { g.serve(rw, r, as) }
+
+func (g *Gateway) serve(rw http.ResponseWriter, r *http.Request, as *auth.Key) {
 	snap := g.opts.Snapshot()
 	c := &call{snap: snap, id: newRequestID(), start: time.Now()}
 	w := &recorder{ResponseWriter: rw}
@@ -109,7 +115,10 @@ func (g *Gateway) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.api = api
-	if c.key, ok = snap.Keys.Lookup(credential(r)); !ok {
+	if c.key, ok = as, as != nil; !ok {
+		c.key, ok = snap.Keys.Lookup(credential(r))
+	}
+	if !ok {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="PromptGate"`)
 		c.fail(w, http.StatusUnauthorized, errUnauthorized, "send a PromptGate key (pg_…) as Authorization: Bearer")
 		return

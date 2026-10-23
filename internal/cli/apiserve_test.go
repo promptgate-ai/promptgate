@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -106,5 +107,44 @@ func TestOAuthPresetsCommand(t *testing.T) {
 	}
 	if code := h.run("oauth", "presets", "nope"); code != 1 {
 		t.Errorf("unknown preset: exit %d", code)
+	}
+}
+
+func TestAPIsCommands(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Seen", r.Header.Get("X-Caller"))
+		if strings.HasSuffix(r.URL.Path, "/fail") {
+			w.WriteHeader(418)
+		}
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path+" "+string(b))
+	}))
+	t.Cleanup(up.Close)
+	h := newHarness(t, nil)
+	if err := os.MkdirAll(filepath.Dir(h.configPath()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "apis:\n  echo:\n    url: " + up.URL + "/v1\n    private: true\n    headers: { set: { X-Caller: \"{{ key }}\" } }\n" +
+		"  gh: { oauth: gh }\noauth:\n  connections:\n    gh: { preset: github, client_id: x }\n"
+	if err := os.WriteFile(h.configPath(), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run("apis", "list"); code != 0 || !strings.Contains(h.out.String(), "/api/echo/…") ||
+		!strings.Contains(h.out.String(), "headers (X-Caller)") || !strings.Contains(h.out.String(), "https://api.github.com") ||
+		!strings.Contains(h.out.String(), "oauth:gh") {
+		t.Errorf("list:\n%s %s", h.out, h.err)
+	}
+	if code := h.run("apis", "call", "echo", "post", "items", "-d", `{"a":1}`, "-i"); code != 0 ||
+		!strings.Contains(h.out.String(), `POST /v1/items {"a":1}`) || !strings.Contains(h.out.String(), "X-Seen: cli") {
+		t.Errorf("call:\n%s %s", h.out, h.err)
+	}
+	if code := h.run("apis", "call", "echo", "GET", "/fail"); code != 1 {
+		t.Errorf("a 418 must exit 1: %d", code)
+	}
+	if code := h.run("apis", "call", "gh", "GET", "/user"); code != 1 || !strings.Contains(h.out.String(), "oauth connect gh") {
+		t.Errorf("not connected:\n%s %s", h.out, h.err)
+	}
+	if code := h.run("apis", "call", "nope", "GET", "/"); code != 1 {
+		t.Error("unknown API")
 	}
 }

@@ -55,10 +55,10 @@ func toolNames(t *testing.T, c *Control, write bool) []string {
 func TestToolsByLevel(t *testing.T) {
 	e := newEnv(t, baseConfig, logged("openai", "gpt-4.1", "inline", 200))
 	read := toolNames(t, e.c, false)
-	if !slices.Equal(read, []string{"anomalies", "budgets", "config", "endpoints", "keys", "logs", "stats"}) {
+	if !slices.Equal(read, []string{"anomalies", "apis", "budgets", "config", "endpoints", "keys", "logs", "oauth_connections", "stats"}) {
 		t.Errorf("read tools = %v", read)
 	}
-	if all := toolNames(t, e.c, true); !slices.Contains(all, "key_create") || !slices.Contains(all, "limit_set") || len(all) != 17 {
+	if all := toolNames(t, e.c, true); !slices.Contains(all, "key_create") || !slices.Contains(all, "limit_set") || len(all) != 21 {
 		t.Errorf("write tools = %v", all)
 	}
 	if _, err := e.c.Call(context.Background(), Caller{}, false, "key_create", nil); !IsUnknown(err) {
@@ -69,7 +69,7 @@ func TestToolsByLevel(t *testing.T) {
 	}
 	// No request log: no log tools, and no audit trail: no writes.
 	bare := New(Options{Snapshot: e.c.o.Snapshot, ConfigPath: e.cfgPath})
-	if got := toolNames(t, bare, true); !slices.Equal(got, []string{"config", "endpoints", "keys"}) {
+	if got := toolNames(t, bare, true); !slices.Equal(got, []string{"apis", "config", "endpoints", "keys"}) {
 		t.Errorf("without log and audit: %v", got)
 	}
 }

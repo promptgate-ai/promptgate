@@ -19,6 +19,12 @@ running gateway picks them up. Claude Code, Claude Desktop, Cursor and
 VS Code configs are read, including the per-project servers in
 `~/.claude.json`.
 
+- **OAuth moves too.** A remote server without credentials of its own —
+  agents sign in to those with OAuth — gets `oauth: auto`; connect it
+  once with `promptgate oauth connect mcp:<server>`
+  ([OAuth](oauth.md#mcp-servers-oauth-auto)). Until then requests go
+  out without a token, and a server that wants one answers with what
+  to run.
 - **Secrets stay out of the config.** Values of `env` variables, headers
   and URL parameters whose names say key, token, secret, password or
   auth, `Bearer` tokens, and the values of flags like `--token` become

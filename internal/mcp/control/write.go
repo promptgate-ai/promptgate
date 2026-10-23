@@ -26,6 +26,7 @@ func init() {
 		schema: `{"type":"object","required":["name"],"properties":{"name":` + keyName + `,` +
 			`"providers":{"type":"array","items":{"type":"string"}},"endpoints":{"type":"array","items":{"type":"string"}},` +
 			`"mcp":{"type":"array","items":{"type":"string"},"description":"MCP servers or server/tool"},` +
+			`"apis":{"type":"array","items":{"type":"string"},"description":"API Gateway APIs"},` +
 			`"control":{"type":"string","enum":["none","read","write"]},` +
 			`"users":{"type":"string","enum":["optional","required","ignore"]}}}`,
 		run: keyCreate})
@@ -41,9 +42,9 @@ func init() {
 
 func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value) (any, error) {
 	var a struct {
-		Name                      string
-		Providers, Endpoints, MCP []string
-		Control, Users            string
+		Name                            string
+		Providers, Endpoints, MCP, APIs []string
+		Control, Users                  string
 	}
 	if err := decode(args, &a); err != nil {
 		return nil, err
@@ -62,7 +63,7 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 	if err != nil {
 		return nil, err
 	}
-	k := config.Key{Name: a.Name, Hash: hash, Providers: a.Providers, Endpoints: a.Endpoints, MCP: a.MCP,
+	k := config.Key{Name: a.Name, Hash: hash, Providers: a.Providers, Endpoints: a.Endpoints, MCP: a.MCP, APIs: a.APIs,
 		Control: config.ControlLevel(a.Control), Users: config.UserPolicy(a.Users)}
 	if k.Control == config.ControlNone {
 		k.Control = "" // the default stays out of the file

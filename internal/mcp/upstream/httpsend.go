@@ -70,17 +70,23 @@ func (c *HTTP) send(ctx context.Context, s *session, msg *mcp.Message, extra htt
 		}
 		return res, nil
 	}
+	// Without a token (not connected yet) the request goes out bare:
+	// many servers answer some requests without one, and a 401 then
+	// says what is missing.
 	var auth string
+	var authErr error
 	if c.o.Auth != nil {
-		if auth, err = c.o.Auth.Authorization(ctx); err != nil {
-			return reply{}, fmt.Errorf("%w: %v", ErrUnauthorized, err)
-		}
+		auth, authErr = c.o.Auth.Authorization(ctx)
 	}
 	res, err := post(auth)
 	if err != nil {
 		return reply{}, err
 	}
-	if res.StatusCode == http.StatusUnauthorized && c.o.Auth != nil {
+	if res.StatusCode == http.StatusUnauthorized && authErr != nil {
+		res.Body.Close()
+		return reply{status: res.StatusCode}, fmt.Errorf("%w: %v", ErrUnauthorized, authErr)
+	}
+	if res.StatusCode == http.StatusUnauthorized && c.o.Auth != nil && auth != "" {
 		// The token was revoked or expired early: renew it once.
 		c.o.Auth.Rejected(auth)
 		if renewed, aerr := c.o.Auth.Authorization(ctx); aerr == nil && renewed != auth {

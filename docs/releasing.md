@@ -14,8 +14,9 @@ gh run watch "$(gh run list --workflow platforms.yml --limit 1 --json databaseId
 Then rename `## [Unreleased]` in `CHANGELOG.md` to the version
 and date. `CHANGELOG.md` keeps the unreleased changes and the latest
 release; when a release is cut, the one before moves to
-`docs/changelog/<minor>.md`, so the file stays short. (GoReleaser's own
-release notes come from the commit log.)
+`docs/changelog/<minor>.md`, so the file stays short — earlier when the
+unreleased changes alone need the room. (GoReleaser's own release notes
+come from the commit log.)
 
 ```bash
 git tag -a v0.1.0 -m "v0.1.0"

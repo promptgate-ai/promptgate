@@ -123,6 +123,13 @@ func convert(name, source string, e entry, self func(Entry) bool) Imported {
 			}
 			im.Server.Headers[k] = im.secretHeader(k, v)
 		}
+		if !hasAuthorization(e.Headers) && len(im.Env) == 0 {
+			// No credentials of its own: agents sign in to such servers with
+			// OAuth themselves; PromptGate does it from now on, when the
+			// server asks.
+			im.Server.OAuth = config.OAuthAuto
+			im.Notes = append(im.Notes, "OAuth when the server asks for it: promptgate oauth connect "+config.MCPConnection(im.Name))
+		}
 	case e.Command != "":
 		im.Server.Command, im.Server.Dir = e.Command, e.Cwd
 		im.Server.Args = im.secretArgs(e.Args)
@@ -258,4 +265,13 @@ func (im *Imported) secretArgs(args []string) []string {
 		}
 	}
 	return out
+}
+
+func hasAuthorization(h map[string]string) bool {
+	for k := range h {
+		if strings.EqualFold(k, "Authorization") {
+			return true
+		}
+	}
+	return false
 }

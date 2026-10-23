@@ -64,7 +64,7 @@ func (kf *keyFile) index(name string) int {
 func (kf *keyFile) save() error { return config.SaveKeysFile(kf.path, kf.keys) }
 
 func newKeysCreate(app *App) *cobra.Command {
-	var providers, endpoints, mcpRefs []string
+	var providers, endpoints, mcpRefs, apis []string
 	var users, control string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
@@ -93,6 +93,11 @@ func newKeysCreate(app *App) *cobra.Command {
 					return fmt.Errorf("unknown endpoint %q", e)
 				}
 			}
+			for _, a := range apis {
+				if _, ok := l.cfg.APIs[a]; !ok {
+					return fmt.Errorf("unknown API %q", a)
+				}
+			}
 			policy := config.UserPolicy(users)
 			if policy == config.UsersOptional {
 				policy = "" // the default stays out of keys.yaml
@@ -112,7 +117,7 @@ func newKeysCreate(app *App) *cobra.Command {
 				level = "" // the default stays out of keys.yaml
 			}
 			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy,
-				MCP: mcpRefs, Control: level})
+				MCP: mcpRefs, APIs: apis, Control: level})
 			if len(mcpRefs) > 0 {
 				// MCP servers and tools are checked with the whole config, as
 				// the gateway will load it.
@@ -134,6 +139,7 @@ func newKeysCreate(app *App) *cobra.Command {
 	cmd.Flags().StringSliceVar(&providers, "provider", nil, "restrict the key to these providers (repeatable)")
 	cmd.Flags().StringSliceVar(&endpoints, "endpoint", nil, "restrict the key to these AI Gateway endpoints (repeatable)")
 	cmd.Flags().StringSliceVar(&mcpRefs, "mcp", nil, "restrict the key to these MCP servers or server/tool (repeatable)")
+	cmd.Flags().StringSliceVar(&apis, "api", nil, "restrict the key to these API Gateway APIs (repeatable)")
 	cmd.Flags().StringVar(&control, "control", "none", "PromptGate's own MCP tools: none, read or write")
 	cmd.Flags().StringVar(&users, "users", "optional",
 		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")
@@ -158,6 +164,7 @@ type keyRow struct {
 	Providers []string `json:"providers"`
 	Endpoints []string `json:"endpoints"`
 	MCP       []string `json:"mcp"`
+	APIs      []string `json:"apis"`
 	Control   string   `json:"control"`
 	Users     string   `json:"users"`
 	Status    string   `json:"status"`
@@ -196,7 +203,7 @@ func newKeysList(app *App) *cobra.Command {
 				if control == "" {
 					control = string(config.ControlNone)
 				}
-				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, MCP: k.MCP,
+				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, MCP: k.MCP, APIs: k.APIs,
 					Control: control, Users: users, Status: status})
 			}
 			if asJSON {
@@ -207,10 +214,10 @@ func newKeysList(app *App) *cobra.Command {
 				return err
 			}
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tMCP\tCONTROL\tUSERS\tSOURCE")
+			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tMCP\tAPIS\tCONTROL\tUSERS\tSOURCE")
 			for _, r := range rows {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), allOr(r.MCP),
-					r.Control, r.Users, r.Source)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), allOr(r.MCP),
+					allOr(r.APIs), r.Control, r.Users, r.Source)
 			}
 			return w.Flush()
 		},

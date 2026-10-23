@@ -37,7 +37,8 @@ type HTTPOptions struct {
 	// redirects (credentials must not travel to another host).
 	Client *http.Client
 	// Auth supplies an OAuth Authorization header per request; nil for
-	// none (or a static one in Headers).
+	// none (or a static one in Headers). Without a token a request goes
+	// out bare, and a 401 reports why there is none.
 	Auth Authorizer
 }
 

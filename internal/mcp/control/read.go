@@ -14,7 +14,7 @@ import (
 )
 
 // logTools read the request log.
-var logTools = map[string]bool{"stats": true, "logs": true, "budgets": true, "anomalies": true}
+var logTools = map[string]bool{"stats": true, "logs": true, "budgets": true, "anomalies": true, "oauth_connections": true}
 
 const maxLogRows = 100
 

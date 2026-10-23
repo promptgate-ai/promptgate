@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
 )
 
 const claudeJSON = `{
@@ -93,5 +95,15 @@ func TestParseOtherShapes(t *testing.T) {
 		if got := ServerName(in); got != want {
 			t.Errorf("ServerName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestParseOAuthAuto(t *testing.T) {
+	got, err := Parse([]byte(`{"mcpServers": {"notion": {"type": "http", "url": "https://mcp.notion.com/mcp"}}}`), "x", nil)
+	if err != nil || len(got) != 1 {
+		t.Fatal(err)
+	}
+	if im := got[0]; im.Server.OAuth != config.OAuthAuto || len(im.Notes) != 1 || !strings.Contains(im.Notes[0], "oauth connect mcp:notion") {
+		t.Errorf("notion = %+v", im)
 	}
 }
