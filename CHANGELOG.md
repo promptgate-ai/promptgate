@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to its preset's API; without a token the API Gateway answers 502
   `oauth_unavailable` with the command to run. `promptgate mcp
   servers|tools|call` use the stored tokens too.
+- Quality gate: pgfuzz's new `api` probe runs in `scripts/pgfuzz-gate.sh`
+  (stages api-access, api-headers, api-paths, api-ssrf, api-size,
+  api-requests, api-answers — 25 stages in all); API Gateway benchmarks
+  (`go test -bench APICall ./internal/apigw`, a load run in
+  [bench/results](bench/results/2026-10-23-go-api-gateway.md)): a plain
+  call costs about 0.25 ms at the median over calling the API directly.
 - Web UI: **APIs** (list with today's calls, errors and p50; a page per
   API with its credentials, OAuth state, recent calls and masked
   definition; YAML editor; disable, enable, delete) and **Connections**
@@ -101,6 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The API Gateway also refuses `..;` path segments (`..;jsessionid=x`),
+  which Tomcat and other servlet containers read as `..`; streamed
+  answers reuse their copy buffers (17 instead of 52 KB per call).
 - A remote MCP server whose OAuth connection has no token yet gets its
   requests without one; its 401 then says what to run.
 - The secret key file is created only when an OAuth connection first

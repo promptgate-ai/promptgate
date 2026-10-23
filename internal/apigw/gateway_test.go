@@ -64,6 +64,8 @@ func TestRefusals(t *testing.T) {
 		{"GET", "/api/echo/..%2fadmin", h.full, 400, errBadRequest},
 		{"GET", "/api/echo/a%5c..%5cadmin", h.full, 400, errBadRequest},
 		{"GET", "/api/echo/%2e", h.full, 400, errBadRequest},
+		{"GET", "/api/echo/..;x=1/admin", h.full, 400, errBadRequest},
+		{"GET", "/api/echo/a/..%3B/admin", h.full, 400, errBadRequest},
 		{"GET", "/api/echo/a%00b", h.full, 400, errBadRequest},
 	} {
 		r := h.do(tc.method, tc.path, tc.key, "")

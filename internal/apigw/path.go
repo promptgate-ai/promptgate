@@ -15,7 +15,8 @@ import (
 // joinTarget joins the escaped path below the API name to the API's
 // base URL. Encoded slashes stay encoded (GitLab's group%2Fproject), but
 // no segment may climb above the base path, however it is written:
-// "..", "%2e%2e", ".%2E", "..\" and the like are refused.
+// "..", "%2e%2e", ".%2E", "..\" and the like are refused — and "..;x",
+// which Tomcat and other servlet containers read as "..".
 func joinTarget(api config.API, rest, rawQuery string) (string, error) {
 	for _, seg := range strings.Split(rest, "/") {
 		dec, err := url.PathUnescape(seg)
@@ -26,6 +27,9 @@ func joinTarget(api config.API, rest, rawQuery string) (string, error) {
 			return "", errors.New("invalid path: NUL byte")
 		}
 		for _, part := range strings.FieldsFunc(dec, func(r rune) bool { return r == '/' || r == '\\' }) {
+			if i := strings.IndexByte(part, ';'); i >= 0 { // path parameters: "..;jsessionid=x"
+				part = part[:i]
+			}
 			if part == ".." || part == "." {
 				return "", errors.New("invalid path: . and .. segments are not allowed")
 			}

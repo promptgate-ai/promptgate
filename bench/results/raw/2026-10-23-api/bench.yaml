@@ -1,0 +1,23 @@
+# API Gateway run: the mock provider as an HTTP API, behind two APIs —
+# one plain, one with secrets, PII and prompt-injection guards on both
+# directions. The logging writes every call.
+server: { listen: 127.0.0.1:27808 }
+default_provider: mock
+providers:
+  mock: { type: openai-compatible, base_url: http://127.0.0.1:19393/v1, api_key: x }
+logging: { store: /tmp/pgbench-api.db, console: "off" } # absolute: a relative store is in the data directory
+apis:
+  plain:
+    url: http://127.0.0.1:19393/v1
+    private: true
+    headers: { set: { Authorization: "Bearer upstream", X-Caller: "{{ key }}" } }
+  guarded:
+    url: http://127.0.0.1:19393/v1
+    private: true
+    headers: { set: { Authorization: "Bearer upstream" } }
+guardrails:
+  apis:
+    guarded:
+      secrets: { action: block }
+      pii: { action: mask }
+      prompt_injection: { action: block, roles: [user, tool] }

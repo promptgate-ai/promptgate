@@ -1,0 +1,14 @@
+13:33  up 17 days, 22:07, 1 user, load averages: 18.48 14.19 13.96
+r1 c=1 direct:  requests 49426  errors 0  rps 3295.0  status map[200:49426]   latency  p50 0.18ms    p90 0.64ms    p99 1.63ms    max 68.16ms 
+r1 c=1 plain:   requests 23319  errors 0  rps 1554.6  status map[200:23319]   latency  p50 0.42ms    p90 1.35ms    p99 3.01ms    max 30.76ms 
+r1 c=1 guarded: requests 13387  errors 0  rps 892.5  status map[200:13387]   latency  p50 0.75ms    p90 2.40ms    p99 5.59ms    max 19.69ms 
+r1 c=16 direct:  requests 239509  errors 0  rps 15965.4  status map[200:239509]   latency  p50 0.73ms    p90 1.77ms    p99 4.97ms    max 110.46ms 
+r1 c=16 plain:   requests 84647  errors 0  rps 5642.6  status map[200:84647]   latency  p50 2.06ms    p90 4.69ms    p99 13.84ms   max 380.77ms 
+r1 c=16 guarded: requests 87837  errors 0  rps 5854.2  status map[200:87837]   latency  p50 1.89ms    p90 4.35ms    p99 15.99ms   max 311.08ms 
+r2 c=1 direct:  requests 59266  errors 0  rps 3951.0  status map[200:59266]   latency  p50 0.13ms    p90 0.55ms    p99 1.59ms    max 103.61ms 
+r2 c=1 plain:   requests 19433  errors 0  rps 1295.5  status map[200:19433]   latency  p50 0.37ms    p90 1.69ms    p99 5.47ms    max 29.36ms 
+r2 c=1 guarded: requests 16439  errors 0  rps 1095.9  status map[200:16439]   latency  p50 0.52ms    p90 2.02ms    p99 4.93ms    max 46.93ms 
+r2 c=16 direct:  requests 271333  errors 0  rps 18088.6  status map[200:271333]   latency  p50 0.62ms    p90 1.52ms    p99 5.04ms    max 132.31ms 
+r2 c=16 plain:   requests 114846  errors 0  rps 7656.3  status map[200:114846]   latency  p50 1.32ms    p90 3.42ms    p99 13.60ms   max 295.20ms 
+r2 c=16 guarded: requests 78650  errors 0  rps 5242.9  status map[200:78650]   latency  p50 1.89ms    p90 4.80ms    p99 21.64ms   max 658.13ms 
+== rows api|438777

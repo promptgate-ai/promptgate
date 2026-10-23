@@ -25,7 +25,8 @@ may also come as `X-Api-Key` or `Api-Key`; it never reaches the API.
 
 - **Paths:** encoded slashes stay encoded (`group%2Fproject` for
   GitLab), but no segment may climb above the base path — `..`,
-  `%2e%2e`, `.%2E`, `..%2f`, `..\` and NUL bytes answer 400.
+  `%2e%2e`, `.%2E`, `..%2f`, `..\`, `..;` (path parameters, which
+  servlet containers strip) and NUL bytes answer 400.
 - **Bodies** stream in both directions; event streams
   (`text/event-stream`) and answers of unknown length are flushed as
   they arrive. A request body over `max_request_bytes` answers 413; an
@@ -129,6 +130,17 @@ limits:
 Prometheus: `promptgate_api_requests_total{api,method,key,status}`,
 `promptgate_api_request_duration_seconds{api}` and
 `promptgate_ssrf_blocked_total{surface}` — see [metrics](metrics.md).
+
+## Tested against
+
+Every build runs pgfuzz's `api` probe against the API Gateway
+(`scripts/pgfuzz-gate.sh`, seven stages): access and allowlists, the
+caller's credentials and spoofed forwarding headers never reaching an
+API, path traversal in every encoding (including `..;`, which servlet
+containers read as `..`), the SSRF check and redirects, body caps, and
+the guardrails' recall on request bodies and answers. Overhead: a plain
+call costs about 0.25 ms at the median over calling the API directly —
+see [the benchmark](../bench/results/2026-10-23-go-api-gateway.md).
 
 ## Configuration
 

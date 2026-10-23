@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/netguard"
@@ -23,6 +24,9 @@ import (
 // retryable are the methods repeated after a failed attempt: repeating
 // them changes nothing the first attempt didn't.
 var retryable = []string{http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPut, http.MethodDelete}
+
+// bufs are the copy buffers of streamed answers.
+var bufs = sync.Pool{New: func() any { b := make([]byte, 32<<10); return &b }}
 
 // retryBackoff is the pause before the n-th retry (n from 1).
 var retryBackoff = func(n int) time.Duration { return time.Duration(n) * 100 * time.Millisecond }
@@ -228,7 +232,9 @@ func again(ctx context.Context, resp *http.Response, err error) bool {
 func (c *call) stream(w http.ResponseWriter, resp *http.Response, limit int64) {
 	flush := resp.ContentLength < 0 || strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")
 	rc := http.NewResponseController(w)
-	buf := make([]byte, 32<<10)
+	bp := bufs.Get().(*[]byte)
+	defer bufs.Put(bp)
+	buf := *bp
 	var total int64
 	for {
 		n, err := resp.Body.Read(buf)

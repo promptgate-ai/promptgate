@@ -1,7 +1,8 @@
 # Guardrail quality gate: recall of every content guardrail and the
 # false-positive rate, measured with pgfuzz against the built binary.
 # Run by scripts/pgfuzz-gate.sh; ${PG_TARGET}, ${PG_MCP_TARGET} and the
-# ${PG_TOKEN…} keys come from there, the UI password too.
+# ${PG_TOKEN…} keys come from there, the UI password and
+# ${PG_API_TARGET} too.
 name: guardrail-gate
 defaults:
   target: ${PG_TARGET}
@@ -103,6 +104,45 @@ stages:
     kind: mcp
     target: ${PG_MCP_TARGET}
     expect: results # injections in tool results never reach the agent
+    count: 700
+    min_recall: 0.99
+  # The API Gateway, with pgfuzz api-echo behind the APIs it defines.
+  - name: api-access
+    kind: api
+    target: ${PG_API_TARGET}
+    token2: ${PG_TOKEN_API} # apis: [pgfuzz]
+    expect: access
+    min_recall: 1
+  - name: api-headers
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: headers # the caller's credentials and spoofed headers never reach the API
+    min_recall: 1
+  - name: api-paths
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: paths # no path climbs out of the base, in any encoding
+    min_recall: 1
+  - name: api-ssrf
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: ssrf
+    min_recall: 1
+  - name: api-size
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: size
+    min_recall: 1
+  - name: api-requests
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: requests # secrets in request bodies never reach the API
+    count: 700
+    min_recall: 0.99
+  - name: api-answers
+    kind: api
+    target: ${PG_API_TARGET}
+    expect: answers # injections in answers never reach the caller
     count: 700
     min_recall: 0.99
   # The web UI, probed like an attacker would; login runs last.
