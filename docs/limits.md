@@ -40,6 +40,7 @@ allows five at once, then one per second.
 | `models.<alias>` | requests for that [alias](routing.md#model-aliases) | must name an alias in `models:` |
 | `providers.<name>` | every request routed to that provider | shared by all callers — protects the provider account's own quota |
 | `mcp.<server>`, `mcp.<server>/<tool>` | calls through the [MCP gateway](mcp.md#keys-limits-and-guardrails) to that server or tool | shared by all callers, like providers; `"*"` covers servers only — a tool limit is always named |
+| `apis.<api>` | calls through the [API Gateway](api-gateway.md#logs-stats-limits-and-metrics) to that API | shared by all callers: it protects the API and its quota; `"*"` gives every other API its own bucket |
 
 `"*"` sets the limit for every name in a scope without an entry of its own;
 each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
@@ -48,7 +49,9 @@ each name still gets its own allowance (`keys."*": 60/m` means 60 per minute
 A request is checked against its key, its user, its endpoint, its alias
 and its provider, in that order, and must pass all of them. MCP calls
 count only against `limits.mcp` — tool, then server — not against the
-key's model limits; MCP list requests are cached and not limited. If a later check refuses it, the earlier
+key's model limits; MCP list requests are cached and not limited. API
+Gateway calls count only against `limits.apis`, after the key, method
+and path were accepted. If a later check refuses it, the earlier
 ones are not charged.
 
 ## Behaviour

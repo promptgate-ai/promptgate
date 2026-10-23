@@ -20,18 +20,18 @@ const maxLogRows = 100
 
 func init() {
 	register(tool{name: "stats", desc: "Requests, errors, latency (p50/p95), tokens and cost over a window, optionally grouped. " +
-		"surface mcp covers MCP gateway requests (by server, tool or key).",
+		"surface mcp covers MCP gateway requests (by server, tool or key), surface api API Gateway requests (by api, method or key).",
 		schema: `{"type":"object","properties":{` +
 			`"since":{"type":"string","description":"window, e.g. 1h, 24h (default), 7d"},` +
-			`"by":{"type":"string","enum":["provider","model","key","endpoint","server","tool"]},` +
-			`"surface":{"type":"string","enum":["ai","mcp"],"description":"ai (default): model requests"}}}`,
+			`"by":{"type":"string","enum":["provider","model","key","endpoint","server","tool","api","method"]},` +
+			`"surface":{"type":"string","enum":["ai","mcp","api"],"description":"ai (default): model requests"}}}`,
 		run: stats})
 	register(tool{name: "logs", desc: fmt.Sprintf("Recent requests from the request log, newest first (at most %d).", maxLogRows),
 		schema: `{"type":"object","properties":{` +
 			`"limit":{"type":"integer","minimum":1,"maximum":100},"since":{"type":"string"},` +
 			`"provider":{"type":"string"},"model":{"type":"string"},"key":{"type":"string"},"endpoint":{"type":"string"},` +
 			`"status":{"type":"string","description":"a code like 429 or a class like 5xx"},` +
-			`"surface":{"type":"string","enum":["ai","mcp"]}}}`,
+			`"surface":{"type":"string","enum":["ai","mcp","api"]}}}`,
 		run: logs})
 	register(tool{name: "budgets", desc: "Spend against every configured budget, today and this month.",
 		schema: `{"type":"object","properties":{}}`, run: budgets})
@@ -54,9 +54,12 @@ func stats(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any,
 	}
 	defer r.Close()
 	var rows []store.Stat
-	if a.Surface == "mcp" || a.By == "server" || a.By == "tool" {
+	switch {
+	case a.Surface == "mcp" || a.By == "server" || a.By == "tool":
 		rows, err = r.MCPStats(ctx, from, a.By)
-	} else {
+	case a.Surface == "api" || a.By == "api" || a.By == "method":
+		rows, err = r.APIStats(ctx, from, a.By)
+	default:
 		rows, err = r.Stats(ctx, from, a.By)
 	}
 	if err != nil {

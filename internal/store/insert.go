@@ -31,8 +31,8 @@ func insertSQL(rows int) string {
 func (w *Writer) appendRow(args []any, e event.Event) ([]any, row) {
 	u, g := e.Usage(), e.Extras()
 	usd, priced := w.opts.Cost(e)
-	if e.Surface == event.SurfaceMCP {
-		usd, priced = 0, true // tool calls cost nothing PromptGate could price
+	if e.Surface != event.SurfaceAI {
+		usd, priced = 0, true // tool and API calls cost nothing PromptGate could price
 	}
 	var cost any // NULL when unpriced
 	if priced {

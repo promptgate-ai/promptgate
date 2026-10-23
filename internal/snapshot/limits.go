@@ -94,6 +94,9 @@ type Limits struct {
 	// Named). The MCP gateway applies them; config validation checked
 	// the names.
 	MCP RuleSet
+	// APIs holds limits.apis, one shared bucket per API ("*" for every
+	// other API); the API Gateway applies them.
+	APIs RuleSet
 }
 
 func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
@@ -115,6 +118,9 @@ func buildLimits(cfg *config.Config, providers *catalog.Set) (Limits, error) {
 		return out, err
 	}
 	if out.MCP, err = scoped("limits.mcp", ls.MCP, anyName, toRule); err != nil {
+		return out, err
+	}
+	if out.APIs, err = scoped("limits.apis", ls.APIs, anyName, toRule); err != nil {
 		return out, err
 	}
 	out.Providers, err = scoped("limits.providers", ls.Providers, hasProvider(providers), toRule)

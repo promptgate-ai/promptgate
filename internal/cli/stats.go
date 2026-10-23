@@ -47,11 +47,14 @@ func newStatsCommand(app *App) *cobra.Command {
 			if key != "" && by != "user" {
 				return errors.New("--key works with --by user")
 			}
-			if by == "server" || by == "tool" {
+			switch by {
+			case "server", "tool":
 				surface = "mcp"
+			case "api", "method":
+				surface = "api"
 			}
-			if surface != "ai" && surface != "mcp" {
-				return fmt.Errorf("--surface is ai or mcp, not %q", surface)
+			if surface != "ai" && surface != "mcp" && surface != "api" {
+				return fmt.Errorf("--surface is ai, mcp or api, not %q", surface)
 			}
 			r, cfg, err := app.openLog()
 			if err != nil {
@@ -59,14 +62,18 @@ func newStatsCommand(app *App) *cobra.Command {
 			}
 			defer r.Close()
 			var stats []store.Stat
-			if surface == "mcp" {
-				if stats, err = r.MCPStats(cmd.Context(), time.Now().Add(-since), by); err != nil {
+			if surface != "ai" {
+				what, read := "MCP", r.MCPStats
+				if surface == "api" {
+					what, read = "API Gateway", r.APIStats
+				}
+				if stats, err = read(cmd.Context(), time.Now().Add(-since), by); err != nil {
 					return err
 				}
 				if top > 0 && len(stats) > top {
 					stats = stats[:top]
 				}
-				return printMCPStats(app.Out, stats, by, since, asJSON)
+				return printSurfaceStats(app.Out, stats, what, by, since, asJSON)
 			}
 			if by == "user" {
 				loc, _ := cfg.Budgets.Location() // validated on load
@@ -114,17 +121,17 @@ func newStatsCommand(app *App) *cobra.Command {
 	}
 	fl := cmd.Flags()
 	fl.DurationVar(&since, "since", 24*time.Hour, "time window, e.g. 1h or 168h")
-	fl.StringVar(&by, "by", "", "group by provider, model, key, endpoint or user (whole days, biggest spenders first); MCP: server, tool or key")
-	fl.StringVar(&surface, "surface", "ai", "ai: model requests; mcp: MCP gateway requests (implied by --by server|tool)")
+	fl.StringVar(&by, "by", "", "group by provider, model, key, endpoint or user (whole days, biggest spenders first); MCP: server, tool or key; API Gateway: api, method or key")
+	fl.StringVar(&surface, "surface", "ai", "ai: model requests; mcp: MCP gateway requests (implied by --by server|tool); api: API Gateway requests (implied by --by api|method)")
 	fl.StringVar(&key, "key", "", "with --by user: only this pg_ key's users")
 	fl.IntVar(&top, "top", 0, "show only the first n groups")
 	fl.BoolVar(&asJSON, "json", false, "print as JSON")
 	return cmd
 }
 
-// printMCPStats lists MCP gateway requests: no tokens, no cost, and the
-// time to the first byte isn't measured for them.
-func printMCPStats(out io.Writer, stats []store.Stat, by string, since time.Duration, asJSON bool) error {
+// printSurfaceStats lists MCP or API Gateway requests: no tokens, no
+// cost, and the time to the first byte isn't shown for them.
+func printSurfaceStats(out io.Writer, stats []store.Stat, what, by string, since time.Duration, asJSON bool) error {
 	if asJSON {
 		type row struct {
 			Group    string  `json:"group,omitempty"`
@@ -140,7 +147,7 @@ func printMCPStats(out io.Writer, stats []store.Stat, by string, since time.Dura
 		return json.NewEncoder(out).Encode(rows)
 	}
 	if len(stats) == 0 {
-		_, err := fmt.Fprintf(out, "No MCP requests in the last %s.\n", since)
+		_, err := fmt.Fprintf(out, "No %s requests in the last %s.\n", what, since)
 		return err
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', tabwriter.AlignRight)

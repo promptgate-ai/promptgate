@@ -100,8 +100,11 @@ func viewRow(r store.Row, loc *time.Location, now time.Time) logRow {
 	if r.Cost != nil {
 		v.Cost = usd(*r.Cost)
 	}
-	if r.Surface == "mcp" { // provider and model are the MCP server and tool
+	switch r.Surface {
+	case "mcp": // provider and model are the MCP server and tool
 		v.Tokens, v.Cost = "MCP", "—"
+	case "api": // provider and model are the API and the method
+		v.Tokens, v.Cost = "API", "—"
 	}
 	return v
 }

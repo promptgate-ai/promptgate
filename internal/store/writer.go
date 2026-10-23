@@ -65,6 +65,7 @@ type Writer struct {
 	lastReport time.Time
 	agg        *rollups
 	mcpAgg     *rollups // MCP gateway minutes
+	apiAgg     *rollups // API Gateway minutes
 	users      userDays // per batch
 	days       *days    // per batch
 	done       chan struct{}
@@ -86,7 +87,7 @@ func Open(path string, opts Options) (*Writer, error) {
 		db.Close()
 		return nil, err
 	}
-	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups("rollups"), mcpAgg: newRollups("mcp_rollups"), users: userDays{}, days: newDays()}
+	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups("rollups"), mcpAgg: newRollups("mcp_rollups"), apiAgg: newRollups("api_rollups"), users: userDays{}, days: newDays()}
 	go w.loop()
 	return w, nil
 }
@@ -150,10 +151,12 @@ func (w *Writer) flush(batch []event.Event) []event.Event {
 		w.dropped.Add(int64(len(batch)))
 		w.agg.reset()
 		w.mcpAgg.reset()
+		w.apiAgg.reset()
 	} else {
 		w.written.Add(int64(len(batch)))
 		w.agg.committed(time.Now(), rollupWindow)
 		w.mcpAgg.committed(time.Now(), rollupWindow)
+		w.apiAgg.committed(time.Now(), rollupWindow)
 	}
 	return batch[:0]
 }
@@ -178,8 +181,8 @@ func (w *Writer) insert(batch []event.Event) error {
 		for _, e := range chunk {
 			var x row
 			args, x = w.appendRow(args, e)
-			if e.Surface == event.SurfaceMCP {
-				if err := w.mcpAgg.add(tx, x); err != nil {
+			if own := w.surfaceAgg(e.Surface); own != nil {
+				if err := own.add(tx, x); err != nil {
 					return err
 				}
 				continue
@@ -205,6 +208,9 @@ func (w *Writer) insert(batch []event.Event) error {
 	if err := w.mcpAgg.write(tx); err != nil {
 		return err
 	}
+	if err := w.apiAgg.write(tx); err != nil {
+		return err
+	}
 	if err := w.users.write(tx); err != nil {
 		return err
 	}
@@ -212,6 +218,19 @@ func (w *Writer) insert(batch []event.Event) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// surfaceAgg is the own rollups of MCP and API Gateway requests, so
+// model stats, cost, budgets and anomalies never see them; nil for
+// model requests.
+func (w *Writer) surfaceAgg(s event.Surface) *rollups {
+	switch s {
+	case event.SurfaceMCP:
+		return w.mcpAgg
+	case event.SurfaceAPI:
+		return w.apiAgg
+	}
+	return nil
 }
 
 // rollupWindow is how long minute aggregates stay in memory after their
@@ -238,7 +257,7 @@ func (w *Writer) reportDrops(final bool) {
 func (w *Writer) prune() {
 	if r := w.opts.StatsRetention; r > 0 {
 		cutoff := time.Now().Add(-r).Unix() / 60
-		for _, table := range []string{"rollups", "mcp_rollups"} {
+		for _, table := range []string{"rollups", "mcp_rollups", "api_rollups"} {
 			if _, err := w.db.Exec(`DELETE FROM `+table+` WHERE minute < ?`, cutoff); err != nil {
 				w.opts.Log.Error("stats prune failed", "table", table, "err", err)
 			}

@@ -29,7 +29,8 @@ var budgetScopes = []scope{
 }
 
 var limitScopes = append(slices.Clone(budgetScopes),
-	scope{"mcp", "MCP servers and tools", "per MCP server or server/tool, shared by all keys"})
+	scope{"mcp", "MCP servers and tools", "per MCP server or server/tool, shared by all keys"},
+	scope{"apis", "API Gateway APIs", "per API, shared by all keys"})
 
 // col is one value column of a scope table.
 type col struct{ Key, Label, Placeholder string }
@@ -71,6 +72,9 @@ func (u *UI) scopeNames() map[string][]string {
 	}
 	for n := range snap.Config.MCP.Servers {
 		out["mcp"] = append(out["mcp"], n)
+	}
+	for n := range snap.Config.APIs {
+		out["apis"] = append(out["apis"], n)
 	}
 	for k, v := range out {
 		slices.Sort(v)

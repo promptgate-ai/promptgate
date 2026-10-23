@@ -47,6 +47,9 @@ Metrics settings are read at start; a reload logs that a restart is needed.
 | `promptgate_mcp_requests_total` | counter | `method`, `server`, `tool`, `key`, `status` | [MCP gateway](mcp.md) requests; a list has no server and its method as `tool` |
 | `promptgate_mcp_request_duration_seconds` | histogram | `method`, `server` | time an MCP gateway request took |
 | `promptgate_mcp_server_up` | gauge | `server` | 1 when the last request to the MCP server reached it, 0 when it couldn't; requests refused before the server leave it unchanged |
+| `promptgate_api_requests_total` | counter | `api`, `method`, `key`, `status` | [API Gateway](api-gateway.md) requests; a request for an unknown API has `api=""` |
+| `promptgate_api_request_duration_seconds` | histogram | `api` | time an API Gateway request took, to the last byte |
+| `promptgate_ssrf_blocked_total` | counter | `surface` | outbound connections the [SSRF check](api-gateway.md#ssrf-protection) refused |
 | `promptgate_requests_in_flight` | gauge | — | requests being served right now |
 | `promptgate_spend_usd` | gauge | `scope`, `name`, `period` | spend in the current day / month (`period`), per `scope` `total`, `key`, `provider`, `endpoint` (and `user`, named `key/user`, only with `metrics.user_label`) — the counters [budgets](budgets.md) check against, in `budgets.timezone` |
 | `promptgate_anomaly` | gauge | `endpoint`, `signal` | 1 while the endpoint's latest five-minute window is an [anomaly](anomalies.md) for the signal |

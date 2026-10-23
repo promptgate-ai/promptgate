@@ -19,7 +19,7 @@ import (
 )
 
 var (
-	limitScopes  = []string{"keys", "users", "endpoints", "models", "providers", "mcp"}
+	limitScopes  = []string{"keys", "users", "endpoints", "models", "providers", "mcp", "apis"}
 	budgetScopes = []string{"total", "keys", "providers", "users", "endpoints"}
 )
 
@@ -36,13 +36,13 @@ func init() {
 		run: endpointUpdate})
 	register(tool{name: "limit_set", write: true, desc: `Set a rate limit, e.g. scope keys, name "*", requests 60/m.`,
 		schema: `{"type":"object","required":["scope","name","requests"],"properties":{` +
-			`"scope":{"type":"string","enum":["keys","users","endpoints","models","providers","mcp"]},` +
+			`"scope":{"type":"string","enum":["keys","users","endpoints","models","providers","mcp","apis"]},` +
 			`"name":{"type":"string","description":"the key, user, endpoint, alias, provider or MCP server (or server/tool); * for all"},` +
 			`"requests":{"type":"string","description":"N/period, e.g. 60/m, 1000/h"},"burst":{"type":"integer","minimum":1}}}`,
 		run: limitSet})
 	register(tool{name: "limit_remove", write: true, desc: "Remove a rate limit.",
 		schema: `{"type":"object","required":["scope","name"],"properties":{` +
-			`"scope":{"type":"string","enum":["keys","users","endpoints","models","providers","mcp"]},"name":{"type":"string"}}}`,
+			`"scope":{"type":"string","enum":["keys","users","endpoints","models","providers","mcp","apis"]},"name":{"type":"string"}}}`,
 		run: limitRemove})
 	register(tool{name: "budget_set", write: true,
 		desc: "Set budget caps; fields left out stay, 0 removes one. Scope total has no name.",

@@ -5,6 +5,7 @@ package apigw
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 )
@@ -21,12 +22,21 @@ const (
 	errUpstream     = "upstream_unreachable"
 	errTimeout      = "upstream_timeout"
 	errResponseSize = "response_too_large"
+	errRateLimited  = "rate_limited"
 )
 
-// fail answers with PromptGate's error shape. Upstream errors are never
-// rewritten: an API's own 4xx and 5xx pass through as they are.
-func fail(w http.ResponseWriter, status int, typ, format string, args ...any) {
-	body, _ := json.Marshal(map[string]any{"error": map[string]string{"type": typ, "message": fmt.Sprintf(format, args...)}})
+// errCanceled is logged when the caller went away before the answer.
+var errCanceled = errors.New("canceled: the caller went away")
+
+// fail answers with PromptGate's error shape and keeps the error for
+// the log. Upstream errors are never rewritten: an API's own 4xx and
+// 5xx pass through as they are.
+func (c *call) fail(w http.ResponseWriter, status int, typ, format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	if c.err == nil {
+		c.err = errors.New(typ + ": " + msg)
+	}
+	body, _ := json.Marshal(map[string]any{"error": map[string]string{"type": typ, "message": msg}})
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)

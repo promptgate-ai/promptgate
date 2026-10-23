@@ -18,6 +18,7 @@ type families struct {
 	requests, duration, ttfb, fallbacks, attempts, tokens, cost, guard, saved *family
 	inFlight, spendUSD, spendTokens, build, start, goroutines, heap, anomaly  *family
 	mcpRequests, mcpDuration, mcpUp                                           *family
+	apiRequests, apiDuration, ssrfBlocked                                     *family
 }
 
 // register adds every family. With users, requests, tokens and cost get
@@ -55,6 +56,12 @@ func register(r *registry, buckets []float64, users bool) families {
 			kindHistogram, buckets, "method", "server"),
 		mcpUp: r.add("promptgate_mcp_server_up", "1 when the last request to the MCP server reached it, 0 when it failed to.",
 			kindGauge, nil, "server"),
+		apiRequests: r.add("promptgate_api_requests_total", "API Gateway requests, by API, method, key and final status.",
+			kindCounter, nil, "api", "method", "key", "status"),
+		apiDuration: r.add("promptgate_api_request_duration_seconds", "Time an API Gateway request took, to the last byte.",
+			kindHistogram, buckets, "api"),
+		ssrfBlocked: r.add("promptgate_ssrf_blocked_total", "Outbound connections refused by the SSRF check, by surface.",
+			kindCounter, nil, "surface"),
 		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
 			kindGauge, nil),
 		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",

@@ -54,6 +54,19 @@ func (r *Reader) MCPStats(ctx context.Context, since time.Time, by string) ([]St
 	return r.stats(ctx, "mcp_rollups", col, since)
 }
 
+// apiGroupColumns are APIStats' groups.
+var apiGroupColumns = map[string]string{"": "''", "api": "provider", "method": "model", "key": "key_name"}
+
+// APIStats is Stats for the API Gateway, optionally grouped by API,
+// method or key. Tokens and cost are always zero.
+func (r *Reader) APIStats(ctx context.Context, since time.Time, by string) ([]Stat, error) {
+	col, ok := apiGroupColumns[by]
+	if !ok {
+		return nil, fmt.Errorf("cannot group API requests by %q (use api, method or key)", by)
+	}
+	return r.stats(ctx, "api_rollups", col, since)
+}
+
 func (r *Reader) stats(ctx context.Context, table, col string, since time.Time) ([]Stat, error) {
 	q := fmt.Sprintf(`SELECT %s, requests, errors, input_tokens, output_tokens, cost_usd, unpriced, dur_hist, ttfb_hist
 		FROM %s WHERE minute >= ?`, col, table)

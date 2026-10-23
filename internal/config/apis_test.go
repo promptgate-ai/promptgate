@@ -31,6 +31,8 @@ func TestAPILoad(t *testing.T) {
 security:
   ssrf:
     allow: [10.0.5.0/24, intranet.example.com, "::1"]
+limits:
+  apis: { github: 300/m, "*": 60/m }
 keys:
   - name: ci
     hash: sha256:` + strings.Repeat("a", 64) + `
@@ -84,6 +86,7 @@ func TestAPIInvalid(t *testing.T) {
 		`apis: unknown API "nope"`:                key + "    apis: [nope]\n",
 		`security.ssrf.allow: "bad host!"`:        "security:\n  ssrf: { allow: [\"bad host!\"] }\n",
 		"overlaps surfaces.ai_gateway.mount":      "surfaces:\n  api_gateway: { mount: /gw/api }\n",
+		`limits.apis.ghost: unknown API "ghost"`:  "limits:\n  apis: { ghost: 1/s }\n",
 		"overlaps surfaces.mcp_gateway.mount":     "surfaces:\n  api_gateway: { mount: /mcp }\n",
 		"overlaps surfaces.api_gateway.mount":     "ui:\n  mount: /api/ui\n",
 		"surfaces.api_gateway.mount: \"/v1/api\"": "surfaces:\n  api_gateway: { mount: /v1/api }\n",

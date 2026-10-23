@@ -60,9 +60,37 @@ API's:
 | 405 | `method_not_allowed` | method not in `methods` (with `Allow`) |
 | 400 | `bad_request` | path escapes the base, invalid user id |
 | 413 | `request_too_large` | body over `max_request_bytes` |
+| 429 | `rate_limited` | over `limits.apis` (with `Retry-After`) |
 | 502 | `destination_blocked` | the [SSRF check](#ssrf-protection) refused the address |
 | 502 | `upstream_unreachable` / `response_too_large` | no connection / answer over the cap |
 | 504 | `upstream_timeout` | no complete answer within `timeout` |
+
+## Logs, stats, limits and metrics
+
+Every request is one row in the request log — refused ones too — with
+surface `api`: the API as provider, the method as model, the path below
+the API as route (never the query string, which may carry tokens), key,
+[end user](users.md), status, bytes, time to the API's headers and
+duration. A request for an API that doesn't exist is logged without an
+API, so made-up names never become metric labels.
+
+```sh
+promptgate logs --surface api
+promptgate stats --by api            # or --by method, --surface api --by key
+```
+
+API rows stay out of model stats, cost, budgets and anomalies; their
+per-minute totals have their own table. Rate limits protect the API and
+its quota, shared by every key:
+
+```yaml
+limits:
+  apis: { github: 300/m, "*": 60/m }   # 429 with Retry-After
+```
+
+Prometheus: `promptgate_api_requests_total{api,method,key,status}`,
+`promptgate_api_request_duration_seconds{api}` and
+`promptgate_ssrf_blocked_total{surface}` — see [metrics](metrics.md).
 
 ## Configuration
 

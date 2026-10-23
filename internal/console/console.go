@@ -83,6 +83,8 @@ func (p *Printer) format(e event.Event) string {
 	switch {
 	case e.Surface == event.SurfaceMCP:
 		mode = "mcp  " // provider and model columns hold server and tool
+	case e.Surface == event.SurfaceAPI:
+		mode = "api  " // provider and model columns hold API and method
 	case e.Stream:
 		mode = "sse  "
 	}

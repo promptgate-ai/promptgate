@@ -20,7 +20,9 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/identity"
+	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -31,12 +33,16 @@ const HeaderRequestID = "X-PromptGate-Request-Id"
 type Options struct {
 	Snapshot func() *snapshot.Snapshot
 	Log      *slog.Logger
+	// Observe receives one event per request (the request log, console
+	// and metrics); may be nil.
+	Observe event.Observer
 }
 
 // Gateway serves the API Gateway mount. It is safe for concurrent use.
 type Gateway struct {
 	opts    Options
 	clients *clients
+	limiter *ratelimit.Limiter // outlives snapshots: reloads keep counters
 }
 
 // New returns a gateway; mount it on surfaces.api_gateway.mount.
@@ -44,7 +50,7 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Gateway{opts: o, clients: newClients()}
+	return &Gateway{opts: o, clients: newClients(), limiter: ratelimit.New()}
 }
 
 // call is one request on its way through the gateway.
@@ -57,17 +63,21 @@ type call struct {
 	id    string // request id
 	rest  string // escaped path below the API name: "" or "/…"
 	start time.Time
+	ttfb  time.Duration // until the API's answer headers
+	err   error         // what the log shows; nil when the API answered
 }
 
 // ServeHTTP answers <mount>/<api>/<path>.
-func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (g *Gateway) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	snap := g.opts.Snapshot()
 	c := &call{snap: snap, id: newRequestID(), start: time.Now()}
+	w := &recorder{ResponseWriter: rw}
+	defer g.record(c, w, r) // also when a cut-off answer panics
 	w.Header().Set(HeaderRequestID, c.id)
 	mount := snap.Config.Surfaces.APIGateway.Mount
 	below, ok := strings.CutPrefix(r.URL.EscapedPath(), mount+"/")
 	if !ok {
-		fail(w, http.StatusNotFound, errNotFound, "no API here: use %s/<api>/<path>", mount)
+		c.fail(w, http.StatusNotFound, errNotFound, "no API here: use %s/<api>/<path>", mount)
 		return
 	}
 	c.name, c.rest = below, ""
@@ -76,33 +86,36 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	api, ok := snap.Config.APIs[c.name]
 	if !ok || api.Disabled {
-		fail(w, http.StatusNotFound, errNotFound, "unknown API %q", c.name)
+		c.fail(w, http.StatusNotFound, errNotFound, "unknown API %q", c.name)
 		return
 	}
 	c.api = api
 	if c.key, ok = snap.Keys.Lookup(credential(r)); !ok {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="PromptGate"`)
-		fail(w, http.StatusUnauthorized, errUnauthorized, "send a PromptGate key (pg_…) as Authorization: Bearer")
+		c.fail(w, http.StatusUnauthorized, errUnauthorized, "send a PromptGate key (pg_…) as Authorization: Bearer")
 		return
 	}
 	if !c.key.AllowsAPI(c.name) {
-		fail(w, http.StatusForbidden, errForbidden, "key %q may not call API %q", c.key.Name, c.name)
+		c.fail(w, http.StatusForbidden, errForbidden, "key %q may not call API %q", c.key.Name, c.name)
 		return
 	}
 	user, err := snap.Users.From(r.Header, nil, snap.Users.Policy(c.key))
 	if err != nil {
-		fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
+		c.fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
 		return
 	}
 	c.user = user
 	if !allowsMethod(api, r.Method) {
 		w.Header().Set("Allow", strings.Join(methods(api), ", "))
-		fail(w, http.StatusMethodNotAllowed, errMethod, "%s is not allowed for API %q", r.Method, c.name)
+		c.fail(w, http.StatusMethodNotAllowed, errMethod, "%s is not allowed for API %q", r.Method, c.name)
 		return
 	}
 	target, err := joinTarget(api, c.rest, r.URL.RawQuery)
 	if err != nil {
-		fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
+		c.fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
+		return
+	}
+	if !g.admit(w, c) {
 		return
 	}
 	g.forward(w, r, c, target)

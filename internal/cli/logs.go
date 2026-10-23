@@ -95,7 +95,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.User, "user", "", "filter by end user id")
 	fl.StringVar(&f.Endpoint, "endpoint", "", "filter by AI Gateway endpoint")
 	fl.StringVar(&f.Session, "session", "", "filter by endpoint session id")
-	fl.StringVar(&f.Surface, "surface", "", "only model requests (ai) or MCP gateway requests (mcp)")
+	fl.StringVar(&f.Surface, "surface", "", "only model requests (ai), MCP gateway requests (mcp) or API Gateway requests (api)")
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
@@ -180,8 +180,8 @@ func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 		if r.Cost != nil {
 			cost = fmt.Sprintf("$%.6f", *r.Cost)
 		}
-		if r.Surface == "mcp" { // provider and model are server and tool
-			cost, tokens = "-", "mcp"
+		if r.Surface != "ai" { // provider and model are server and tool, or API and method
+			cost, tokens = "-", r.Surface
 		}
 		note := r.Error
 		if r.Fallback != "" {

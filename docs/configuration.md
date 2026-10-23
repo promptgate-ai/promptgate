@@ -59,7 +59,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `budgets.total/keys/users/endpoints/providers` | — | spend caps per day and month: `daily_usd`, `monthly_usd`, `daily_tokens`, `monthly_tokens`; `"*"` = every name; `users` count per key and [end user](users.md) — see [budgets](budgets.md) |
 | `budgets.timezone` | `UTC` | IANA time zone in which budget days and months start |
 | `guardrails.<guard>` | — | request inspection: `ip_allowlist`, `time_window`, `token_saver`, `keywords`, `length`, `prompt_injection`, `secrets`, `pii`, `pii_contextual`, `attachments`; overrides per `models.<alias>`, `endpoints.<name>`, `mcp.<server>` and `keys.<key>` — see [guardrails](guardrails.md) |
-| `limits.keys/users/endpoints/models/providers/mcp.<name>` | — | request rate limits (`mcp`: per server or `server/tool`, shared by all keys) (`60/m` or `{requests, burst}`); `"*"` = every name; `users` count per key and [end user](users.md) — see [rate limits](limits.md) |
+| `limits.keys/users/endpoints/models/providers/mcp/apis.<name>` | — | request rate limits (`mcp`: per server or `server/tool`, `apis`: per API, both shared by all keys) (`60/m` or `{requests, burst}`); `"*"` = every name; `users` count per key and [end user](users.md) — see [rate limits](limits.md) |
 | `users.sources` | `[header, openai, anthropic]` | where the end user's id is read, in order; `[]` turns it off — see [end users](users.md) |
 | `users.header` | `X-PromptGate-User` | request header holding the id; never forwarded |
 | `users.max_length` | `128` | longest accepted id |

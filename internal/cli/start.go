@@ -90,7 +90,7 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer stopMCP() // runs after Serve has drained in-flight requests
-	defer mountAPIs(srv, snap, log)()
+	defer mountAPIs(srv, snap, log, out.observe)()
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {

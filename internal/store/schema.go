@@ -219,6 +219,26 @@ var migrations = []string{
 		ttfb_hist     BLOB    NOT NULL,
 		PRIMARY KEY (minute, provider, model, key_name, endpoint)
 	) WITHOUT ROWID;`,
+
+	// v14: API Gateway requests, in their own rollups like MCP's
+	// (provider = API, model = HTTP method).
+	`CREATE TABLE api_rollups (
+		minute        INTEGER NOT NULL,
+		provider      TEXT    NOT NULL,          -- API
+		model         TEXT    NOT NULL,          -- HTTP method
+		key_name      TEXT    NOT NULL,
+		endpoint      TEXT    NOT NULL,          -- unused, keeps the rollup code shared
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		dur_hist      BLOB    NOT NULL,
+		ttfb_hist     BLOB    NOT NULL,
+		PRIMARY KEY (minute, provider, model, key_name, endpoint)
+	) WITHOUT ROWID;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

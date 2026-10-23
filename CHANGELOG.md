@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   streams, request/response caps, redirects passed back unfollowed,
   retries for idempotent methods, `X-PromptGate-Request-Id`, one error
   shape; APIs reload live.
+- API Gateway requests in the request log (surface `api`: API as
+  provider, method as model, path without query as route; refused
+  requests too), `logs --surface api`, `stats --by api|method`
+  (`--surface api`), own per-minute totals (store schema v14,
+  `api_rollups`) kept out of model stats and cost; `limits.apis`
+  (per API, shared by all keys, `"*"`), 429 with `Retry-After`;
+  Prometheus `promptgate_api_requests_total`,
+  `promptgate_api_request_duration_seconds`,
+  `promptgate_ssrf_blocked_total`; console lines, the web UI's log
+  filter, the limits page and the control plane's `stats`, `logs`
+  and `limit_set` know the new surface.
 - API Gateway configuration: `apis.<name>` (`url`, `methods`, header
   policy `forward`/`block`/`set` with `${ENV}` and `{{ key }}`,
   `{{ user }}`, `{{ request_id }}`, timeouts, body caps, `query`,

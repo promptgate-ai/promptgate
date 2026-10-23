@@ -46,8 +46,10 @@ type Row struct {
 	Rule                      string // endpoint route that picked the model
 	Session                   string // endpoint session
 	CacheHit                  bool   // served from the endpoint cache
-	// Surface is "ai" for model traffic, "mcp" for the MCP gateway: then
-	// Route is the method, Provider the server and Model the tool.
+	// Surface is "ai" for model traffic, "mcp" for the MCP gateway (then
+	// Route is the method, Provider the server and Model the tool) or
+	// "api" for the API Gateway (Route the path, Provider the API and
+	// Model the HTTP method).
 	Surface string
 }
 
@@ -60,7 +62,7 @@ type Filter struct {
 	User     string // as logged: hash it first with users.log: hashed
 	Endpoint string
 	Session  string
-	Surface  string // "ai" or "mcp"
+	Surface  string // "ai", "mcp" or "api"
 	// Status is an exact code ("429") or a class ("2xx", "4xx", "5xx").
 	Status string
 	// Follow returns only rows with an id above AfterID, oldest first.
@@ -158,10 +160,10 @@ func (f Filter) sql() (string, []any, error) {
 	}
 	switch f.Surface {
 	case "":
-	case "ai", "mcp":
+	case "ai", "mcp", "api":
 		add("surface = ?", f.Surface)
 	default:
-		return "", nil, fmt.Errorf("invalid surface %q (use ai or mcp)", f.Surface)
+		return "", nil, fmt.Errorf("invalid surface %q (use ai, mcp or api)", f.Surface)
 	}
 	if f.Follow {
 		add("id > ?", f.AfterID)

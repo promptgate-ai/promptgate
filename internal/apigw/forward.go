@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -28,7 +29,7 @@ var retryBackoff = func(n int) time.Duration { return time.Duration(n) * 100 * t
 func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, target string) {
 	api := c.api
 	if r.ContentLength > api.MaxRequestBytes {
-		fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", api.MaxRequestBytes)
+		c.fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", api.MaxRequestBytes)
 		return
 	}
 	u, _ := url.Parse(target) // checked by joinTarget
@@ -42,7 +43,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 		// Repeating needs the body again: read it once, within the cap.
 		b, err := io.ReadAll(body)
 		if err != nil {
-			bodyError(w, err, api.MaxRequestBytes)
+			c.bodyError(w, err, api.MaxRequestBytes)
 			return
 		}
 		replay, attempts = b, 1+api.Retries
@@ -86,12 +87,13 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 		}
 	}
 	if err != nil {
-		upstreamError(ctx, w, err, api.MaxRequestBytes)
+		c.upstreamError(ctx, w, err, api.MaxRequestBytes)
 		return
 	}
 	defer resp.Body.Close()
+	c.ttfb = time.Since(c.start)
 	if resp.ContentLength > api.MaxResponseBytes {
-		fail(w, http.StatusBadGateway, errResponseSize, "the API's answer is larger than %d bytes", api.MaxResponseBytes)
+		c.fail(w, http.StatusBadGateway, errResponseSize, "the API's answer is larger than %d bytes", api.MaxResponseBytes)
 		return
 	}
 	copyResponseHeaders(w.Header(), resp.Header)
@@ -99,7 +101,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 	if r.Method == http.MethodHead {
 		return
 	}
-	stream(w, resp, api.MaxResponseBytes)
+	c.stream(w, resp, api.MaxResponseBytes)
 }
 
 // again reports whether an attempt failed in a way worth repeating: no
@@ -119,7 +121,7 @@ func again(ctx context.Context, resp *http.Response, err error) bool {
 // stream copies the answer, flushing as it arrives for event streams
 // and answers of unknown length. Past the cap the connection is cut:
 // the status is already sent, so the caller sees a truncated body.
-func stream(w http.ResponseWriter, resp *http.Response, limit int64) {
+func (c *call) stream(w http.ResponseWriter, resp *http.Response, limit int64) {
 	flush := resp.ContentLength < 0 || strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")
 	rc := http.NewResponseController(w)
 	buf := make([]byte, 32<<10)
@@ -128,6 +130,7 @@ func stream(w http.ResponseWriter, resp *http.Response, limit int64) {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
 			if total += int64(n); total > limit {
+				c.err = fmt.Errorf("%s: the answer passed %d bytes and was cut off", errResponseSize, limit)
 				panic(http.ErrAbortHandler)
 			}
 			if _, werr := w.Write(buf[:n]); werr != nil {
@@ -139,36 +142,39 @@ func stream(w http.ResponseWriter, resp *http.Response, limit int64) {
 		}
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
-				panic(http.ErrAbortHandler) // the API broke off: so does the answer
+				c.err = fmt.Errorf("%s: the API broke off its answer: %w", errUpstream, err)
+				panic(http.ErrAbortHandler) // so does the answer
 			}
 			return
 		}
 	}
 }
 
-func bodyError(w http.ResponseWriter, err error, limit int64) {
+func (c *call) bodyError(w http.ResponseWriter, err error, limit int64) {
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", limit)
+		c.fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", limit)
 		return
 	}
-	fail(w, http.StatusBadRequest, errBadRequest, "reading the request body: %v", err)
+	c.fail(w, http.StatusBadRequest, errBadRequest, "reading the request body: %v", err)
 }
 
-func upstreamError(ctx context.Context, w http.ResponseWriter, err error, limit int64) {
+func (c *call) upstreamError(ctx context.Context, w http.ResponseWriter, err error, limit int64) {
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooBig):
-		fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", limit)
+		c.fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", limit)
 	case netguard.IsBlocked(err):
 		var b *netguard.BlockedError
 		errors.As(err, &b)
-		fail(w, http.StatusBadGateway, errSSRF, "%s — allow it with private: true on the API or security.ssrf.allow", b.Error())
+		c.err = b // the metrics count refused destinations
+		c.fail(w, http.StatusBadGateway, errSSRF, "%s — allow it with private: true on the API or security.ssrf.allow", b.Error())
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		fail(w, http.StatusGatewayTimeout, errTimeout, "the API did not answer in time")
+		c.fail(w, http.StatusGatewayTimeout, errTimeout, "the API did not answer in time")
 	case ctx.Err() != nil:
 		// The caller went away; nobody reads an answer.
+		c.err = errCanceled
 	default:
-		fail(w, http.StatusBadGateway, errUpstream, "the API is unreachable")
+		c.fail(w, http.StatusBadGateway, errUpstream, "the API is unreachable")
 	}
 }

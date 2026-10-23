@@ -28,9 +28,10 @@ type Event struct {
 	// queued for every sink stay small. Nil when there is nothing.
 	Extra  *Extra
 	Stream bool
-	// Surface is where the request came in: model traffic or MCP. For
-	// MCP, Route is the method, Provider the server, Model the tool,
-	// prompt or resource.
+	// Surface is where the request came in: model traffic, MCP or the
+	// API Gateway. For MCP, Route is the method, Provider the server,
+	// Model the tool, prompt or resource; for the API Gateway, Route is
+	// the path below the API, Provider the API, Model the HTTP method.
 	Surface  Surface
 	Status   int
 	Bytes    int64
@@ -51,19 +52,24 @@ type Event struct {
 	Tap *usage.Tap
 }
 
-// Surface tells model traffic from MCP traffic.
+// Surface tells model traffic from MCP and API Gateway traffic.
 type Surface uint8
 
 // Surfaces.
 const (
 	SurfaceAI  Surface = iota // agent proxy and AI Gateway: model requests
 	SurfaceMCP                // the MCP gateway
+	SurfaceAPI                // the API Gateway
 )
 
-// String is the surface's name in logs and the request log ("ai", "mcp").
+// String is the surface's name in logs and the request log ("ai",
+// "mcp", "api").
 func (s Surface) String() string {
-	if s == SurfaceMCP {
+	switch s {
+	case SurfaceMCP:
 		return "mcp"
+	case SurfaceAPI:
+		return "api"
 	}
 	return "ai"
 }

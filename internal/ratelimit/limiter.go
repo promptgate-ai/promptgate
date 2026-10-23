@@ -34,6 +34,8 @@ const (
 	// server and by server/tool.
 	ScopeMCPServer
 	ScopeMCPTool
+	// ScopeAPI buckets are named by the API Gateway API.
+	ScopeAPI
 )
 
 // UserName names the bucket of user under key: the same id sent with

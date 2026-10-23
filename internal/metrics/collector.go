@@ -110,8 +110,12 @@ func (c *Collector) loop() {
 
 // record books one event. Usage and cost are computed before the lock.
 func (c *Collector) record(e event.Event) {
-	if e.Surface == event.SurfaceMCP {
+	switch e.Surface {
+	case event.SurfaceMCP:
 		c.recordMCP(e)
+		return
+	case event.SurfaceAPI:
+		c.recordAPI(e)
 		return
 	}
 	u := e.Usage()

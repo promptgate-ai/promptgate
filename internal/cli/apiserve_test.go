@@ -58,3 +58,37 @@ func TestStartServesAPIs(t *testing.T) {
 	}
 	waitFor(t, func() bool { code, _ := get("/api/second/x"); return code == 200 })
 }
+
+func TestAPIRequestsInLogAndStats(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+	t.Cleanup(up.Close)
+	plain, hash, err := auth.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, nil)
+	addr, stop := gateway(t, h, "keys:\n  - name: ci\n    hash: "+hash+"\napis:\n  echo: { url: "+up.URL+", private: true }\n")
+	for _, m := range []string{"GET", "POST", "GET"} {
+		req, _ := http.NewRequest(m, "http://"+addr+"/api/echo/items?page=2", nil)
+		req.Header.Set("Authorization", "Bearer "+plain)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+	}
+	stop()
+	if code := h.run("logs", "--surface", "api"); code != 0 {
+		t.Fatalf("logs: %s", h.err)
+	}
+	lines := strings.Split(strings.TrimSpace(h.out.String()), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], "echo") || !strings.Contains(lines[0], "GET") || strings.Contains(h.out.String(), "page=2") {
+		t.Errorf("logs:\n%s", h.out)
+	}
+	if code := h.run("stats", "--by", "method"); code != 0 || !strings.Contains(h.out.String(), "GET") || !strings.Contains(h.out.String(), "POST") {
+		t.Errorf("stats --by method:\n%s %s", h.out, h.err)
+	}
+	if code := h.run("stats"); code != 0 || !strings.Contains(h.out.String(), "No requests") {
+		t.Errorf("model stats must not count API calls:\n%s", h.out)
+	}
+}

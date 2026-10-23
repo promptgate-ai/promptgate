@@ -13,6 +13,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -32,6 +33,14 @@ type harness struct {
 	mu          sync.Mutex
 	got         []seen
 	answer      http.HandlerFunc // the upstream's answer; default 200 "ok"
+	events      []event.Event
+}
+
+// logged returns the events observed so far.
+func (h *harness) logged() []event.Event {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]event.Event(nil), h.events...)
 }
 
 // setAnswer replaces the upstream's answer; requests still running may
@@ -94,7 +103,11 @@ func newHarness(t *testing.T, mutate ...func(h *harness, c *config.Config)) *har
 	if err != nil {
 		t.Fatal(err)
 	}
-	gw := New(Options{Snapshot: func() *snapshot.Snapshot { return snap }})
+	gw := New(Options{Snapshot: func() *snapshot.Snapshot { return snap }, Observe: func(e event.Event) {
+		h.mu.Lock()
+		h.events = append(h.events, e)
+		h.mu.Unlock()
+	}})
 	t.Cleanup(gw.Close)
 	mux := http.NewServeMux()
 	mux.Handle(cfg.Surfaces.APIGateway.Mount+"/", gw)

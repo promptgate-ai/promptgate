@@ -25,7 +25,7 @@ func newRollup() *rollup { return &rollup{dur: Hist{}, ttfb: Hist{}} }
 // rollups is the writer's in-memory aggregate state. It is owned by the
 // writer goroutine; no locking needed.
 type rollups struct {
-	table string // rollups or mcp_rollups
+	table string // rollups, mcp_rollups or api_rollups
 	m     map[rollupKey]*rollup
 	dirty map[rollupKey]bool
 }
