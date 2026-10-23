@@ -97,3 +97,9 @@ func Statuses(ctx context.Context, full *config.Config, s *store.OAuthStore) ([]
 	}
 	return out, nil
 }
+
+// Statuses lists the connections as Statuses does, from the manager's
+// live config and store.
+func (m *Manager) Statuses(ctx context.Context) ([]Status, error) {
+	return Statuses(ctx, m.o.Config(), m.o.Store)
+}

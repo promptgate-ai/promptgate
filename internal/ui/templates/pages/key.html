@@ -41,6 +41,9 @@
       <div class="checks">{{range .MCP}}<label><input type="checkbox" name="mcp" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</div>
       <input class="input mono" name="mcp_tools" value="{{.MCPTools}}" placeholder="github/get_issue, files/read_file" aria-label="Single MCP tools">
       <span class="field-hint">None checked and no single tools: every server. <code>endpoint</code> are the AI Gateway endpoints as tools.</span></fieldset>{{end}}
+    {{if .APIs}}<fieldset class="field" {{if .Row.Inline}}disabled{{end}}><legend class="field-label">APIs it may call</legend>
+      <div class="checks">{{range .APIs}}<label><input type="checkbox" name="api" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</div>
+      <span class="field-hint">None checked: every API of the API Gateway.</span></fieldset>{{end}}
     <label class="field narrow"><span class="field-label">PromptGate's own MCP tools</span>
       <select name="control" {{if .Row.Inline}}disabled{{end}}>{{$c := .Control}}{{range (list "none" "read" "write")}}<option{{if eq . $c}} selected{{end}}>{{.}}</option>{{end}}</select>
       <span class="field-hint">read: stats, logs, config; write: also keys, endpoints, limits, budgets — every change audited.</span></label>

@@ -1,0 +1,54 @@
+{{/* One API. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}{{with .Page}}{{$d := .Data}}
+<a class="btn" href="{{link "/logs"}}?since=all&amp;surface=api&amp;provider={{$d.Name}}">{{icon "logs" 14}}<span>Logs</span></a>
+<a class="btn primary" href="{{link "/apis/"}}{{$d.Name}}/edit">Edit</a>
+<div class="menu">{{template "row-menu-button" "More actions"}}
+  <div class="menu-panel" role="menu">
+    {{if not $d.API.Disabled}}
+    <form method="post" action="{{link "/apis/"}}{{$d.Name}}/disable" data-confirm="Disable {{$d.Name}}?" data-confirm-body="Calls answer 404 until it is enabled again; the entry stays." data-confirm-ok="Disable">{{template "csrf" .}}<button class="menu-item warn" role="menuitem">Disable</button></form>
+    {{else}}
+    <form method="post" action="{{link "/apis/"}}{{$d.Name}}/enable">{{template "csrf" .}}<button class="menu-item" role="menuitem">Enable</button></form>
+    {{end}}
+    <div class="menu-divider"></div>
+    <form method="post" action="{{link "/apis/"}}{{$d.Name}}/delete" data-confirm="Delete {{$d.Name}}?" data-confirm-tone="err" data-confirm-body="Callers get 404. The previous config is kept in .promptgate-backups." data-confirm-ok="Delete">{{template "csrf" .}}<button class="menu-item err" role="menuitem">{{icon "trash" 13}}<span>Delete</span></button></form>
+  </div>
+</div>
+{{end}}{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "API" "Title" .Name "Desc" .API.URL "Page" $p}}
+<div class="page-body stack">
+  <div class="row wrap">
+    <span class="chip mono">{{.Route}}</span><span class="chip">{{.Auth}}</span>
+    {{if .API.Private}}<span class="chip warn">private: no SSRF check</span>{{end}}
+    {{if .API.Disabled}}<span class="chip warn">disabled</span>{{end}}
+  </div>
+  {{with .Connection}}
+  <div class="alert {{if eq .State "connected"}}ok{{else}}warn{{end}} row wrap">
+    <span class="grow">OAuth connection <strong>{{.Name}}</strong>: {{.State}}{{with .Error}} — {{.}}{{end}}</span>
+    {{if ne .State "connected"}}<form method="post" action="{{link "/connections/"}}{{.Name}}/connect">{{template "csrf" $p}}<button class="btn sm primary">Connect</button></form>{{end}}
+  </div>
+  {{end}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Recent calls</h2></div>
+    {{if .Calls}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Key</th><th class="num">Duration</th></tr></thead>
+      <tbody>{{range .Calls}}<tr>
+        <td class="small mono"><a href="{{link "/logs/"}}{{.ID}}">{{.Time}}</a></td>
+        <td><span class="chip {{.Tone}}">{{.Status}}</span></td>
+        <td class="mono small">{{.Method}} {{.Path}}{{with .Error}}<div class="muted truncate">{{.}}</div>{{end}}</td>
+        <td class="small mono">{{.Key}}</td><td class="num mono">{{.Duration}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}{{template "empty" dict "Title" "No calls yet" "Text" "Calls show here once a client sends them."}}{{end}}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Definition</h2><span class="field-hint">apis.{{.Name}} — header values that aren't ${ENV} references are hidden</span></div>
+    <div class="pad">{{template "code-block" .Definition}}</div>
+  </div>
+</div>
+{{- end}}
+{{end}}

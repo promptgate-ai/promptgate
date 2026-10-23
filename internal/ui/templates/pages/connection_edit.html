@@ -1,0 +1,43 @@
+{{/* Edit an OAuth connection. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "OAuth connection" "Title" (or (and .New "New connection") .Name) "Desc" "One entry under oauth.connections: a preset or your own endpoints, the OAuth app's client id and secret." "Page" $p}}
+<div class="page-body stack">
+  {{template "form-error" .Error}}
+  {{if .Valid}}<div class="alert ok">The config stays valid. {{if or .Removed .Added}}Review the changes below, then save.{{else}}Nothing changes.{{end}}</div>{{end}}
+  {{if .New}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Start from a provider</h2><span class="field-hint">fills in endpoints, scopes, PKCE and client authentication</span></div>
+    <div class="pad row wrap">{{$cur := .Preset}}{{range .Presets}}<a class="chip link{{if eq .Name $cur}} accent{{end}}" href="{{link "/connections/new"}}?preset={{.Name}}">{{.Title}}</a>{{end}}
+      <a class="chip link{{if eq $cur ""}} accent{{end}}" href="{{link "/connections/new"}}">own endpoints</a></div>
+  </div>
+  {{end}}
+  <form method="post" action="{{link "/connections/"}}{{if .New}}new{{else}}{{.Name}}/edit{{end}}" class="stack">
+    {{template "csrf" $p}}
+    <input type="hidden" name="base" value="{{.Base}}">
+    {{if .New}}<label class="field"><span class="field-label">Name</span><input class="input mono" name="name" value="{{.Name}}" placeholder="{{or .Preset "github"}}" required pattern="[a-z0-9][a-z0-9-]*"><span class="field-hint">APIs and MCP servers name it in <code>oauth:</code>.</span></label>{{end}}
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Entry</h2><span class="field-hint">Keep the client secret in the environment: <code>${NAME}</code>.</span></div>
+      <div class="editor" data-editor>
+        <div class="editor-gutter" aria-hidden="true"></div>
+        <pre class="editor-hl" aria-hidden="true"></pre>
+        <textarea name="content" class="editor-input" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Connection entry">{{.Content}}</textarea>
+      </div>
+    </div>
+    <div class="row wrap">
+      <button type="submit" name="action" value="preview" class="btn">Check and show changes</button>
+      <button type="submit" name="action" value="save" class="btn primary" data-save>Save and reload</button>
+      <span class="field-hint">Then connect it on the connections page. The provider's OAuth app needs the redirect URL <code>{{.Redirect}}</code>.</span>
+    </div>
+  </form>
+  {{if not .New}}<form method="post" action="{{link "/connections/"}}{{.Name}}/delete" data-confirm="Delete {{.Name}}?" data-confirm-tone="err" data-confirm-body="APIs and MCP servers that name it must be changed first, or the config won't validate. Stored tokens stay until promptgate oauth prune." data-confirm-ok="Delete">{{template "csrf" $p}}<button class="btn">{{icon "trash" 13}}<span>Delete connection</span></button></form>{{end}}
+  {{if .Diff}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Changes</h2><span class="mono small"><span class="del">−{{.Removed}}</span> <span class="ins">+{{.Added}}</span></span></div>
+    {{template "diff" .Diff}}
+  </div>
+  {{end}}
+</div>
+{{- end}}
+{{end}}

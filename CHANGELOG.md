@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to its preset's API; without a token the API Gateway answers 502
   `oauth_unavailable` with the command to run. `promptgate mcp
   servers|tools|call` use the stored tokens too.
+- Web UI: **APIs** (list with today's calls, errors and p50; a page per
+  API with its credentials, OAuth state, recent calls and masked
+  definition; YAML editor; disable, enable, delete) and **Connections**
+  (state, expiry, who uses each; connect, renew, disconnect; new
+  connections from the 30 presets) under *API Gateway*; the key form
+  limits keys to APIs; an MCP server's page shows its OAuth state with
+  a Connect button; the OAuth result page leads to the connections.
 - `promptgate apis list|call` (call runs one request through the API
   Gateway's rules in-process, without a pg_ key), `keys create --api`,
   an APIS column in `keys list`; control plane tools `apis`,

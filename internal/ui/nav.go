@@ -24,6 +24,10 @@ var nav = []navSection{
 	{Label: "MCP Gateway", Items: []navItem{
 		{Key: "mcp", Label: "MCP servers", Icon: "packages", Path: "/mcp"},
 	}},
+	{Label: "API Gateway", Items: []navItem{
+		{Key: "apis", Label: "APIs", Icon: "providers", Path: "/apis"},
+		{Key: "connections", Label: "Connections", Icon: "creds", Path: "/connections"},
+	}},
 	{Label: "Observability", Items: []navItem{
 		{Key: "logs", Label: "Logs", Icon: "logs", Path: "/logs"},
 		{Key: "cost", Label: "Cost", Icon: "cost", Path: "/cost"},

@@ -31,7 +31,7 @@ the file is deleted then.
 
 [Dashboard, logs, cost, endpoints, MCP servers, playground, evals, keys,
 policies, prices, the config file editor, the audit trail and
-settings](ui-pages.md)
+settings](ui-pages.md), and [APIs and OAuth connections](ui-apis.md)
 — what each shows and does.
 
 ## Users

@@ -1,0 +1,42 @@
+{{/* OAuth connections. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn primary" href="{{link "/connections/new"}}">{{icon "plus" 14}}<span>Add connection</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "API Gateway" "Title" "Connections" "Desc" "OAuth tokens PromptGate holds for APIs and MCP servers — sealed, renewed before they expire, never shown." "Page" $p}}
+<div class="page-body stack">
+  {{with .Notice}}<div class="alert ok">{{.}}</div>{{end}}
+  {{with .Error}}<div class="alert err">{{.}}</div>{{end}}
+  <div class="card">
+    {{if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Connection</th><th>State</th><th>Expires</th><th>Used by</th><th></th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>{{if .Orphan}}<span class="mono">{{.Name}}</span>{{else if eq .Preset "discovered"}}<span class="mono">{{.Name}}</span>{{else}}<a class="mono" href="{{link "/connections/"}}{{.Name}}/edit">{{.Name}}</a>{{end}}
+          <div class="muted small">{{if .Title}}{{.Title}}{{else}}own endpoints{{end}}{{if .Machine}} · client credentials{{end}}</div></td>
+        <td><span class="chip {{if eq .State "connected"}}ok{{else if eq .State "needs reconnect"}}err{{else if eq .State "disabled"}}{{else}}warn{{end}}">{{.State}}</span>
+          {{with .Error}}<div class="muted small truncate">{{.}}</div>{{end}}{{if .Orphan}}<div class="muted small">not in the config — <code>promptgate oauth prune</code></div>{{end}}</td>
+        <td class="small mono">{{or .Expires "—"}}</td>
+        <td class="small">{{range .UsedBy}}<div>{{.}}</div>{{else}}<span class="muted">—</span>{{end}}</td>
+        <td class="row end">{{if not .Orphan}}{{if ne .State "disabled"}}
+          <form method="post" action="{{link "/connections/"}}{{.Name}}/connect">{{template "csrf" $p}}<button class="btn sm{{if ne .State "connected"}} primary{{end}}">{{if eq .State "connected"}}Reconnect{{else}}Connect{{end}}</button></form>
+          {{if eq .State "connected"}}
+          <form method="post" action="{{link "/connections/"}}{{.Name}}/refresh">{{template "csrf" $p}}<button class="btn sm">Renew</button></form>
+          <form method="post" action="{{link "/connections/"}}{{.Name}}/disconnect" data-confirm="Disconnect {{.Name}}?" data-confirm-tone="err" data-confirm-body="Its tokens are revoked where the provider supports it and forgotten; calls that need them fail until someone connects again." data-confirm-ok="Disconnect">{{template "csrf" $p}}<button class="btn sm">Disconnect</button></form>
+          {{end}}{{end}}{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else if not .Error}}
+    {{template "empty" dict "Title" "No connections yet" "Text" "Connect GitHub, Google, Salesforce or any OAuth provider once; APIs and MCP servers then send its token."}}
+    <div class="row center pad"><a class="btn primary" href="{{link "/connections/new"}}">{{icon "plus" 14}}<span>Add the first connection</span></a></div>
+    {{end}}
+  </div>
+  <div class="field-hint">Register this redirect URL with every OAuth app: <code>{{.Redirect}}</code> (<code>oauth.redirect_url</code>). MCP servers with <code>oauth: auto</code> register themselves and show as <code>mcp:&lt;server&gt;</code>.</div>
+</div>
+{{- end}}
+{{end}}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 )
 
 // MCPPanel lets the MCP pages show and steer the gateway's servers. The
@@ -84,6 +85,7 @@ type mcpServerPage struct {
 	ToolsError string // why they couldn't be loaded
 	Separator  string
 	Notice     string
+	Connection *oauth.Status // the OAuth connection's state, if the server uses one
 }
 
 func (u *UI) mcpServer(w http.ResponseWriter, r *http.Request, s *session) {
@@ -112,6 +114,19 @@ func (u *UI) mcpServer(w http.ResponseWriter, r *http.Request, s *session) {
 			for _, st := range u.opts.MCP.Status() { // the call connected it
 				if st.Name == name {
 					p.Status = st
+				}
+			}
+		}
+	}
+	if conn := sc.OAuth; conn != "" {
+		if conn == config.OAuthAuto {
+			conn = config.MCPConnection(name)
+		}
+		p.Connection = &oauth.Status{Name: conn, State: oauth.StateNotConnected}
+		if sts, err := u.oauthStatuses(r); err == nil {
+			for _, st := range sts {
+				if st.Name == conn {
+					p.Connection = &st
 				}
 			}
 		}

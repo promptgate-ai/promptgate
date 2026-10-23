@@ -131,6 +131,9 @@ tools.
   logs and to *What applies*. Its definition shows `${ENV}` references;
   literal header and env values are hidden.
 
+The [API Gateway's](api-gateway.md) pages — **APIs** and **Connections**
+— are described in [Web UI: APIs and connections](ui-apis.md).
+
 ## Playground
 
 **Playground** sends a request through the running gateway and shows the
@@ -170,8 +173,8 @@ Runs are real provider calls, made and logged as `ui:<user>`.
 **Keys** lists the `pg_` keys with what they may use, their end-user
 policy, when they were last used and today's requests and spend.
 
-- **New key** — a name, the providers, AI Gateway endpoints and MCP
-  servers it may use (none checked: all; single MCP tools as
+- **New key** — a name, the providers, AI Gateway endpoints, MCP
+  servers and APIs it may use (none checked: all; single MCP tools as
   `server/tool`), PromptGate's own MCP tools (`none`, `read`, `write`)
   and its end-user policy (`optional`, `required`, `ignore`). The key is shown **once**, with how to use it;
   only its SHA-256 hash is stored, so it can't be shown again.

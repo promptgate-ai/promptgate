@@ -1,0 +1,49 @@
+{{/* API Gateway APIs. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}<a class="btn primary" href="{{link "/apis/new"}}">{{icon "plus" 14}}<span>Add API</span></a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "API Gateway" "Title" "APIs" "Desc" (printf "HTTP APIs behind %s/<api>/… — credentials stay in PromptGate, every call is logged, limited and checked." .GatewayURL) "Page" $p}}
+<div class="page-body stack">
+  <div class="card">
+    {{if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>API</th><th>Credentials</th><th class="num">Calls today</th><th class="num">Errors</th><th class="num">p50</th><th></th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><a class="mono" href="{{link "/apis/"}}{{.Name}}">{{.Name}}</a><div class="muted small mono truncate">{{.URL}}</div></td>
+        <td class="small">{{.Auth}}</td>
+        <td class="num mono">{{.Requests}}</td>
+        <td class="num mono">{{.Errors}}</td>
+        <td class="num mono">{{if .Requests}}{{.P50}}{{else}}—{{end}}</td>
+        <td>{{if .Disabled}}<span class="chip warn">disabled</span>{{end}}{{if .Private}}<span class="chip">private</span>{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else}}
+    {{template "empty" dict "Title" "No APIs yet" "Text" "Put GitHub, Jira or an internal service behind the gateway: callers use their pg_ key, the API's own credential stays here."}}
+    <div class="row center pad"><a class="btn primary" href="{{link "/apis/new"}}">{{icon "plus" 14}}<span>Add the first API</span></a></div>
+    {{end}}
+  </div>
+  <div class="grid cols-2 align-start">
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">Call an API</h2></div>
+      <div class="pad stack">
+        <div class="small">With a pg_ key, the path below the API's name goes to its URL:</div>
+        {{template "code-block" (printf "curl -H \"Authorization: Bearer $PROMPTGATE_KEY\" \\\n  %s/<api>/<path>" .GatewayURL)}}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title grow">OAuth</h2></div>
+      <div class="pad stack small">
+        <div><strong>{{.Connected}}</strong> connections hold tokens — <a href="{{link "/connections"}}">connections</a></div>
+        <div class="field-hint">An API with <code>oauth: &lt;connection&gt;</code> sends that connection's token, renewed by PromptGate.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{{- end}}
+{{end}}

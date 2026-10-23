@@ -27,6 +27,12 @@
     <span class="chip">{{.Status.Transport}}</span>{{template "mcp-status" .Status}}
     {{if .Status.Version}}<span class="chip">{{.Status.Version}} · {{.Status.Era}}</span>{{end}}
   </div>
+  {{with .Connection}}
+  <div class="alert {{if eq .State "connected"}}ok{{else}}warn{{end}} row wrap">
+    <span class="grow">OAuth{{if eq .Preset "discovered"}} (discovered){{end}}: <strong class="mono">{{.Name}}</strong> {{.State}}{{with .Error}} — {{.}}{{end}}</span>
+    {{if ne .State "connected"}}<form method="post" action="{{link "/connections/"}}{{.Name}}/connect">{{template "csrf" $p}}<button class="btn sm primary">Connect</button></form>{{end}}
+  </div>
+  {{end}}
   {{if and .Status.Error (not .Status.Connected)}}<div class="alert err">{{.Status.Error}}</div>{{end}}
   <div class="card">
     <div class="card-head"><h2 class="card-title grow">Tools</h2>

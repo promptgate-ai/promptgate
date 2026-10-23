@@ -4,6 +4,7 @@
 package ui
 
 import (
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -22,6 +23,7 @@ type keyForm struct {
 	Name, Users, Error   string
 	Providers, Endpoints []choiceBox // all there are, those of the key checked
 	MCP                  []choiceBox // MCP servers (and endpoint), those of the key checked
+	APIs                 []choiceBox // API Gateway APIs, those of the key checked
 	MCPTools, Control    string      // single tools as server/tool, comma-separated; the control level
 	Row                  keyRow
 	GatewayURL, Secret   string // Secret: a new key, shown once
@@ -60,11 +62,14 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 	if snap.Config.MCP.EndpointTools() && len(endpoints) > 0 {
 		servers = append(servers, config.MCPEndpoints)
 	}
+	apis := slices.Sorted(maps.Keys(snap.Config.APIs))
 	f := keyForm{New: k == nil, Users: string(config.UsersOptional), GatewayURL: u.opts.GatewayURL,
-		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil), MCP: boxes(servers, nil), Control: string(config.ControlNone)}
+		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil), MCP: boxes(servers, nil), APIs: boxes(apis, nil),
+		Control: string(config.ControlNone)}
 	if k != nil {
 		f.Name, f.Users = k.Name, usersPolicy(k.Users)
 		f.Providers, f.Endpoints, f.MCP = boxes(providers, k.Providers), boxes(endpoints, k.Endpoints), boxes(servers, k.MCP)
+		f.APIs = boxes(apis, k.APIs)
 		var tools []string
 		for _, ref := range k.MCP {
 			if strings.Contains(ref, "/") {
@@ -144,7 +149,7 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 		name = r.PostFormValue("name")
 	}
 	k := config.Key{Name: name, Providers: r.PostForm["provider"], Endpoints: r.PostForm["endpoint"],
-		Users: config.UserPolicy(r.PostFormValue("users")), MCP: postedMCP(r), Control: config.ControlLevel(r.PostFormValue("control"))}
+		Users: config.UserPolicy(r.PostFormValue("users")), MCP: postedMCP(r), APIs: r.PostForm["api"], Control: config.ControlLevel(r.PostFormValue("control"))}
 	if k.Users == config.UsersOptional {
 		k.Users = "" // the default stays out of keys.yaml
 	}
