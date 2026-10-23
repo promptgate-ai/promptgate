@@ -47,8 +47,12 @@ func (m *Manager) Begin(ctx context.Context, name, owner, redirect string) (stri
 		q.Set("scope", s)
 	}
 	if *c.PKCE {
+		box, err := m.box()
+		if err != nil {
+			return "", err
+		}
 		verifier := random(32)
-		p.Verifier = m.o.Box.Seal([]byte(verifier), "oauth:pending:"+name)
+		p.Verifier = box.Seal([]byte(verifier), "oauth:pending:"+name)
 		sum := sha256.Sum256([]byte(verifier))
 		q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
 		q.Set("code_challenge_method", "S256")
@@ -102,7 +106,11 @@ func (m *Manager) Complete(ctx context.Context, cb Callback, owner string) (stri
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {cb.Code}, "redirect_uri": {p.Redirect}}
 	if len(p.Verifier) > 0 {
-		v, err := m.o.Box.Open(p.Verifier, "oauth:pending:"+p.Connection)
+		box, err := m.box()
+		if err != nil {
+			return p.Connection, err
+		}
+		v, err := box.Open(p.Verifier, "oauth:pending:"+p.Connection)
 		if err != nil {
 			return p.Connection, err
 		}

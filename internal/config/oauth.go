@@ -237,3 +237,30 @@ func localAddr(hostport string) string {
 	}
 	return net.JoinHostPort(host, port)
 }
+
+// APIURL is the API base of the connection's preset, tenant fields
+// filled in; "" without a preset.
+func (c OAuthConnection) APIURL() string {
+	p, ok := presets.Get(c.Preset)
+	if !ok || p.Check(c.Config) != nil {
+		return ""
+	}
+	return p.Resolve(c.Config).APIURL
+}
+
+// checkOAuthRef checks an oauth: reference of an API or MCP server: the
+// connection exists, and no static Authorization header competes.
+func (c *Config) checkOAuthRef(ref string, headers map[string]string) error {
+	if ref == "" {
+		return nil
+	}
+	if _, ok := c.OAuth.Connections[ref]; !ok {
+		return fmt.Errorf("oauth: unknown connection %q (oauth.connections)", ref)
+	}
+	for h := range headers {
+		if strings.EqualFold(h, "Authorization") {
+			return fmt.Errorf("oauth and an Authorization header exclude each other")
+		}
+	}
+	return nil
+}

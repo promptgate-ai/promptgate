@@ -18,7 +18,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // EnvKey holds the key as base64 (32 bytes); it wins over the key file.
@@ -91,42 +90,34 @@ func Load(dir string, getenv func(string) string) (*Box, error) {
 func create(path string) (*Box, error) {
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	// O_EXCL: two processes starting at once must not each write a key.
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, os.ErrExist) {
-		return waitFor(path)
-	}
+	// Written whole to a temporary file, then linked into place: the
+	// link fails when the key exists, so two processes starting at once
+	// agree on one key, and nobody ever reads a half-written file.
+	tmp, err := os.CreateTemp(dir, ".secret-*.key")
 	if err != nil {
 		return nil, err
 	}
-	_, err = f.WriteString(base64.StdEncoding.EncodeToString(key) + "\n")
-	if cerr := f.Close(); err == nil {
+	defer os.Remove(tmp.Name())
+	_, err = tmp.WriteString(base64.StdEncoding.EncodeToString(key) + "\n")
+	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), 0o600)
+	}
 	if err != nil {
-		_ = os.Remove(path)
+		return nil, err
+	}
+	if err := os.Link(tmp.Name(), path); errors.Is(err, os.ErrExist) {
+		return Load(dir, func(string) string { return "" })
+	} else if err != nil {
 		return nil, err
 	}
 	return New(key)
-}
-
-// waitFor reads a key file another process is writing right now.
-func waitFor(path string) (*Box, error) {
-	var err error
-	for range 50 {
-		var raw []byte
-		if raw, err = os.ReadFile(path); err == nil {
-			var key []byte
-			if key, err = decode(strings.TrimSpace(string(raw))); err == nil {
-				return New(key)
-			}
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return nil, fmt.Errorf("%s: %w", path, err)
 }
 
 func decode(s string) ([]byte, error) {

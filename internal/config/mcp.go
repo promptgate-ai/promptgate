@@ -78,6 +78,9 @@ type MCPServer struct {
 	// Headers go with every HTTP request, e.g. Authorization with a
 	// ${ENV} reference. Never logged.
 	Headers map[string]string `yaml:"headers,omitempty" json:"-"`
+	// OAuth names the connection (oauth.connections) whose access token
+	// goes to the server as Authorization.
+	OAuth string `yaml:"oauth,omitempty" json:"oauth,omitempty"`
 
 	Command string   `yaml:"command,omitempty" json:"command,omitempty"`
 	Args    []string `yaml:"args,omitempty" json:"args,omitempty"`
@@ -179,6 +182,9 @@ func (c *Config) validateMCP() []error {
 		for _, err := range m.Servers[name].validate() {
 			add("%s: %w", where, err)
 		}
+		if err := c.checkOAuthRef(m.Servers[name].OAuth, m.Servers[name].Headers); err != nil {
+			add("%s: %w", where, err)
+		}
 	}
 	errs = append(errs, c.validateMCPRefs()...)
 	return errs
@@ -205,8 +211,8 @@ func (s MCPServer) validate() []error {
 			}
 		}
 	default:
-		if len(s.Headers) > 0 {
-			add("headers are for remote servers (url); pass a program secrets via env")
+		if len(s.Headers) > 0 || s.OAuth != "" {
+			add("headers and oauth are for remote servers (url); pass a program secrets via env")
 		}
 		if s.Start != MCPStartLazy && s.Start != MCPStartEager {
 			add("start: %q is not one of lazy, eager", s.Start)

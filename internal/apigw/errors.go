@@ -24,6 +24,7 @@ const (
 	errResponseSize = "response_too_large"
 	errRateLimited  = "rate_limited"
 	errGuard        = "guardrail_blocked"
+	errOAuth        = "oauth_unavailable"
 )
 
 // errCanceled is logged when the caller went away before the answer.

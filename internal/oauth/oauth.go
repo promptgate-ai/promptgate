@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -43,12 +42,12 @@ const refreshEarly = time.Minute
 type Options struct {
 	Config func() *config.Config // the live config
 	Store  *store.OAuthStore
-	Box    *secretbox.Box
-	Log    *slog.Logger
-	Now    func() time.Time
-	// Dial overrides how token endpoints are reached (tests); default:
-	// through the SSRF guard of security.ssrf.
-	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// Box seals the tokens; LoadBox, when Box is nil, opens it on first
+	// use — so no key file is made before a connection is used.
+	Box     *secretbox.Box
+	LoadBox func() (*secretbox.Box, error)
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 // Manager hands out tokens. It is safe for concurrent use.
@@ -58,6 +57,21 @@ type Manager struct {
 	locks   map[string]*sync.Mutex // per connection: one refresh at a time
 	clients map[string]*http.Client
 	stale   map[string]string // connection → access token a 401 rejected
+	boxOnce sync.Once
+	boxErr  error
+}
+
+// box returns the secret box, opening it on first use.
+func (m *Manager) box() (*secretbox.Box, error) {
+	m.boxOnce.Do(func() {
+		if m.o.Box == nil && m.o.LoadBox != nil {
+			m.o.Box, m.boxErr = m.o.LoadBox()
+		}
+		if m.o.Box == nil && m.boxErr == nil {
+			m.boxErr = errors.New("oauth: no secret key")
+		}
+	})
+	return m.o.Box, m.boxErr
 }
 
 // New returns a manager.
@@ -142,7 +156,11 @@ func (m *Manager) current(ctx context.Context, name string) (Token, bool, error)
 	if row.State == store.TokenNeedsReconnect {
 		return Token{}, false, fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, row.Error)
 	}
-	access, err := m.o.Box.Open(row.Access, sealContext(name, "access"))
+	box, err := m.box()
+	if err != nil {
+		return Token{}, false, err
+	}
+	access, err := box.Open(row.Access, sealContext(name, "access"))
 	if err != nil {
 		return Token{}, false, m.unreadable(ctx, name, err)
 	}
@@ -178,3 +196,28 @@ func tokenType(t string) string {
 }
 
 func sealContext(name, field string) string { return "oauth:" + name + ":" + field }
+
+// Authorizer hands one connection's tokens to an upstream client.
+type Authorizer struct {
+	m    *Manager
+	name string
+}
+
+// For returns the authorizer of a connection.
+func (m *Manager) For(name string) Authorizer { return Authorizer{m: m, name: name} }
+
+// Authorization returns the current Authorization header value.
+func (a Authorizer) Authorization(ctx context.Context) (string, error) {
+	t, err := a.m.Token(ctx, a.name)
+	if err != nil {
+		return "", err
+	}
+	return t.Header(), nil
+}
+
+// Rejected marks a header value an upstream answered 401 to.
+func (a Authorizer) Rejected(value string) {
+	if _, access, ok := strings.Cut(value, " "); ok {
+		a.m.Invalidate(a.name, Token{Access: access})
+	}
+}

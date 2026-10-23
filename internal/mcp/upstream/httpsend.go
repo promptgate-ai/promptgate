@@ -46,23 +46,49 @@ func (c *HTTP) send(ctx context.Context, s *session, msg *mcp.Message, extra htt
 	if err != nil {
 		return reply{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.o.URL, bytes.NewReader(body))
+	post := func(auth string) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.o.URL, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		h := req.Header
+		c.headers(h, s)
+		for k, v := range extra {
+			h[k] = v
+		}
+		h.Set("Content-Type", "application/json")
+		h.Set("Accept", "application/json, text/event-stream")
+		if s.info.Era == mcp.EraModern {
+			mcp.SetHeaders(h, msg, s.info.Version)
+		}
+		if auth != "" {
+			h.Set("Authorization", auth)
+		}
+		res, err := c.o.Client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("mcp server unreachable: %w", err)
+		}
+		return res, nil
+	}
+	var auth string
+	if c.o.Auth != nil {
+		if auth, err = c.o.Auth.Authorization(ctx); err != nil {
+			return reply{}, fmt.Errorf("%w: %v", ErrUnauthorized, err)
+		}
+	}
+	res, err := post(auth)
 	if err != nil {
 		return reply{}, err
 	}
-	h := req.Header
-	c.headers(h, s)
-	for k, v := range extra {
-		h[k] = v
-	}
-	h.Set("Content-Type", "application/json")
-	h.Set("Accept", "application/json, text/event-stream")
-	if s.info.Era == mcp.EraModern {
-		mcp.SetHeaders(h, msg, s.info.Version)
-	}
-	res, err := c.o.Client.Do(req)
-	if err != nil {
-		return reply{}, fmt.Errorf("mcp server unreachable: %w", err)
+	if res.StatusCode == http.StatusUnauthorized && c.o.Auth != nil {
+		// The token was revoked or expired early: renew it once.
+		c.o.Auth.Rejected(auth)
+		if renewed, aerr := c.o.Auth.Authorization(ctx); aerr == nil && renewed != auth {
+			res.Body.Close()
+			if res, err = post(renewed); err != nil {
+				return reply{}, err
+			}
+		}
 	}
 	defer res.Body.Close()
 	r := reply{status: res.StatusCode, header: res.Header}

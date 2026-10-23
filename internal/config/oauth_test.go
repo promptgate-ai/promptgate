@@ -102,3 +102,29 @@ func TestOAuthRedirect(t *testing.T) {
 		t.Errorf("explicit = %s", got)
 	}
 }
+
+func TestOAuthRefs(t *testing.T) {
+	conns := "oauth:\n  connections:\n    gh: { preset: github, client_id: a }\n    z: { preset: zendesk, client_id: a, config: { subdomain: acme } }\n" +
+		"    raw: { client_id: a, token_url: https://a.example/t, authorize_url: https://a.example/a }\n"
+	cfg, _, err := Load(Options{Path: write(t, conns+"apis:\n  github: { oauth: gh }\n  zd: { oauth: z }\n  own: { oauth: gh, url: https://ghe.example.com/api/v3 }\n"+
+		"mcp:\n  servers:\n    jira: { url: https://mcp.example.com/mcp, oauth: raw }\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.APIs["github"].URL != "https://api.github.com" || cfg.APIs["zd"].URL != "https://acme.zendesk.com/api/v2" ||
+		cfg.APIs["own"].URL != "https://ghe.example.com/api/v3" || cfg.MCP.Servers["jira"].OAuth != "raw" {
+		t.Errorf("apis = %+v", cfg.APIs)
+	}
+	for want, body := range map[string]string{
+		`apis.x: oauth: unknown connection "nope"`:  "apis:\n  x: { url: https://a.example, oauth: nope }\n",
+		"oauth and an Authorization header exclude": conns + "apis:\n  x: { oauth: gh, headers: { set: { authorization: x } } }\n",
+		"apis.x: url": conns + "apis:\n  x: { oauth: raw }\n",
+		`mcp.servers.x: oauth: unknown connection "nope"`: "mcp:\n  servers:\n    x: { url: https://a.example/mcp, oauth: nope }\n",
+		"headers and oauth are for remote servers":        conns + "mcp:\n  servers:\n    x: { command: node, oauth: gh }\n",
+	} {
+		_, _, err := Load(Options{Path: write(t, body)})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", body, err, want)
+		}
+	}
+}

@@ -62,6 +62,7 @@ API's:
 | 413 | `request_too_large` | body over `max_request_bytes` |
 | 422 / 403 / 415 | `guardrail_blocked` | a [guardrail](#guardrails) refused the request, or can't read it |
 | 429 | `rate_limited` | over `limits.apis` (with `Retry-After`) |
+| 502 | `oauth_unavailable` | the API's OAuth connection has no token (not connected, needs a reconnect) |
 | 502 | `destination_blocked` | the [SSRF check](#ssrf-protection) refused the address |
 | 502 | `upstream_unreachable` / `response_too_large` / `guardrail_blocked` | no connection / answer over the cap / answer withheld |
 | 504 | `upstream_timeout` | no complete answer within `timeout` |
@@ -159,7 +160,8 @@ keys:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `url` | — | absolute `http(s)` base URL, without query, fragment or credentials |
+| `url` | the preset's API with `oauth` | absolute `http(s)` base URL, without query, fragment or credentials |
+| `oauth` | — | an [OAuth connection](oauth.md#using-a-connection) whose token goes as `Authorization`; not together with an `Authorization` header in `set` |
 | `methods` | all seven | allowed methods; others answer 405 |
 | `headers.forward` | all | caller headers passed on; `Content-Type` and `Content-Encoding` always are. Never: the caller's credentials (`Authorization`, `X-Api-Key`, `Api-Key`, `Cookie`), `Host`, `Proxy-*`, `X-Forwarded-*`, `Forwarded`, `X-Real-Ip`, `X-PromptGate-*`, the user id header and hop-by-hop headers |
 | `headers.block` | — | caller headers dropped |

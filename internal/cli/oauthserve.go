@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -32,14 +33,36 @@ func (a *App) openOAuth(live func() *config.Config, configPath, logPath string, 
 		}
 		dir = filepath.Dir(file)
 	}
-	box, err := secretbox.Load(dir, a.Getenv)
-	if err != nil {
-		return nil, nil, fmt.Errorf("oauth: %w", err)
-	}
 	st, err := store.OpenOAuth(logPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("oauth: %w", err)
 	}
-	m := oauth.New(oauth.Options{Config: live, Store: st, Box: box, Log: log})
+	m := oauth.New(oauth.Options{Config: live, Store: st, Log: log, LoadBox: func() (*secretbox.Box, error) {
+		box, err := secretbox.Load(dir, a.Getenv)
+		if err != nil {
+			return nil, fmt.Errorf("oauth: %w", err)
+		}
+		return box, nil
+	}})
 	return m, func() { _ = st.Close() }, nil
+}
+
+// cliExtras gives the MCP commands (servers, tools, call) what remote
+// servers need: the SSRF settings and, when a server uses OAuth, the
+// stored tokens. The returned func closes the token store.
+func (a *App) cliExtras(cfg *config.Config) (servers.Extras, func()) {
+	uses := false
+	for _, s := range cfg.MCP.Servers {
+		uses = uses || s.OAuth != ""
+	}
+	noop := func() {}
+	logPath, err := a.logPath(cfg)
+	if !uses || err != nil || logPath == "" {
+		return serverExtras(cfg, nil), noop
+	}
+	m, closeFn, err := a.openOAuth(func() *config.Config { return cfg }, a.configPath, logPath, slog.New(slog.DiscardHandler))
+	if err != nil {
+		return serverExtras(cfg, nil), noop
+	}
+	return serverExtras(cfg, m), closeFn
 }

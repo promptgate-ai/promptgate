@@ -10,13 +10,13 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/netguard"
 	"github.com/promptgate-ai/promptgate/internal/oauth/presets"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -103,11 +103,15 @@ func (m *Manager) post(ctx context.Context, c config.OAuthConnection, endpoint s
 // save seals and stores a token answer. A refresh answer without a
 // refresh token keeps the previous one (most providers don't rotate).
 func (m *Manager) save(ctx context.Context, name string, tr tokenResponse, previousRefresh []byte) (Token, error) {
+	box, err := m.box()
+	if err != nil {
+		return Token{}, err
+	}
 	now := m.o.Now()
 	row := store.OAuthToken{Connection: name, TokenType: tr.TokenType, Scope: tr.Scope, ObtainedAt: now,
-		Access: m.o.Box.Seal([]byte(tr.AccessToken), sealContext(name, "access")), Refresh: previousRefresh}
+		Access: box.Seal([]byte(tr.AccessToken), sealContext(name, "access")), Refresh: previousRefresh}
 	if tr.RefreshToken != "" {
-		row.Refresh = m.o.Box.Seal([]byte(tr.RefreshToken), sealContext(name, "refresh"))
+		row.Refresh = box.Seal([]byte(tr.RefreshToken), sealContext(name, "refresh"))
 	}
 	if secs := seconds(tr.ExpiresIn); secs > 0 {
 		row.ExpiresAt = now.Add(time.Duration(secs) * time.Second)
@@ -135,7 +139,11 @@ func (m *Manager) refresh(ctx context.Context, name string, c config.OAuthConnec
 	if len(row.Refresh) == 0 {
 		return m.reconnect(ctx, name, "the token expired and the provider gave no refresh token")
 	}
-	rt, err := m.o.Box.Open(row.Refresh, sealContext(name, "refresh"))
+	box, err := m.box()
+	if err != nil {
+		return Token{}, err
+	}
+	rt, err := box.Open(row.Refresh, sealContext(name, "refresh"))
 	if err != nil {
 		return Token{}, m.unreadable(ctx, name, err)
 	}
@@ -212,7 +220,8 @@ func (m *Manager) Disconnect(ctx context.Context, name string) error {
 		return err
 	}
 	var revokeErr error
-	if c, cerr := m.connection(name); cerr == nil && c.RevokeURL != "" {
+	box, berr := m.box()
+	if c, cerr := m.connection(name); cerr == nil && berr == nil && c.RevokeURL != "" {
 		for _, f := range []struct {
 			sealed []byte
 			hint   string
@@ -220,7 +229,7 @@ func (m *Manager) Disconnect(ctx context.Context, name string) error {
 			if len(f.sealed) == 0 {
 				continue
 			}
-			tok, err := m.o.Box.Open(f.sealed, sealContext(name, strings.TrimSuffix(f.hint, "_token")))
+			tok, err := box.Open(f.sealed, sealContext(name, strings.TrimSuffix(f.hint, "_token")))
 			if err != nil {
 				continue
 			}
@@ -275,12 +284,7 @@ func (m *Manager) client() *http.Client {
 	if c, ok := m.clients[id]; ok {
 		return c
 	}
-	dial := m.o.Dial
-	if dial == nil {
-		dial = ssrf.Guard(false).DialContext(&net.Dialer{Timeout: 10 * time.Second})
-	}
-	c := &http.Client{Timeout: 30 * time.Second,
-		Transport:     &http.Transport{DialContext: dial, Proxy: http.ProxyFromEnvironment, TLSHandshakeTimeout: 10 * time.Second},
+	c := &http.Client{Timeout: 30 * time.Second, Transport: netguard.Transport(ssrf.Guard(false)),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	m.clients[id] = c
 	return c

@@ -88,7 +88,7 @@ func TestMCPInvalid(t *testing.T) {
 		"url and command exclude each other":         "mcp:\n  servers:\n    x: { url: https://a/, command: node }\n",
 		"must be an absolute http(s) URL":            "mcp:\n  servers:\n    x: { url: ftp://a/ }\n",
 		"are for local programs":                     "mcp:\n  servers:\n    x: { url: https://a/, args: [a] }\n",
-		"headers are for remote servers":             "mcp:\n  servers:\n    x: { command: node, headers: { A: b } }\n",
+		"headers and oauth are for remote servers":   "mcp:\n  servers:\n    x: { command: node, headers: { A: b } }\n",
 		`start: "soon" is not one of lazy, eager`:    "mcp:\n  servers:\n    x: { command: node, start: soon }\n",
 		"is not a header name":                       "mcp:\n  servers:\n    x: { url: https://a/, headers: { \"A b\": c } }\n",
 		"is not a variable name":                     "mcp:\n  servers:\n    x: { command: node, env: { \"A=B\": c } }\n",

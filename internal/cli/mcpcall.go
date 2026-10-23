@@ -91,6 +91,9 @@ func (a *App) callTool(ctx context.Context, snap *snapshot.Snapshot, cfg config.
 	defer pool.Close()
 	set := servers.New(pool, nil)
 	defer set.Close()
+	extras, closeExtras := a.cliExtras(snap.Config)
+	defer closeExtras()
+	set.SetExtras(extras)
 	set.Apply(cfg)
 	gw := mcpgateway.New(mcpgateway.Options{Snapshot: func() *snapshot.Snapshot { return snap }, Servers: set,
 		GuardLLM: guardLLM(pool), Bridge: bridge})

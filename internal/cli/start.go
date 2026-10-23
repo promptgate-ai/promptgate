@@ -83,20 +83,20 @@ func (a *App) serve(ctx context.Context) error {
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets))
 	reloads := make(chan chan error)
-	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, configPath: l.path, logPath: out.logPath,
+	live := func() *config.Config { return srv.Current().Config }
+	tokens, closeOAuth, err := a.openOAuth(live, l.path, out.logPath, log)
+	if err != nil {
+		return err
+	}
+	defer closeOAuth() // last: the gateways below use it until they stop
+	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, configPath: l.path, logPath: out.logPath, tokens: tokens,
 		check:  func(files config.Overlay) error { return a.checkConfig(l.path, files) },
 		reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) }})
 	if err != nil {
 		return err
 	}
 	defer stopMCP() // runs after Serve has drained in-flight requests
-	live := func() *config.Config { return srv.Current().Config }
-	tokens, closeOAuth, err := a.openOAuth(live, l.path, out.logPath, log)
-	if err != nil {
-		return err
-	}
-	defer closeOAuth()
-	defer mountAPIs(srv, snap, log, out.observe)()
+	defer mountAPIs(srv, snap, log, out.observe, tokens)()
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {

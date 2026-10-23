@@ -43,11 +43,11 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `endpoints.<name>` | — | AI Gateway endpoints: `model`, `system`, `template`, typed `variables` or `input_schema`, `output_schema`, `output_retries`, `routes`, `sessions`, `cache`, `params`, `client_params`, `stream`, `disabled`, `mcp` (`false`: not an MCP tool) — see [endpoints](endpoints.md) |
 | `surfaces.ai_gateway.mount` | `/gw` | path prefix endpoints answer on (`/gw/<name>`); restart to apply |
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents reach the [MCP gateway](mcp.md); restart to apply |
-| `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
+| `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`, `oauth`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
 | `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server or an agent |
 | `mcp.endpoints` | `true` | serve the AI Gateway endpoints as MCP tools `endpoint__<slug>` — see [endpoint tools](mcp-endpoints.md) |
 | `surfaces.api_gateway.mount` | `/api` | where the [API Gateway](api-gateway.md) serves `<mount>/<api>/<path>`; restart to apply |
-| `apis.<name>` | — | HTTP APIs behind the API Gateway: `url`, `methods`, `headers.forward`/`block`/`set`, `timeout`, `max_request_bytes`, `max_response_bytes`, `query`, `retries`, `private`, `forwarded`, `disabled` — see [API Gateway](api-gateway.md) |
+| `apis.<name>` | — | HTTP APIs behind the API Gateway: `url`, `oauth`, `methods`, `headers.forward`/`block`/`set`, `timeout`, `max_request_bytes`, `max_response_bytes`, `query`, `retries`, `private`, `forwarded`, `disabled` — see [API Gateway](api-gateway.md) |
 | `security.ssrf.allow` / `security.ssrf.mcp` | `[]` / `false` | exceptions to the [SSRF check](api-gateway.md#ssrf-protection) (IPs, CIDRs, host names); apply it to remote MCP servers too |
 | `oauth.connections.<name>` | — | [OAuth connections](oauth.md): `preset`, `grant`, `client_id`, `client_secret`, `scopes`, `config`, `authorize_url`/`token_url`/`refresh_url`/`revoke_url`, `token_auth`, `pkce`, `params`, `disabled` |
 | `oauth.redirect_url` | web UI `/oauth/callback` | where providers send the browser back after consent |

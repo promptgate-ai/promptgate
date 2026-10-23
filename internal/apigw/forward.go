@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/netguard"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 )
 
 // retryable are the methods repeated after a failed attempt: repeating
@@ -56,7 +57,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 	var replay []byte // the whole body, read once: to repeat it or to inspect it
 	if hasBody {
 		body = http.MaxBytesReader(w, r.Body, api.MaxRequestBytes)
-		if attempts > 1 || content {
+		if attempts > 1 || content || api.OAuth != "" {
 			if replay, err = io.ReadAll(body); err != nil {
 				c.bodyError(w, err, api.MaxRequestBytes)
 				return
@@ -73,7 +74,32 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 	if content {
 		header.Set("Accept-Encoding", "identity") // an answer the guardrails can read
 	}
+	var tok oauth.Token
+	if api.OAuth != "" {
+		if tok, err = g.token(ctx, api.OAuth); err != nil {
+			c.err = err
+			c.fail(w, http.StatusBadGateway, errOAuth, "%v", err)
+			return
+		}
+		header.Set("Authorization", tok.Header())
+	}
 	client := g.clients.get(api, c.snap.Config.Security.SSRF, u)
+	send := func() (*http.Response, error) {
+		if replay != nil {
+			body = bytes.NewReader(replay)
+		}
+		req, err := http.NewRequestWithContext(ctx, r.Method, target, body)
+		if err != nil {
+			return nil, err
+		}
+		req.Header = header.Clone()
+		if replay != nil {
+			req.ContentLength = int64(len(replay))
+		} else if body != nil {
+			req.ContentLength = r.ContentLength
+		}
+		return client.Do(req)
+	}
 
 	var resp *http.Response
 	for n := 0; n < attempts; n++ {
@@ -83,27 +109,20 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 			case <-time.After(retryBackoff(n)):
 			}
 		}
-		if replay != nil {
-			body = bytes.NewReader(replay)
-		}
-		var req *http.Request
-		req, err = http.NewRequestWithContext(ctx, r.Method, target, body)
-		if err != nil {
-			break
-		}
-		req.Header = header.Clone()
-		if replay != nil {
-			req.ContentLength = int64(len(replay))
-		} else if body != nil {
-			req.ContentLength = r.ContentLength
-		}
-		resp, err = client.Do(req)
+		resp, err = send()
 		if !again(ctx, resp, err) || n == attempts-1 {
 			break
 		}
-		if resp != nil {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-			resp.Body.Close()
+		discard(resp)
+	}
+	// A 401 with an OAuth token: it was revoked or expired early. Renew
+	// it once and send again — when the body can be sent again.
+	if err == nil && resp.StatusCode == http.StatusUnauthorized && api.OAuth != "" && (replay != nil || !hasBody) {
+		g.opts.Tokens.Invalidate(api.OAuth, tok)
+		if renewed, terr := g.token(ctx, api.OAuth); terr == nil && renewed != tok {
+			discard(resp)
+			header.Set("Authorization", renewed.Header())
+			resp, err = send()
 		}
 	}
 	if err != nil {
@@ -156,6 +175,27 @@ func (c *call) inspected(w http.ResponseWriter, resp *http.Response, gd *guarded
 	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(out)
+}
+
+// discard drains and closes an answer that won't be used, so its
+// connection can be reused.
+func discard(resp *http.Response) {
+	if resp != nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		resp.Body.Close()
+	}
+}
+
+// token returns an OAuth connection's token for an API.
+func (g *Gateway) token(ctx context.Context, name string) (oauth.Token, error) {
+	if g.opts.Tokens == nil {
+		return oauth.Token{}, errors.New("OAuth connections need the request log (logging.store), which is off")
+	}
+	t, err := g.opts.Tokens.Token(ctx, name)
+	if errors.Is(err, oauth.ErrNotConnected) || errors.Is(err, oauth.ErrNeedsReconnect) {
+		err = fmt.Errorf("%w — connect it with: promptgate oauth connect %s", err, name)
+	}
+	return t, err
 }
 
 // compressed reports a Content-Encoding other than identity.

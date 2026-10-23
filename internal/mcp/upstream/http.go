@@ -36,6 +36,17 @@ type HTTPOptions struct {
 	// Client is the pooled HTTP client; nil = one that never follows
 	// redirects (credentials must not travel to another host).
 	Client *http.Client
+	// Auth supplies an OAuth Authorization header per request; nil for
+	// none (or a static one in Headers).
+	Auth Authorizer
+}
+
+// Authorizer supplies the Authorization header of an OAuth connection:
+// a current token, renewed once when the server rejects it.
+type Authorizer interface {
+	Authorization(ctx context.Context) (string, error)
+	// Rejected reports a value the server answered 401 to.
+	Rejected(value string)
 }
 
 // HTTP is a Streamable HTTP connection to one server, either era.

@@ -14,6 +14,8 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/mcp/control"
 	mcpgateway "github.com/promptgate-ai/promptgate/internal/mcp/gateway"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
+	"github.com/promptgate-ai/promptgate/internal/mcp/upstream"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/server"
@@ -28,6 +30,16 @@ type mcpMount struct {
 	configPath, logPath string // logPath: "" with logging.store off
 	check               func(config.Overlay) error
 	reload              func(context.Context) error
+	tokens              *oauth.Manager // nil: OAuth unavailable
+}
+
+// serverExtras is what remote MCP servers need beyond their entries.
+func serverExtras(cfg *config.Config, tokens *oauth.Manager) servers.Extras {
+	x := servers.Extras{SSRF: cfg.Security.SSRF}
+	if tokens != nil {
+		x.OAuth = func(conn string) upstream.Authorizer { return tokens.For(conn) }
+	}
+	return x
 }
 
 // mountMCP serves the MCP gateway on surfaces.mcp_gateway.mount and
@@ -46,6 +58,7 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		ctl.Audit = acc.Audit
 	}
 	set := servers.New(srv.Pool(), log)
+	set.SetExtras(serverExtras(snap.Config, m.tokens))
 	set.Apply(snap.Config.MCP)
 	gw = mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe,
 		GuardLLM: guardLLM(srv.Pool()),
@@ -54,7 +67,10 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		Bridge:  mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount),
 		Control: control.New(ctl)})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
-	srv.OnReload(func(next *snapshot.Snapshot) { set.Apply(next.Config.MCP) })
+	srv.OnReload(func(next *snapshot.Snapshot) {
+		set.SetExtras(serverExtras(next.Config, m.tokens))
+		set.Apply(next.Config.MCP)
+	})
 	if len(snap.Config.MCP.Servers) > 0 && snap.Keys.Len() == 0 {
 		log.Warn("the MCP gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")
 	}

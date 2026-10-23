@@ -62,6 +62,8 @@ type Set struct {
 	log     *slog.Logger
 	mu      sync.RWMutex
 	servers map[string]*entry
+	extras  Extras
+	guarded map[string]*http.Client // SSRF-checked clients, per origin and allowlist
 }
 
 type entry struct {
@@ -75,7 +77,7 @@ func New(clients Clients, log *slog.Logger) *Set {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Set{clients: clients, log: log, servers: map[string]*entry{}}
+	return &Set{clients: clients, log: log, servers: map[string]*entry{}, guarded: map[string]*http.Client{}}
 }
 
 // Apply brings the set in line with cfg. Eager programs are started in
@@ -125,14 +127,13 @@ func (s *Set) open(name string, sc config.MCPServer, maxBytes int64) upstream.Co
 	for k, v := range sc.Headers {
 		h.Set(k, v)
 	}
-	var client *http.Client
-	if s.clients != nil {
-		if u, err := url.Parse(sc.URL); err == nil {
-			client = s.clients.Client(u.Scheme + "://" + u.Host)
-		}
+	origin := ""
+	if u, err := url.Parse(sc.URL); err == nil {
+		origin = u.Scheme + "://" + u.Host
 	}
+	client, auth := s.remote(sc, origin)
 	return upstream.NewHTTP(upstream.HTTPOptions{URL: sc.URL, Headers: h, Timeout: sc.Timeout.Std(),
-		MaxBytes: maxBytes, Client: client})
+		MaxBytes: maxBytes, Client: client, Auth: auth})
 }
 
 // Restart closes a server's connection — a local program stops — and

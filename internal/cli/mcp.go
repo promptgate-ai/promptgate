@@ -47,7 +47,8 @@ type probe struct {
 
 // probeServers connects to the named servers (all when names is empty)
 // in parallel and lists their tools.
-func (a *App) probeServers(ctx context.Context, cfg config.MCP, names []string, timeout time.Duration) ([]probe, error) {
+func (a *App) probeServers(ctx context.Context, full *config.Config, names []string, timeout time.Duration) ([]probe, error) {
+	cfg := full.MCP
 	if len(names) > 0 {
 		keep := map[string]config.MCPServer{}
 		for _, n := range names {
@@ -61,6 +62,9 @@ func (a *App) probeServers(ctx context.Context, cfg config.MCP, names []string, 
 	}
 	set := servers.New(proxy.NewPool(), nil)
 	defer set.Close()
+	extras, closeExtras := a.cliExtras(full)
+	defer closeExtras()
+	set.SetExtras(extras)
 	set.Apply(cfg)
 	all := set.All()
 	out := make([]probe, len(all))
@@ -99,7 +103,7 @@ func newMCPServersCommand(app *App) *cobra.Command {
 				_, err := fmt.Fprintln(app.Out, "No MCP servers configured — add them under mcp.servers (see docs/mcp.md).")
 				return err
 			}
-			ps, err := app.probeServers(cmd.Context(), l.cfg.MCP, nil, timeout)
+			ps, err := app.probeServers(cmd.Context(), l.cfg, nil, timeout)
 			if err != nil {
 				return err
 			}
@@ -193,7 +197,7 @@ func newMCPToolsCommand(app *App) *cobra.Command {
 			}
 			var ps []probe
 			if len(args) == 0 || args[0] != config.MCPEndpoints {
-				if ps, err = app.probeServers(cmd.Context(), l.cfg.MCP, args, timeout); err != nil {
+				if ps, err = app.probeServers(cmd.Context(), l.cfg, args, timeout); err != nil {
 					return err
 				}
 			}

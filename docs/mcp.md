@@ -95,6 +95,7 @@ mcp:
 |---|---|---|
 | `url` | — | a remote server's MCP endpoint (Streamable HTTP) |
 | `headers` | — | sent with every request, e.g. `Authorization`; use `${ENV}` references, values are never logged |
+| `oauth` | — | an [OAuth connection](oauth.md#using-a-connection) whose token goes as `Authorization`, renewed by PromptGate (not with an `Authorization` header); `security.ssrf.mcp: true` puts remote servers behind the [SSRF check](api-gateway.md#ssrf-protection) |
 | `command`, `args` | — | a local program PromptGate starts and talks to over stdin/stdout |
 | `env` | — | the program's environment — see [Local programs](#local-programs) |
 | `dir` | PromptGate's | working directory of the program |

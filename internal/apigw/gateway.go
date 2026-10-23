@@ -9,6 +9,7 @@
 package apigw
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
@@ -23,6 +24,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/identity"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -37,9 +39,18 @@ type Options struct {
 	// Observe receives one event per request (the request log, console
 	// and metrics); may be nil.
 	Observe event.Observer
+	// Tokens hands out OAuth connections' tokens; nil when the request
+	// log (where they live) is off.
+	Tokens Tokens
 	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
 	// nil leaves them to their failure policy.
 	GuardLLM func(*snapshot.Snapshot) guard.LLM
+}
+
+// Tokens is what the gateway needs of the OAuth manager.
+type Tokens interface {
+	Token(ctx context.Context, name string) (oauth.Token, error)
+	Invalidate(name string, rejected oauth.Token)
 }
 
 // Gateway serves the API Gateway mount. It is safe for concurrent use.

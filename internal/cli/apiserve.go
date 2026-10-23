@@ -8,6 +8,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/apigw"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -15,8 +16,12 @@ import (
 // mountAPIs serves the API Gateway on surfaces.api_gateway.mount. It
 // reads apis from the live snapshot, so APIs added by a reload answer
 // at once; the mount itself needs a restart.
-func mountAPIs(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, observe event.Observer) (stop func()) {
-	gw := apigw.New(apigw.Options{Snapshot: srv.Current, Log: log, Observe: observe, GuardLLM: guardLLM(srv.Pool())})
+func mountAPIs(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, observe event.Observer, tokens *oauth.Manager) (stop func()) {
+	o := apigw.Options{Snapshot: srv.Current, Log: log, Observe: observe, GuardLLM: guardLLM(srv.Pool())}
+	if tokens != nil { // a nil *Manager in the interface would not be nil
+		o.Tokens = tokens
+	}
+	gw := apigw.New(o)
 	srv.Mount(snap.Config.Surfaces.APIGateway.Mount, gw)
 	if snap.Config.APIsOn() && snap.Keys.Len() == 0 {
 		log.Warn("the API Gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")

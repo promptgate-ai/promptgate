@@ -38,6 +38,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refresh token or the secret key changed; RFC 7009 revocation on
   `oauth disconnect`; `oauth list`, `refresh`, `prune`; token
   endpoints reached through the SSRF check, never following redirects.
+- OAuth connections in use: `apis.<name>.oauth` and
+  `mcp.servers.<name>.oauth` send the connection's token as
+  `Authorization` (never the caller's), renew it once and resend after
+  a 401 (API request bodies are kept for that); an API's `url` defaults
+  to its preset's API; without a token the API Gateway answers 502
+  `oauth_unavailable` with the command to run. `promptgate mcp
+  servers|tools|call` use the stored tokens too.
+- `security.ssrf.mcp: true` checks remote MCP servers' addresses; a
+  changed SSRF setting reconnects them at once.
 - Guardrails on API Gateway bodies: global rules, `guardrails.apis.<api>`,
   then the key's; requests read as role `assistant`, answers as role
   `tool`; JSON (every string value) and text bodies, binary bodies and
@@ -70,6 +79,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The secret key file is created only when an OAuth connection first
+  needs it, written whole and linked into place — concurrent first
+  starts agree on one key and never read a half-written file.
 - Surface mounts are checked pairwise for overlaps (three surfaces now).
 
 ## [0.7.0] - 2026-10-21

@@ -190,7 +190,8 @@ func tokenWithBadRefresh(t *testing.T, e *env) store.OAuthToken {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row.Refresh = e.m.o.Box.Seal([]byte("voided"), sealContext("app", "refresh"))
+	box, _ := e.m.box()
+	row.Refresh = box.Seal([]byte("voided"), sealContext("app", "refresh"))
 	return row
 }
 

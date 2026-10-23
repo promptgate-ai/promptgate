@@ -34,6 +34,7 @@ type harness struct {
 	got         []seen
 	answer      http.HandlerFunc // the upstream's answer; default 200 "ok"
 	events      []event.Event
+	gw          *Gateway
 }
 
 // logged returns the events observed so far.
@@ -109,6 +110,7 @@ func newHarness(t *testing.T, mutate ...func(h *harness, c *config.Config)) *har
 		h.mu.Unlock()
 	}})
 	t.Cleanup(gw.Close)
+	h.gw = gw
 	mux := http.NewServeMux()
 	mux.Handle(cfg.Surfaces.APIGateway.Mount+"/", gw)
 	srv := httptest.NewServer(mux)

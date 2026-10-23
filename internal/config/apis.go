@@ -24,8 +24,12 @@ const (
 // API is one HTTP API behind the API Gateway, served on
 // <mount>/<name>/<path>: the path below the name is joined to URL.
 type API struct {
-	// URL is the base every request goes to, e.g. https://api.github.com.
+	// URL is the base every request goes to, e.g. https://api.github.com;
+	// with an OAuth connection of a preset it defaults to the preset's API.
 	URL string `yaml:"url" json:"url"`
+	// OAuth names the connection (oauth.connections) whose access token
+	// goes upstream as Authorization.
+	OAuth string `yaml:"oauth,omitempty" json:"oauth,omitempty"`
 	// Methods allowed; empty allows GET, HEAD, POST, PUT, PATCH, DELETE
 	// and OPTIONS.
 	Methods []string   `yaml:"methods,omitempty" json:"methods,omitempty"`
@@ -93,6 +97,9 @@ func (c *Config) APIsOn() bool { return len(c.APIs) > 0 }
 
 func (c *Config) applyAPIDefaults() {
 	for name, a := range c.APIs {
+		if a.URL == "" && a.OAuth != "" {
+			a.URL = c.OAuth.Connections[a.OAuth].APIURL()
+		}
 		if a.Timeout == 0 {
 			a.Timeout = DefaultAPITimeout
 		}
@@ -119,7 +126,11 @@ func (c *Config) validateAPIs() []error {
 		if !mcpServerName.MatchString(name) {
 			errs = append(errs, fmt.Errorf("%s: name must be lowercase letters, digits or '-' (max 32)", where))
 		}
-		for _, err := range c.APIs[name].validate() {
+		a := c.APIs[name]
+		for _, err := range a.validate() {
+			errs = append(errs, fmt.Errorf("%s: %w", where, err))
+		}
+		if err := c.checkOAuthRef(a.OAuth, a.Headers.Set); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", where, err))
 		}
 	}

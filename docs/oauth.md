@@ -80,6 +80,25 @@ checked. Token endpoints are reached through the
 [SSRF check](api-gateway.md#ssrf-protection) and never follow
 redirects.
 
+## Using a connection
+
+```yaml
+apis:
+  github: { oauth: github }                  # url defaults to the preset's API: https://api.github.com
+  zendesk: { oauth: zendesk }                # https://acme.zendesk.com/api/v2
+mcp:
+  servers:
+    jira: { url: https://mcp.example.com/mcp, oauth: jira }
+```
+
+The connection's access token goes upstream as `Authorization` on every
+call; whatever the caller sent as `Authorization` never does. When the
+upstream answers 401, PromptGate renews the token once and sends the
+request again (an API request's body is kept for that). A connection
+without a token answers 502 `oauth_unavailable` with what to do —
+`promptgate oauth connect <name>`. An `oauth` reference and a static
+`Authorization` header exclude each other.
+
 ## Tokens over time
 
 - **Renewal:** a token is renewed a minute before it expires, by the
