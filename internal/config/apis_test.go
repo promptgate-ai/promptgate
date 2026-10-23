@@ -87,6 +87,7 @@ func TestAPIInvalid(t *testing.T) {
 		`security.ssrf.allow: "bad host!"`:        "security:\n  ssrf: { allow: [\"bad host!\"] }\n",
 		"overlaps surfaces.ai_gateway.mount":      "surfaces:\n  api_gateway: { mount: /gw/api }\n",
 		`limits.apis.ghost: unknown API "ghost"`:  "limits:\n  apis: { ghost: 1/s }\n",
+		`guardrails.apis.ghost: unknown API`:      "guardrails:\n  apis:\n    ghost: { secrets: {} }\n",
 		"overlaps surfaces.mcp_gateway.mount":     "surfaces:\n  api_gateway: { mount: /mcp }\n",
 		"overlaps surfaces.api_gateway.mount":     "ui:\n  mount: /api/ui\n",
 		"surfaces.api_gateway.mount: \"/v1/api\"": "surfaces:\n  api_gateway: { mount: /v1/api }\n",

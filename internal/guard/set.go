@@ -203,3 +203,8 @@ func (s *Set) Guards() []Guard {
 	}
 	return s.guards
 }
+
+// Content reports whether some guard reads content; without one only
+// the request guards (ip_allowlist, time_window) run, and a caller
+// needn't read a body to inspect it.
+func (s *Set) Content() bool { return s != nil && s.content }

@@ -23,6 +23,7 @@ const (
 	errTimeout      = "upstream_timeout"
 	errResponseSize = "response_too_large"
 	errRateLimited  = "rate_limited"
+	errGuard        = "guardrail_blocked"
 )
 
 // errCanceled is logged when the caller went away before the answer.

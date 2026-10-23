@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   streams, request/response caps, redirects passed back unfollowed,
   retries for idempotent methods, `X-PromptGate-Request-Id`, one error
   shape; APIs reload live.
+- Guardrails on API Gateway bodies: global rules, `guardrails.apis.<api>`,
+  then the key's; requests read as role `assistant`, answers as role
+  `tool`; JSON (every string value) and text bodies, binary bodies and
+  event streams pass uninspected; redaction restored in the answer;
+  blocks answer 422 (request) or 502 (answer withheld), compressed text
+  bodies the guards can't read are refused (415 / 502);
+  `ip_allowlist` and `time_window` apply to every call. The web UI's
+  guardrails page has the new scope.
 - API Gateway requests in the request log (surface `api`: API as
   provider, method as model, path without query as route; refused
   requests too), `logs --surface api`, `stats --by api|method`

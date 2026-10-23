@@ -114,7 +114,8 @@ field**:
 
 Calls through the [MCP gateway](mcp.md#guardrails) layer the global
 rules, `guardrails.mcp.<server>` and the key's; aliases and endpoints
-don't apply to them.
+don't apply to them. Calls through the [API Gateway](api-gateway.md#guardrails)
+layer the global rules, `guardrails.apis.<api>` and the key's.
 
 A list such as `words` is replaced, not extended. A scope can switch a
 guard off (`enabled: false`) or on with its own settings. Guardrails

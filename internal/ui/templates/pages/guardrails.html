@@ -10,7 +10,7 @@
     <div class="row wrap">{{$cur := .Scope}}{{range .Overrides}}<a class="chip link{{if eq .Label $.Data.Label}} accent{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}</div>
     <form method="get" action="{{link "/policies/guardrails"}}" class="row wrap" data-scope-form>
       <span class="field-hint">Override for</span>
-      <select name="kind" aria-label="Scope">{{range (list "models" "endpoints" "mcp" "keys")}}<option>{{.}}</option>{{end}}</select>
+      <select name="kind" aria-label="Scope">{{range (list "models" "endpoints" "mcp" "apis" "keys")}}<option>{{.}}</option>{{end}}</select>
       <input class="input mono narrow-input" name="name" list="guard-names" placeholder="name" aria-label="Name">
       <datalist id="guard-names">{{range $k, $v := .Names}}{{range $v}}{{if ne . "*"}}<option value="{{.}}">{{end}}{{end}}{{end}}</datalist>
       <button class="btn sm">Open</button>

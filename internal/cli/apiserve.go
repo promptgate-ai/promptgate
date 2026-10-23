@@ -16,7 +16,7 @@ import (
 // reads apis from the live snapshot, so APIs added by a reload answer
 // at once; the mount itself needs a restart.
 func mountAPIs(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, observe event.Observer) (stop func()) {
-	gw := apigw.New(apigw.Options{Snapshot: srv.Current, Log: log, Observe: observe})
+	gw := apigw.New(apigw.Options{Snapshot: srv.Current, Log: log, Observe: observe, GuardLLM: guardLLM(srv.Pool())})
 	srv.Mount(snap.Config.Surfaces.APIGateway.Mount, gw)
 	if snap.Config.APIsOn() && snap.Keys.Len() == 0 {
 		log.Warn("the API Gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")

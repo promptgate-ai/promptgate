@@ -27,6 +27,7 @@ type Guards struct {
 	global *guard.Set
 	sets   sync.Map // alias + "\x00" + endpoint + "\x00" + key → *guard.Set
 	mcp    sync.Map // server + "\x00" + key → *guard.Set
+	apis   sync.Map // API + "\x00" + key → *guard.Set
 }
 
 // Empty reports whether no guardrail is configured: the stage is skipped.
@@ -70,6 +71,11 @@ func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error)
 	for name, rules := range cfg.MCP {
 		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
 			return nil, fmt.Errorf("guardrails.mcp.%s.%w", name, err)
+		}
+	}
+	for name, rules := range cfg.APIs {
+		if _, err := build(config.Merge(cfg.Rules, rules)); err != nil {
+			return nil, fmt.Errorf("guardrails.apis.%s.%w", name, err)
 		}
 	}
 	return g, nil
@@ -130,5 +136,28 @@ func (g *Guards) ForMCP(server, key string) (*guard.Set, error) {
 		return nil, err
 	}
 	g.mcp.Store(id, s)
+	return s, nil
+}
+
+// ForAPI returns the guards for a call through the API Gateway: the
+// global rules, overridden by the API's (guardrails.apis), then the
+// pg_ key's. Cached per combination like For.
+func (g *Guards) ForAPI(api, key string) (*guard.Set, error) {
+	if g == nil {
+		return nil, nil
+	}
+	a, k := g.cfg.APIs[api], g.cfg.Keys[key]
+	if a == nil && k == nil {
+		return g.global, nil
+	}
+	id := api + "\x00" + key
+	if s, ok := g.apis.Load(id); ok {
+		return s.(*guard.Set), nil
+	}
+	s, err := guard.Build(config.Merge(g.cfg.Rules, a, k))
+	if err != nil {
+		return nil, err
+	}
+	g.apis.Store(id, s)
 	return s, nil
 }

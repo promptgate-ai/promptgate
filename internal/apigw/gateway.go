@@ -21,6 +21,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
@@ -36,6 +37,9 @@ type Options struct {
 	// Observe receives one event per request (the request log, console
 	// and metrics); may be nil.
 	Observe event.Observer
+	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
+	// nil leaves them to their failure policy.
+	GuardLLM func(*snapshot.Snapshot) guard.LLM
 }
 
 // Gateway serves the API Gateway mount. It is safe for concurrent use.
@@ -65,6 +69,10 @@ type call struct {
 	start time.Time
 	ttfb  time.Duration // until the API's answer headers
 	err   error         // what the log shows; nil when the API answered
+	// guard, saved and drySaved are what the guardrails found, both
+	// directions, and what the token saver removed.
+	guard           string
+	saved, drySaved int64
 }
 
 // ServeHTTP answers <mount>/<api>/<path>.

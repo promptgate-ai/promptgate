@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,30 +33,49 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 		c.fail(w, http.StatusRequestEntityTooLarge, errTooLarge, "request body larger than %d bytes", api.MaxRequestBytes)
 		return
 	}
+	gd, err := g.guards(r, c)
+	if err != nil {
+		c.fail(w, http.StatusInternalServerError, errGuard, "guardrail configuration error: %v", err)
+		return
+	}
+	content := gd != nil && gd.set.Content()
+	hasBody := r.Body != nil && r.Body != http.NoBody
+	if content && hasBody && compressed(r.Header) && kindOf(withoutEncoding(r.Header), nil) != bodyOpaque {
+		c.fail(w, http.StatusUnsupportedMediaType, errGuard, "a compressed request body can't be inspected by the guardrails — send it uncompressed")
+		return
+	}
 	u, _ := url.Parse(target) // checked by joinTarget
 	ctx, cancel := context.WithTimeout(r.Context(), api.Timeout.Std())
 	defer cancel()
 
 	attempts := 1
-	var body io.Reader = http.MaxBytesReader(w, r.Body, api.MaxRequestBytes)
-	var replay []byte
 	if api.Retries > 0 && slices.Contains(retryable, r.Method) {
-		// Repeating needs the body again: read it once, within the cap.
-		b, err := io.ReadAll(body)
-		if err != nil {
-			c.bodyError(w, err, api.MaxRequestBytes)
+		attempts = 1 + api.Retries
+	}
+	var body io.Reader
+	var replay []byte // the whole body, read once: to repeat it or to inspect it
+	if hasBody {
+		body = http.MaxBytesReader(w, r.Body, api.MaxRequestBytes)
+		if attempts > 1 || content {
+			if replay, err = io.ReadAll(body); err != nil {
+				c.bodyError(w, err, api.MaxRequestBytes)
+				return
+			}
+		}
+	}
+	if gd != nil {
+		var ok bool
+		if replay, ok = gd.request(w, c, r.Header, replay); !ok {
 			return
 		}
-		replay, attempts = b, 1+api.Retries
-	}
-	if r.ContentLength == 0 && r.Body == http.NoBody {
-		body = nil
 	}
 	header := c.outHeaders(r)
+	if content {
+		header.Set("Accept-Encoding", "identity") // an answer the guardrails can read
+	}
 	client := g.clients.get(api, c.snap.Config.Security.SSRF, u)
 
 	var resp *http.Response
-	var err error
 	for n := 0; n < attempts; n++ {
 		if n > 0 {
 			select {
@@ -96,12 +116,56 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 		c.fail(w, http.StatusBadGateway, errResponseSize, "the API's answer is larger than %d bytes", api.MaxResponseBytes)
 		return
 	}
+	if gd != nil && r.Method != http.MethodHead && (content || gd.vault != nil) {
+		if content && compressed(resp.Header) && kindOf(withoutEncoding(resp.Header), nil) != bodyOpaque {
+			c.fail(w, http.StatusBadGateway, errGuard, "the API sent a compressed answer the guardrails can't read")
+			return
+		}
+		if inspectable(resp.Header) {
+			c.inspected(w, resp, gd)
+			return
+		}
+	}
 	copyResponseHeaders(w.Header(), resp.Header)
 	w.WriteHeader(resp.StatusCode)
 	if r.Method == http.MethodHead {
 		return
 	}
 	c.stream(w, resp, api.MaxResponseBytes)
+}
+
+// inspected reads the whole answer, runs the guardrails over it and
+// sends what they leave.
+func (c *call) inspected(w http.ResponseWriter, resp *http.Response, gd *guarded) {
+	limit := c.api.MaxResponseBytes
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	switch {
+	case err != nil:
+		c.fail(w, http.StatusBadGateway, errUpstream, "the API broke off its answer")
+		return
+	case int64(len(b)) > limit:
+		c.fail(w, http.StatusBadGateway, errResponseSize, "the API's answer is larger than %d bytes", limit)
+		return
+	}
+	out, blocked := gd.answer(c, resp.Header, b)
+	if blocked != "" {
+		c.fail(w, http.StatusBadGateway, errGuard, "%s", blocked)
+		return
+	}
+	copyResponseHeaders(w.Header(), resp.Header)
+	w.Header().Set("Content-Length", strconv.Itoa(len(out)))
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(out)
+}
+
+// compressed reports a Content-Encoding other than identity.
+func compressed(h http.Header) bool {
+	enc := h.Get("Content-Encoding")
+	return enc != "" && !strings.EqualFold(enc, "identity")
+}
+
+func withoutEncoding(h http.Header) http.Header {
+	return http.Header{"Content-Type": h.Values("Content-Type")}
 }
 
 // again reports whether an attempt failed in a way worth repeating: no

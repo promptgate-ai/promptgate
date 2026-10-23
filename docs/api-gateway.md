@@ -60,10 +60,47 @@ API's:
 | 405 | `method_not_allowed` | method not in `methods` (with `Allow`) |
 | 400 | `bad_request` | path escapes the base, invalid user id |
 | 413 | `request_too_large` | body over `max_request_bytes` |
+| 422 / 403 / 415 | `guardrail_blocked` | a [guardrail](#guardrails) refused the request, or can't read it |
 | 429 | `rate_limited` | over `limits.apis` (with `Retry-After`) |
 | 502 | `destination_blocked` | the [SSRF check](#ssrf-protection) refused the address |
-| 502 | `upstream_unreachable` / `response_too_large` | no connection / answer over the cap |
+| 502 | `upstream_unreachable` / `response_too_large` / `guardrail_blocked` | no connection / answer over the cap / answer withheld |
 | 504 | `upstream_timeout` | no complete answer within `timeout` |
+
+## Guardrails
+
+API calls run through the same [guardrails](guardrails.md) as model and
+MCP traffic: the global rules, overridden by `guardrails.apis.<api>`,
+then by the key's. What the caller sends counts as content of role
+`assistant` (an agent wrote it, like MCP tool arguments), what the API
+answers as role `tool` — prompt injection reads answers only with
+`roles: [user, tool]`.
+
+```yaml
+guardrails:
+  secrets: { action: block }            # every API call's request body too
+  apis:
+    github:
+      prompt_injection: { roles: [user, tool] }   # issue texts written by strangers
+      pii: { action: redact }           # the API sees [[EMAIL_001]], the caller its address
+```
+
+- **Which bodies:** JSON (every string value), text (`text/*`, XML,
+  form data, NDJSON, GraphQL; a body without `Content-Type` when it is
+  UTF-8). Binary bodies (`application/octet-stream`, images, …) and
+  event streams pass without content inspection; `ip_allowlist` and
+  `time_window` apply to every call.
+- **Requests** are read whole when a content guard applies. A block
+  answers 422 (`guardrail_blocked`, or the guard's own status:
+  `ip_allowlist` and `time_window` answer 403); a compressed text body
+  answers 415 — it can't be read, so it isn't passed blind.
+- **Answers** are read whole when a content guard applies or the
+  request had redactions: PromptGate asks the API for
+  `Accept-Encoding: identity`, masks what the guards mask, puts
+  redacted values back and sends the result with its new
+  `Content-Length`. A blocked answer is withheld with 502
+  (`guardrail_blocked` — the caller did nothing wrong); a compressed
+  text answer the guards can't read is withheld too.
+- Findings go to the log row's guard column, like everywhere else.
 
 ## Logs, stats, limits and metrics
 

@@ -123,6 +123,11 @@ func (c *Config) validateAPIs() []error {
 			errs = append(errs, fmt.Errorf("%s: %w", where, err))
 		}
 	}
+	for _, ref := range sortedKeys(c.Guardrails.APIs) {
+		if _, ok := c.APIs[ref]; !ok {
+			errs = append(errs, fmt.Errorf("guardrails.apis.%s: unknown API %q", ref, ref))
+		}
+	}
 	for _, ref := range sortedKeys(c.Limits.APIs) {
 		if _, ok := c.APIs[ref]; !ok && ref != AnyLimit {
 			errs = append(errs, fmt.Errorf("limits.apis.%s: unknown API %q", ref, ref))
