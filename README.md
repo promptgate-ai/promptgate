@@ -21,7 +21,7 @@ promptgate mcp setup claude-code --write                     # MCP: tools throug
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -48,6 +48,11 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   tools, PromptGate itself is an MCP server for keys that may steer it,
   and `promptgate mcp import` / `setup` / `connect` move Claude Code,
   Cursor, Codex and Claude Desktop over ([MCP gateway](docs/mcp.md)).
+- **API Gateway** — plain HTTP APIs behind `pg_` keys on
+  `/api/<name>/…`: the API's credential lives only in PromptGate, header
+  policies, streaming both ways, body caps, retries, and an SSRF check
+  at dial time that DNS rebinding can't get past
+  ([API Gateway](docs/api-gateway.md)).
 - **Guardrails** — keywords, length, a secret scanner (PromptGate rules
   plus 221 gitleaks formats), a PII filter (e-mail, phone, IBAN, card,
   SSN, IP with checksums; names and addresses via a model you choose)

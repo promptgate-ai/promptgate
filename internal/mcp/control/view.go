@@ -72,7 +72,8 @@ func configView(_ context.Context, c *Control, _ Caller, args jsontext.Value) (a
 		"budgets":          asYAML(cfg.Budgets),
 		"guardrails":       asYAML(cfg.Guardrails),
 		"mounts": map[string]string{"ai_gateway": cfg.Surfaces.AIGateway.Mount, "mcp_gateway": cfg.Surfaces.MCPGateway.Mount,
-			"ui": cfg.UI.Mount},
+			"api_gateway": cfg.Surfaces.APIGateway.Mount,
+			"ui":          cfg.UI.Mount},
 	}, nil
 }
 

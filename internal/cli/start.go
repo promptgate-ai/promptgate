@@ -90,6 +90,7 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer stopMCP() // runs after Serve has drained in-flight requests
+	defer mountAPIs(srv, snap, log)()
 
 	ln, err := net.Listen("tcp", l.cfg.Server.Listen)
 	if err != nil {
@@ -198,6 +199,9 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
 	if n := len(snap.Config.MCP.Servers); n > 0 {
 		fmt.Fprintf(a.Out, "  MCP gateway       http://%s%s (%d servers)\n", addr, snap.Config.Surfaces.MCPGateway.Mount, n)
+	}
+	if n := len(snap.Config.APIs); n > 0 {
+		fmt.Fprintf(a.Out, "  API gateway       http://%s%s/<api>/… (%d APIs)\n", addr, snap.Config.Surfaces.APIGateway.Mount, n)
 	}
 	if web.url != "" {
 		fmt.Fprintf(a.Out, "  web UI            %s\n", web.url)

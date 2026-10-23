@@ -1,0 +1,24 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package cli
+
+import (
+	"log/slog"
+
+	"github.com/promptgate-ai/promptgate/internal/apigw"
+	"github.com/promptgate-ai/promptgate/internal/server"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
+)
+
+// mountAPIs serves the API Gateway on surfaces.api_gateway.mount. It
+// reads apis from the live snapshot, so APIs added by a reload answer
+// at once; the mount itself needs a restart.
+func mountAPIs(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger) (stop func()) {
+	gw := apigw.New(apigw.Options{Snapshot: srv.Current, Log: log})
+	srv.Mount(snap.Config.Surfaces.APIGateway.Mount, gw)
+	if snap.Config.APIsOn() && snap.Keys.Len() == 0 {
+		log.Warn("the API Gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")
+	}
+	return gw.Close
+}

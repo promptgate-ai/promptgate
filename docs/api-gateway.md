@@ -11,6 +11,59 @@ client ──▶ PromptGate /api/github/repos/acme/app ──▶ https://api.git
            (pg_ key)                                  (Authorization from PromptGate)
 ```
 
+## Calling an API
+
+```sh
+promptgate keys create ci            # the API Gateway accepts only pg_ keys
+curl -H "Authorization: Bearer pg_…" http://127.0.0.1:7878/api/github/repos/acme/app/issues?state=open
+```
+
+`/api/github/repos/acme/app/issues?state=open` goes to
+`https://api.github.com/repos/acme/app/issues?state=open`: the path below
+the API's name is joined to its `url`, the query string is kept. The key
+may also come as `X-Api-Key` or `Api-Key`; it never reaches the API.
+
+- **Paths:** encoded slashes stay encoded (`group%2Fproject` for
+  GitLab), but no segment may climb above the base path — `..`,
+  `%2e%2e`, `.%2E`, `..%2f`, `..\` and NUL bytes answer 400.
+- **Bodies** stream in both directions; event streams
+  (`text/event-stream`) and answers of unknown length are flushed as
+  they arrive. A request body over `max_request_bytes` answers 413; an
+  answer over `max_response_bytes` answers 502 when its length is known
+  and is cut off when it isn't.
+- **Answers** of the API pass through unchanged — status, body and
+  headers — except hop-by-hop headers and those that would act on
+  PromptGate's own origin or confuse the caller about its key:
+  `Set-Cookie`, `Strict-Transport-Security`, `Public-Key-Pins`,
+  `Alt-Svc`, `WWW-Authenticate`. Redirects are passed back, never
+  followed.
+- **Retries** (`retries: n`) repeat `GET`, `HEAD`, `OPTIONS`, `PUT` and
+  `DELETE` after a connection error or a 502, 503 or 504, with a short
+  pause; the body is read once and sent again. `POST` and `PATCH` are
+  never repeated. A refused destination or a timeout of the whole call
+  isn't either.
+- Every answer carries `X-PromptGate-Request-Id` (`req_…`), also
+  available to the API as `{{ request_id }}`.
+
+PromptGate's own errors use one shape, so they can't be mistaken for the
+API's:
+
+```json
+{"error": {"type": "forbidden", "message": "key \"ci\" may not call API \"billing\""}}
+```
+
+| Status | `type` | When |
+|---|---|---|
+| 401 | `unauthorized` | no or unknown `pg_` key |
+| 403 | `forbidden` | the key's `apis` list doesn't name the API |
+| 404 | `not_found` | unknown or disabled API |
+| 405 | `method_not_allowed` | method not in `methods` (with `Allow`) |
+| 400 | `bad_request` | path escapes the base, invalid user id |
+| 413 | `request_too_large` | body over `max_request_bytes` |
+| 502 | `destination_blocked` | the [SSRF check](#ssrf-protection) refused the address |
+| 502 | `upstream_unreachable` / `response_too_large` | no connection / answer over the cap |
+| 504 | `upstream_timeout` | no complete answer within `timeout` |
+
 ## Configuration
 
 ```yaml
@@ -43,18 +96,20 @@ keys:
 |---|---|---|
 | `url` | — | absolute `http(s)` base URL, without query, fragment or credentials |
 | `methods` | all seven | allowed methods; others answer 405 |
-| `headers.forward` | all | caller headers passed on; `Authorization`, `Cookie`, `Host`, `Proxy-*` and hop-by-hop headers never are |
+| `headers.forward` | all | caller headers passed on; `Content-Type` and `Content-Encoding` always are. Never: the caller's credentials (`Authorization`, `X-Api-Key`, `Api-Key`, `Cookie`), `Host`, `Proxy-*`, `X-Forwarded-*`, `Forwarded`, `X-Real-Ip`, `X-PromptGate-*`, the user id header and hop-by-hop headers |
 | `headers.block` | — | caller headers dropped |
-| `headers.set` | — | headers added or overridden; `${ENV}` and the placeholders `{{ key }}`, `{{ user }}`, `{{ request_id }}`; never logged or shown |
+| `headers.set` | — | headers added or overridden; `${ENV}` and the placeholders `{{ key }}` (key name), `{{ user }}` (the [end user](users.md) as the log keeps it: the id, or its hash with `users.log: hashed`) and `{{ request_id }}`; never logged or shown |
 | `timeout` | `30s` | one call up to the end of the response |
 | `max_request_bytes` / `max_response_bytes` | 10 MiB / 100 MiB | body caps in both directions |
 | `query` | `keep` | `drop` sends no query string upstream |
 | `retries` | `0` | repeats `GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE` after a connection error, 502, 503 or 504 |
 | `private` | `false` | allow a private, loopback or link-local destination |
-| `forwarded` | `false` | add `X-Forwarded-For` and `X-Forwarded-Proto` |
+| `forwarded` | `false` | add `X-Forwarded-For` (the caller, behind `server.trusted_proxies` too) and `X-Forwarded-Proto` |
 | `disabled` | `false` | keep the entry, answer 404 |
 
-Names are lowercase letters, digits and `-` (max 32). Header values are
+Without a `User-Agent` from the caller none is sent. Names are lowercase
+letters, digits and `-` (max 32). `apis` reload live; a changed mount
+needs a restart. Header values are
 checked on load: control characters (CR, LF) and unknown placeholders
 are refused, and so are headers the gateway sets itself (`Host`,
 `Content-Length`, `Transfer-Encoding`, `Connection`, …).

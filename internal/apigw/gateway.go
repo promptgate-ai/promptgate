@@ -1,0 +1,160 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package apigw is the API Gateway surface: plain HTTP APIs behind
+// PromptGate keys. A request to <mount>/<api>/<path> goes to the API's
+// base URL joined with <path>; the caller's credentials stay behind,
+// the API's own (static headers or an OAuth connection) are added, and
+// bodies stream through in both directions.
+package apigw
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/promptgate-ai/promptgate/internal/auth"
+	"github.com/promptgate-ai/promptgate/internal/clientip"
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/identity"
+	"github.com/promptgate-ai/promptgate/internal/snapshot"
+)
+
+// HeaderRequestID names every API Gateway answer.
+const HeaderRequestID = "X-PromptGate-Request-Id"
+
+// Options wire the gateway to the live config.
+type Options struct {
+	Snapshot func() *snapshot.Snapshot
+	Log      *slog.Logger
+}
+
+// Gateway serves the API Gateway mount. It is safe for concurrent use.
+type Gateway struct {
+	opts    Options
+	clients *clients
+}
+
+// New returns a gateway; mount it on surfaces.api_gateway.mount.
+func New(o Options) *Gateway {
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	return &Gateway{opts: o, clients: newClients()}
+}
+
+// call is one request on its way through the gateway.
+type call struct {
+	snap  *snapshot.Snapshot
+	name  string
+	api   config.API
+	key   *auth.Key
+	user  identity.User
+	id    string // request id
+	rest  string // escaped path below the API name: "" or "/…"
+	start time.Time
+}
+
+// ServeHTTP answers <mount>/<api>/<path>.
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	snap := g.opts.Snapshot()
+	c := &call{snap: snap, id: newRequestID(), start: time.Now()}
+	w.Header().Set(HeaderRequestID, c.id)
+	mount := snap.Config.Surfaces.APIGateway.Mount
+	below, ok := strings.CutPrefix(r.URL.EscapedPath(), mount+"/")
+	if !ok {
+		fail(w, http.StatusNotFound, errNotFound, "no API here: use %s/<api>/<path>", mount)
+		return
+	}
+	c.name, c.rest = below, ""
+	if i := strings.IndexByte(below, '/'); i >= 0 {
+		c.name, c.rest = below[:i], below[i:]
+	}
+	api, ok := snap.Config.APIs[c.name]
+	if !ok || api.Disabled {
+		fail(w, http.StatusNotFound, errNotFound, "unknown API %q", c.name)
+		return
+	}
+	c.api = api
+	if c.key, ok = snap.Keys.Lookup(credential(r)); !ok {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="PromptGate"`)
+		fail(w, http.StatusUnauthorized, errUnauthorized, "send a PromptGate key (pg_…) as Authorization: Bearer")
+		return
+	}
+	if !c.key.AllowsAPI(c.name) {
+		fail(w, http.StatusForbidden, errForbidden, "key %q may not call API %q", c.key.Name, c.name)
+		return
+	}
+	user, err := snap.Users.From(r.Header, nil, snap.Users.Policy(c.key))
+	if err != nil {
+		fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
+		return
+	}
+	c.user = user
+	if !allowsMethod(api, r.Method) {
+		w.Header().Set("Allow", strings.Join(methods(api), ", "))
+		fail(w, http.StatusMethodNotAllowed, errMethod, "%s is not allowed for API %q", r.Method, c.name)
+		return
+	}
+	target, err := joinTarget(api, c.rest, r.URL.RawQuery)
+	if err != nil {
+		fail(w, http.StatusBadRequest, errBadRequest, "%s", err)
+		return
+	}
+	g.forward(w, r, c, target)
+}
+
+// credential reads a pg_ key; the API Gateway has no provider keys to
+// pass through, so it accepts pg_ keys in every auth mode.
+func credential(r *http.Request) string {
+	if c := auth.Credential(r.Header); strings.HasPrefix(c, auth.KeyPrefix) {
+		return c
+	}
+	return ""
+}
+
+func methods(api config.API) []string {
+	if len(api.Methods) == 0 {
+		return config.APIMethods
+	}
+	return api.Methods
+}
+
+func allowsMethod(api config.API, m string) bool { return slices.Contains(methods(api), m) }
+
+// clientIP is the caller's address for X-Forwarded-For.
+func (c *call) clientIP(r *http.Request) string {
+	if a := clientip.From(r, c.snap.TrustedProxies); a.IsValid() {
+		return a.String()
+	}
+	return ""
+}
+
+// vars fills {{ key }}, {{ user }} and {{ request_id }}. The user is
+// in the form the request log keeps: the id, or its hash with
+// users.log: hashed. Writing {{ user }} is the decision to send it, so
+// users.forward (the providers' own user fields) doesn't apply.
+func (c *call) vars(name string) string {
+	switch name {
+	case "key":
+		return c.key.Name
+	case "user":
+		return c.snap.Users.Logged(c.user)
+	case "request_id":
+		return c.id
+	}
+	return ""
+}
+
+func newRequestID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return "req_" + hex.EncodeToString(b[:])
+}
+
+// Close drops idle upstream connections.
+func (g *Gateway) Close() { g.clients.close() }

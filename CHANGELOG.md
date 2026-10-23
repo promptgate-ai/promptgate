@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- API Gateway (`internal/apigw`) on `surfaces.api_gateway.mount`:
+  `/api/<name>/<path>` goes to the API's `url` joined with `<path>`,
+  `pg_` keys only (`keys[].apis`), the caller's credentials,
+  `X-Forwarded-*` and `X-PromptGate-*` headers never reach the API;
+  traversal in any encoding refused (encoded slashes kept), method
+  allowlist, streaming in both directions with flushing for event
+  streams, request/response caps, redirects passed back unfollowed,
+  retries for idempotent methods, `X-PromptGate-Request-Id`, one error
+  shape; APIs reload live.
 - API Gateway configuration: `apis.<name>` (`url`, `methods`, header
   policy `forward`/`block`/`set` with `${ENV}` and `{{ key }}`,
   `{{ user }}`, `{{ request_id }}`, timeouts, body caps, `query`,

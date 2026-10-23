@@ -52,8 +52,9 @@ type API struct {
 }
 
 // APIHeaders shapes the request headers sent upstream. Hop-by-hop
-// headers, Host, Authorization, Cookie and Proxy-* from the caller are
-// never forwarded.
+// headers, Host, the caller's credentials (Authorization, X-Api-Key,
+// Api-Key, Cookie), Proxy-*, X-Forwarded-* and X-PromptGate-* headers
+// are never forwarded.
 type APIHeaders struct {
 	// Forward is an allowlist of caller headers; empty forwards all but
 	// the blocked ones.
@@ -79,7 +80,7 @@ var APIMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTI
 var APIPlaceholders = []string{"key", "user", "request_id"}
 
 // apiNeverForwarded are caller headers no setting forwards.
-var apiNeverForwarded = []string{"authorization", "cookie", "host", "proxy-authorization", "proxy-connection"}
+var apiNeverForwarded = []string{"authorization", "x-api-key", "api-key", "cookie", "host", "proxy-authorization", "proxy-connection"}
 
 // apiNotSettable are headers the gateway itself controls.
 var apiNotSettable = []string{"host", "content-length", "transfer-encoding", "connection", "te", "trailer",
@@ -199,3 +200,7 @@ func APIHeaderValue(v string, vars func(name string) string) string {
 		return vars(apiPlaceholder.FindStringSubmatch(m)[1])
 	})
 }
+
+// APINeverForwarded reports whether a caller header is never passed on,
+// whatever headers.forward says.
+func APINeverForwarded(lower string) bool { return slices.Contains(apiNeverForwarded, lower) }
