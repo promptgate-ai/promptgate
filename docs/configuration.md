@@ -49,6 +49,8 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `surfaces.api_gateway.mount` | `/api` | where the [API Gateway](api-gateway.md) serves `<mount>/<api>/<path>`; restart to apply |
 | `apis.<name>` | — | HTTP APIs behind the API Gateway: `url`, `methods`, `headers.forward`/`block`/`set`, `timeout`, `max_request_bytes`, `max_response_bytes`, `query`, `retries`, `private`, `forwarded`, `disabled` — see [API Gateway](api-gateway.md) |
 | `security.ssrf.allow` / `security.ssrf.mcp` | `[]` / `false` | exceptions to the [SSRF check](api-gateway.md#ssrf-protection) (IPs, CIDRs, host names); apply it to remote MCP servers too |
+| `oauth.connections.<name>` | — | [OAuth connections](oauth.md): `preset`, `grant`, `client_id`, `client_secret`, `scopes`, `config`, `authorize_url`/`token_url`/`refresh_url`/`revoke_url`, `token_auth`, `pkce`, `params`, `disabled` |
+| `oauth.redirect_url` | web UI `/oauth/callback` | where providers send the browser back after consent |
 | `sessions.max` | `10000` | [endpoint sessions](endpoint-sessions.md) kept in memory; the least recently used go first; restart to apply |
 | `cache.max_bytes` | `67108864` (64 MiB) | memory for the [endpoint answer cache](endpoints.md#cache); restart to apply |
 | `anomalies.enabled` | `true` | compare each endpoint's last five minutes with its past week — see [anomaly alerts](anomalies.md); needs the request log |

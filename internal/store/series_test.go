@@ -82,7 +82,7 @@ func TestDailyBackfillsFromRollups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = w.db.Exec(`DROP TABLE daily; DROP TABLE mcp_rollups; DROP TABLE api_rollups; ALTER TABLE requests DROP COLUMN surface; PRAGMA user_version = 11`)
+	_, _ = w.db.Exec(`DROP TABLE daily; DROP TABLE mcp_rollups; DROP TABLE api_rollups; DROP TABLE oauth_tokens; DROP TABLE oauth_pending; ALTER TABLE requests DROP COLUMN surface; PRAGMA user_version = 11`)
 	_ = w.Close()
 	w, err = Open(path, Options{}) // migrates again
 	if err != nil {

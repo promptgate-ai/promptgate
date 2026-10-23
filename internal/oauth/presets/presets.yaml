@@ -1,0 +1,298 @@
+# OAuth presets: the providers' endpoints and quirks, so a connection
+# needs only a client id, a secret and — for per-tenant providers — the
+# tenant's name. {field} placeholders are filled from a connection's
+# config and checked against the field's pattern.
+#
+# Defaults: pkce true (S256; providers that don't know it ignore it),
+# token_auth post (client_secret_post), scope_separator " ".
+# revoke_url is set only where the provider follows RFC 7009.
+
+google:
+  title: Google
+  category: productivity
+  authorize_url: https://accounts.google.com/o/oauth2/v2/auth
+  token_url: https://oauth2.googleapis.com/token
+  revoke_url: https://oauth2.googleapis.com/revoke
+  scopes: [openid, email, profile]
+  params: { access_type: offline, prompt: consent }   # without them Google sends no refresh token
+  docs: https://developers.google.com/identity/protocols/oauth2/web-server
+  api_url: https://www.googleapis.com
+github:
+  title: GitHub
+  category: developer
+  authorize_url: https://github.com/login/oauth/authorize
+  token_url: https://github.com/login/oauth/access_token
+  scopes: ["read:user", repo]
+  docs: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+  api_url: https://api.github.com
+slack:
+  title: Slack
+  category: communication
+  authorize_url: https://slack.com/oauth/v2/authorize
+  token_url: https://slack.com/api/oauth.v2.access
+  scopes: ["chat:write", "channels:read"]
+  scope_separator: ","
+  docs: https://api.slack.com/authentication/oauth-v2
+  api_url: https://slack.com/api
+microsoft:
+  title: Microsoft (any account)
+  category: productivity
+  authorize_url: https://login.microsoftonline.com/common/oauth2/v2.0/authorize
+  token_url: https://login.microsoftonline.com/common/oauth2/v2.0/token
+  scopes: [openid, profile, email, offline_access, User.Read]
+  docs: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
+  api_url: https://graph.microsoft.com/v1.0
+notion:
+  title: Notion
+  category: productivity
+  authorize_url: https://api.notion.com/v1/oauth/authorize
+  token_url: https://api.notion.com/v1/oauth/token
+  token_auth: basic
+  params: { owner: user }
+  docs: https://developers.notion.com/docs/authorization
+  api_url: https://api.notion.com/v1
+discord:
+  title: Discord
+  category: communication
+  authorize_url: https://discord.com/oauth2/authorize
+  token_url: https://discord.com/api/oauth2/token
+  revoke_url: https://discord.com/api/oauth2/token/revoke
+  scopes: [identify]
+  docs: https://discord.com/developers/docs/topics/oauth2
+  api_url: https://discord.com/api
+gitlab:
+  title: GitLab
+  category: developer
+  authorize_url: https://gitlab.com/oauth/authorize
+  token_url: https://gitlab.com/oauth/token
+  revoke_url: https://gitlab.com/oauth/revoke
+  scopes: [read_api, read_user]
+  docs: https://docs.gitlab.com/ee/api/oauth2.html
+  api_url: https://gitlab.com/api/v4
+bitbucket:
+  title: Bitbucket
+  category: developer
+  authorize_url: https://bitbucket.org/site/oauth2/authorize
+  token_url: https://bitbucket.org/site/oauth2/access_token
+  token_auth: basic
+  scopes: [account]
+  docs: https://developer.atlassian.com/cloud/bitbucket/oauth-2/
+  api_url: https://api.bitbucket.org/2.0
+linear:
+  title: Linear
+  category: developer
+  authorize_url: https://linear.app/oauth/authorize
+  token_url: https://api.linear.app/oauth/token
+  revoke_url: https://api.linear.app/oauth/revoke
+  scopes: [read]
+  scope_separator: ","
+  docs: https://developers.linear.app/docs/oauth/authentication
+  api_url: https://api.linear.app
+asana:
+  title: Asana
+  category: productivity
+  authorize_url: https://app.asana.com/-/oauth_authorize
+  token_url: https://app.asana.com/-/oauth_token
+  revoke_url: https://app.asana.com/-/oauth_revoke
+  scopes: [default]
+  docs: https://developers.asana.com/docs/oauth
+  api_url: https://app.asana.com/api/1.0
+linkedin:
+  title: LinkedIn
+  category: communication
+  authorize_url: https://www.linkedin.com/oauth/v2/authorization
+  token_url: https://www.linkedin.com/oauth/v2/accessToken
+  scopes: [openid, profile, email]
+  docs: https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
+  api_url: https://api.linkedin.com
+hubspot:
+  title: HubSpot
+  category: crm
+  authorize_url: https://app.hubspot.com/oauth/authorize
+  token_url: https://api.hubapi.com/oauth/v1/token
+  scopes: [oauth, crm.objects.contacts.read]
+  docs: https://developers.hubspot.com/docs/api/oauth-quickstart-guide
+  api_url: https://api.hubapi.com
+figma:
+  title: Figma
+  category: design
+  authorize_url: https://www.figma.com/oauth
+  token_url: https://api.figma.com/v1/oauth/token
+  refresh_url: https://api.figma.com/v1/oauth/refresh
+  token_auth: basic
+  scopes: ["files:read"]
+  docs: https://www.figma.com/developers/api#oauth2
+  api_url: https://api.figma.com/v1
+airtable:
+  title: Airtable
+  category: productivity
+  authorize_url: https://airtable.com/oauth2/v1/authorize
+  token_url: https://airtable.com/oauth2/v1/token
+  token_auth: basic
+  scopes: ["data.records:read", "schema.bases:read"]
+  docs: https://airtable.com/developers/web/api/oauth-reference
+  api_url: https://api.airtable.com/v0
+stripe:
+  title: Stripe Connect
+  category: payments
+  authorize_url: https://connect.stripe.com/oauth/authorize
+  token_url: https://connect.stripe.com/oauth/token
+  pkce: false
+  scopes: [read_only]
+  docs: https://docs.stripe.com/connect/oauth-reference
+  api_url: https://api.stripe.com/v1
+calendly:
+  title: Calendly
+  category: productivity
+  authorize_url: https://auth.calendly.com/oauth/authorize
+  token_url: https://auth.calendly.com/oauth/token
+  revoke_url: https://auth.calendly.com/oauth/revoke
+  scopes: [default]
+  docs: https://developer.calendly.com/api-docs/
+  api_url: https://api.calendly.com
+zoom:
+  title: Zoom
+  category: communication
+  authorize_url: https://zoom.us/oauth/authorize
+  token_url: https://zoom.us/oauth/token
+  revoke_url: https://zoom.us/oauth/revoke
+  token_auth: basic
+  scopes: ["meeting:read", "user:read"]
+  docs: https://developers.zoom.us/docs/integrations/oauth/
+  api_url: https://api.zoom.us/v2
+dropbox:
+  title: Dropbox
+  category: storage
+  authorize_url: https://www.dropbox.com/oauth2/authorize
+  token_url: https://api.dropboxapi.com/oauth2/token
+  scopes: [files.metadata.read, files.content.read]
+  params: { token_access_type: offline }   # without it Dropbox sends no refresh token
+  docs: https://developers.dropbox.com/oauth-guide
+  api_url: https://api.dropboxapi.com/2
+
+# Per tenant: the URLs name the customer's own instance.
+zendesk:
+  title: Zendesk
+  category: support
+  authorize_url: https://{subdomain}.zendesk.com/oauth/authorizations/new
+  token_url: https://{subdomain}.zendesk.com/oauth/tokens
+  scopes: [read]
+  fields:
+    subdomain: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.zendesk.com" }
+  docs: https://support.zendesk.com/hc/en-us/articles/4408845965210
+  api_url: https://{subdomain}.zendesk.com/api/v2
+salesforce:
+  title: Salesforce
+  category: crm
+  authorize_url: https://{instance}.my.salesforce.com/services/oauth2/authorize
+  token_url: https://{instance}.my.salesforce.com/services/oauth2/token
+  revoke_url: https://{instance}.my.salesforce.com/services/oauth2/revoke
+  scopes: [api, refresh_token, offline_access]
+  fields:
+    instance: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.my.salesforce.com" }
+  docs: https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm
+  api_url: https://{instance}.my.salesforce.com/services/data
+shopify:
+  title: Shopify
+  category: commerce
+  authorize_url: https://{shop}.myshopify.com/admin/oauth/authorize
+  token_url: https://{shop}.myshopify.com/admin/oauth/access_token
+  scopes: [read_products, read_orders]
+  scope_separator: ","
+  fields:
+    shop: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.myshopify.com" }
+  docs: https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/authorization-code-grant
+  api_url: https://{shop}.myshopify.com/admin/api
+gitlab-self-hosted:
+  title: GitLab (self-hosted)
+  category: developer
+  authorize_url: https://{domain}/oauth/authorize
+  token_url: https://{domain}/oauth/token
+  revoke_url: https://{domain}/oauth/revoke
+  scopes: [read_api, read_user]
+  fields:
+    domain: { pattern: "^[a-z0-9][a-z0-9.-]{0,252}[a-z0-9]$", hint: "gitlab.example.com" }
+  docs: https://docs.gitlab.com/ee/api/oauth2.html
+  api_url: https://{domain}/api/v4
+microsoft-tenant:
+  title: Microsoft (one tenant)
+  category: productivity
+  authorize_url: https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/authorize
+  token_url: https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token
+  scopes: [openid, profile, email, offline_access, User.Read]
+  fields:
+    tenant_id: { pattern: "^[A-Za-z0-9.-]{1,200}$", hint: "a tenant id or domain such as contoso.onmicrosoft.com" }
+  docs: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
+  api_url: https://graph.microsoft.com/v1.0
+servicenow:
+  title: ServiceNow
+  category: support
+  authorize_url: https://{instance}.service-now.com/oauth_auth.do
+  token_url: https://{instance}.service-now.com/oauth_token.do
+  scopes: [useraccount]
+  fields:
+    instance: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.service-now.com" }
+  docs: https://docs.servicenow.com/csh?topicname=c_OAuthApplications
+  api_url: https://{instance}.service-now.com/api
+mailchimp:
+  title: Mailchimp
+  category: marketing
+  authorize_url: https://login.mailchimp.com/oauth2/authorize
+  token_url: https://login.mailchimp.com/oauth2/token
+  pkce: false
+  fields:
+    dc: { pattern: "^[a-z]{1,4}[0-9]{1,3}$", hint: "the data center of the account, e.g. us21 — it names the API host" }
+  docs: https://mailchimp.com/developer/marketing/guides/access-user-data-oauth-2/
+  api_url: https://{dc}.api.mailchimp.com/3.0
+pipedrive:
+  title: Pipedrive
+  category: crm
+  authorize_url: https://oauth.pipedrive.com/oauth/authorize
+  token_url: https://oauth.pipedrive.com/oauth/token
+  revoke_url: https://oauth.pipedrive.com/oauth/revoke
+  token_auth: basic
+  fields:
+    company_domain: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.pipedrive.com — it names the API host" }
+  docs: https://pipedrive.readme.io/docs/marketplace-oauth-authorization
+  api_url: https://{company_domain}.pipedrive.com/api/v1
+freshdesk:
+  title: Freshdesk
+  category: support
+  authorize_url: https://{subdomain}.freshdesk.com/oauth/authorize
+  token_url: https://{subdomain}.freshdesk.com/oauth/token
+  fields:
+    subdomain: { pattern: "^[a-z0-9][a-z0-9-]{0,62}$", hint: "acme for acme.freshdesk.com" }
+  docs: https://developers.freshdesk.com/api/
+  api_url: https://{subdomain}.freshdesk.com/api/v2
+auth0:
+  title: Auth0
+  category: identity
+  authorize_url: https://{domain}/authorize
+  token_url: https://{domain}/oauth/token
+  revoke_url: https://{domain}/oauth/revoke
+  scopes: [openid, profile, email, offline_access]
+  fields:
+    domain: { pattern: "^[a-z0-9][a-z0-9.-]{0,252}[a-z0-9]$", hint: "acme.eu.auth0.com" }
+  docs: https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow-with-pkce
+  api_url: https://{domain}/api/v2
+okta:
+  title: Okta
+  category: identity
+  authorize_url: https://{domain}/oauth2/v1/authorize
+  token_url: https://{domain}/oauth2/v1/token
+  revoke_url: https://{domain}/oauth2/v1/revoke
+  scopes: [openid, profile, email, offline_access]
+  fields:
+    domain: { pattern: "^[a-z0-9][a-z0-9.-]{0,252}[a-z0-9]$", hint: "acme.okta.com" }
+  docs: https://developer.okta.com/docs/guides/implement-grant-type/authcodepkce/main/
+  api_url: https://{domain}/api/v1
+snowflake:
+  title: Snowflake
+  category: data
+  authorize_url: https://{account}.snowflakecomputing.com/oauth/authorize
+  token_url: https://{account}.snowflakecomputing.com/oauth/token-request
+  token_auth: basic
+  fields:
+    account: { pattern: "^[a-z0-9][a-z0-9.-]{0,80}$", hint: "the account identifier, e.g. xy12345.eu-central-1" }
+  docs: https://docs.snowflake.com/en/user-guide/oauth-custom
+  api_url: https://{account}.snowflakecomputing.com/api/v2

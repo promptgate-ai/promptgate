@@ -38,6 +38,7 @@ type Config struct {
 	// APIs are the API Gateway's HTTP APIs, keyed by name.
 	APIs     map[string]API `yaml:"apis"`
 	Security Security       `yaml:"security"`
+	OAuth    OAuth          `yaml:"oauth"`
 	Logging  Logging        `yaml:"logging"`
 	Metrics  Metrics        `yaml:"metrics"`
 	UI       UI             `yaml:"ui"`

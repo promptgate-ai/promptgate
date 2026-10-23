@@ -1,0 +1,74 @@
+// Copyright © 2026 Akyros Labs LLC. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+
+package store
+
+// gatewayMigrations are v13 onwards: the MCP gateway, the API Gateway
+// and OAuth connections.
+var gatewayMigrations = []string{
+	// v13: MCP gateway requests. The log marks each row's surface; MCP
+	// minutes go to their own rollups (provider = server, model = tool),
+	// so model stats, cost, budgets and anomalies never see tool calls.
+	`ALTER TABLE requests ADD COLUMN surface TEXT NOT NULL DEFAULT 'ai';
+	CREATE TABLE mcp_rollups (
+		minute        INTEGER NOT NULL,
+		provider      TEXT    NOT NULL,          -- server
+		model         TEXT    NOT NULL,          -- tool, prompt, resource or list method
+		key_name      TEXT    NOT NULL,
+		endpoint      TEXT    NOT NULL,          -- unused, keeps the rollup code shared
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		dur_hist      BLOB    NOT NULL,
+		ttfb_hist     BLOB    NOT NULL,
+		PRIMARY KEY (minute, provider, model, key_name, endpoint)
+	) WITHOUT ROWID;`,
+
+	// v14: API Gateway requests, in their own rollups like MCP's
+	// (provider = API, model = HTTP method).
+	`CREATE TABLE api_rollups (
+		minute        INTEGER NOT NULL,
+		provider      TEXT    NOT NULL,          -- API
+		model         TEXT    NOT NULL,          -- HTTP method
+		key_name      TEXT    NOT NULL,
+		endpoint      TEXT    NOT NULL,          -- unused, keeps the rollup code shared
+		requests      INTEGER NOT NULL,
+		errors        INTEGER NOT NULL,
+		input_tokens  INTEGER NOT NULL,
+		output_tokens INTEGER NOT NULL,
+		cache_tokens  INTEGER NOT NULL,
+		cost_usd      REAL    NOT NULL,
+		unpriced      INTEGER NOT NULL,
+		dur_hist      BLOB    NOT NULL,
+		ttfb_hist     BLOB    NOT NULL,
+		PRIMARY KEY (minute, provider, model, key_name, endpoint)
+	) WITHOUT ROWID;`,
+
+	// v15: OAuth connections. Tokens are sealed by the caller (secretbox)
+	// before they get here; a pending authorization is found by the
+	// SHA-256 of its state, so the table never holds a usable state.
+	`CREATE TABLE oauth_tokens (
+		connection  TEXT    PRIMARY KEY,
+		access      BLOB,
+		refresh     BLOB,
+		token_type  TEXT    NOT NULL DEFAULT '',
+		scope       TEXT    NOT NULL DEFAULT '',
+		expires_at  INTEGER NOT NULL DEFAULT 0,    -- unix ms; 0: unknown
+		obtained_at INTEGER NOT NULL DEFAULT 0,
+		state       TEXT    NOT NULL DEFAULT 'connected',
+		error       TEXT    NOT NULL DEFAULT '',
+		client      BLOB                           -- a dynamically registered client
+	) WITHOUT ROWID;
+	CREATE TABLE oauth_pending (
+		state_hash  TEXT    PRIMARY KEY,
+		connection  TEXT    NOT NULL,
+		verifier    BLOB,
+		owner       TEXT    NOT NULL,
+		redirect    TEXT    NOT NULL,
+		expires_at  INTEGER NOT NULL
+	) WITHOUT ROWID;`,
+}

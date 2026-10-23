@@ -92,3 +92,19 @@ func TestAPIRequestsInLogAndStats(t *testing.T) {
 		t.Errorf("model stats must not count API calls:\n%s", h.out)
 	}
 }
+
+func TestOAuthPresetsCommand(t *testing.T) {
+	h := newHarness(t, nil)
+	if code := h.run("oauth", "presets"); code != 0 || !strings.Contains(h.out.String(), "zendesk") || strings.Count(h.out.String(), "\n") != 31 {
+		t.Errorf("presets:\n%s %s", h.out, h.err)
+	}
+	if code := h.run("oauth", "presets", "airtable"); code != 0 || !strings.Contains(h.out.String(), "basic") || !strings.Contains(h.out.String(), "S256") {
+		t.Errorf("airtable:\n%s", h.out)
+	}
+	if code := h.run("oauth", "presets", "--json"); code != 0 || !strings.Contains(h.out.String(), `"TokenAuth": "basic"`) {
+		t.Errorf("json:\n%.300s", h.out)
+	}
+	if code := h.run("oauth", "presets", "nope"); code != 1 {
+		t.Errorf("unknown preset: exit %d", code)
+	}
+}

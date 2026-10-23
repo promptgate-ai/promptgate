@@ -57,6 +57,7 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.validateMCP()...)
 	errs = append(errs, c.validateAPIs()...)
 	errs = append(errs, c.Security.validate()...)
+	errs = append(errs, c.validateOAuth()...)
 	errs = append(errs, c.validateUI()...)
 	if err := c.Anomalies.validate(); err != nil {
 		errs = append(errs, err)

@@ -18,7 +18,11 @@ import (
 )
 
 // migrations are applied in order; the index is the schema version.
-var migrations = []string{
+var migrations = append(baseMigrations, gatewayMigrations...)
+
+// baseMigrations are v1–v12: model traffic, the web UI and the AI
+// Gateway.
+var baseMigrations = []string{
 	`CREATE TABLE requests (
 		id            INTEGER PRIMARY KEY,
 		ts            INTEGER NOT NULL,          -- unix milliseconds
@@ -197,48 +201,6 @@ var migrations = []string{
 	INSERT INTO daily SELECT date(minute * 60, 'unixepoch'), provider, model, key_name, endpoint, '',
 		SUM(requests), SUM(errors), SUM(input_tokens), SUM(output_tokens), SUM(cache_tokens), SUM(cost_usd), SUM(unpriced)
 		FROM rollups GROUP BY 1, 2, 3, 4, 5;`,
-
-	// v13: MCP gateway requests. The log marks each row's surface; MCP
-	// minutes go to their own rollups (provider = server, model = tool),
-	// so model stats, cost, budgets and anomalies never see tool calls.
-	`ALTER TABLE requests ADD COLUMN surface TEXT NOT NULL DEFAULT 'ai';
-	CREATE TABLE mcp_rollups (
-		minute        INTEGER NOT NULL,
-		provider      TEXT    NOT NULL,          -- server
-		model         TEXT    NOT NULL,          -- tool, prompt, resource or list method
-		key_name      TEXT    NOT NULL,
-		endpoint      TEXT    NOT NULL,          -- unused, keeps the rollup code shared
-		requests      INTEGER NOT NULL,
-		errors        INTEGER NOT NULL,
-		input_tokens  INTEGER NOT NULL,
-		output_tokens INTEGER NOT NULL,
-		cache_tokens  INTEGER NOT NULL,
-		cost_usd      REAL    NOT NULL,
-		unpriced      INTEGER NOT NULL,
-		dur_hist      BLOB    NOT NULL,
-		ttfb_hist     BLOB    NOT NULL,
-		PRIMARY KEY (minute, provider, model, key_name, endpoint)
-	) WITHOUT ROWID;`,
-
-	// v14: API Gateway requests, in their own rollups like MCP's
-	// (provider = API, model = HTTP method).
-	`CREATE TABLE api_rollups (
-		minute        INTEGER NOT NULL,
-		provider      TEXT    NOT NULL,          -- API
-		model         TEXT    NOT NULL,          -- HTTP method
-		key_name      TEXT    NOT NULL,
-		endpoint      TEXT    NOT NULL,          -- unused, keeps the rollup code shared
-		requests      INTEGER NOT NULL,
-		errors        INTEGER NOT NULL,
-		input_tokens  INTEGER NOT NULL,
-		output_tokens INTEGER NOT NULL,
-		cache_tokens  INTEGER NOT NULL,
-		cost_usd      REAL    NOT NULL,
-		unpriced      INTEGER NOT NULL,
-		dur_hist      BLOB    NOT NULL,
-		ttfb_hist     BLOB    NOT NULL,
-		PRIMARY KEY (minute, provider, model, key_name, endpoint)
-	) WITHOUT ROWID;`,
 }
 
 // pragmas tune SQLite for one writer plus concurrent readers.

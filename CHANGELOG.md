@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   streams, request/response caps, redirects passed back unfollowed,
   retries for idempotent methods, `X-PromptGate-Request-Id`, one error
   shape; APIs reload live.
+- OAuth connections, part 1 — [OAuth](docs/oauth.md): `oauth.connections`
+  (`preset`, `grant` authorization_code/client_credentials, client
+  credentials, `scopes`, tenant `config`, URL overrides, `token_auth`,
+  `pkce`, `params`) and `oauth.redirect_url`, validated on load; 30
+  built-in presets (`promptgate oauth presets`) with v1's mistakes
+  fixed: PKCE S256 sent, Basic client authentication where the
+  provider wants it, Google/Dropbox offline access, Figma's refresh
+  endpoint, every tenant field used and checked; tokens stored in the
+  request log database (schema v15) sealed with AES-256-GCM
+  (`PROMPTGATE_SECRET_KEY` or a generated `secret.key`), pending
+  authorizations only as the hash of their state.
 - Guardrails on API Gateway bodies: global rules, `guardrails.apis.<api>`,
   then the key's; requests read as role `assistant`, answers as role
   `tool`; JSON (every string value) and text bodies, binary bodies and
