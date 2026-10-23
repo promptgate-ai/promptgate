@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 )
 
 // Scope separates the counters of keys, providers and the total.
@@ -84,6 +85,8 @@ type Tracker struct {
 	queue chan item
 	done  chan struct{}
 	once  sync.Once
+	// events, when set, hears of budgets that reach WarnAt or run out.
+	events *ops.Bus
 }
 
 // New starts a tracker. Days and months begin at midnight in loc; cost

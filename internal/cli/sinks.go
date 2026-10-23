@@ -15,6 +15,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/console"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/metrics"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -55,6 +56,8 @@ type sinks struct {
 	// anomalies checks endpoints after every window; nil when off.
 	anomalies *anomaly.Runner
 	writer    *store.Writer
+	// events carries operational events to webhooks and metrics.
+	events *ops.Bus
 }
 
 // openAnomalies prepares the endpoint anomaly checks; start runs them.
@@ -65,7 +68,7 @@ func (s *sinks) openAnomalies(cfg *config.Config, path string, log *slog.Logger)
 	}
 	s.closers = append(s.closers, func() { _ = r.Close() })
 	a := cfg.Anomalies
-	s.anomalies = &anomaly.Runner{Reader: r, Writer: s.writer, Log: log,
+	s.anomalies = &anomaly.Runner{Reader: r, Writer: s.writer, Log: log, Events: s.events,
 		Rules: anomaly.Rules{MinRequests: a.MinRequests, Sensitivity: a.Sensitivity, MinBaseline: anomaly.DefaultRules.MinBaseline}}
 	return nil
 }
@@ -80,7 +83,8 @@ func (s *sinks) close() {
 // openSinks wires the console printer and the request log. current is
 // read lazily by the cost function, so price changes apply on reload.
 func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, log *slog.Logger) (*sinks, error) {
-	s := &sinks{}
+	s := &sinks{events: ops.New()}
+	s.closers = append(s.closers, s.events.Close) // closed last, after every publisher
 	cost := func(e event.Event) (float64, bool) { return costOf(current(), e) }
 	var printer, writer event.Observer
 	if live, color := a.consoleMode(cfg.Logging.Console); live {
@@ -95,7 +99,7 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 	if path != "" {
 		loc, _ := cfg.Budgets.Location() // validated on load
 		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(),
-			StatsRetention: cfg.Logging.StatsRetention.Std(), Location: loc, Cost: cost, Log: log})
+			StatsRetention: cfg.Logging.StatsRetention.Std(), Location: loc, Cost: cost, Log: log, Events: s.events})
 		if err != nil {
 			return nil, err
 		}
@@ -119,11 +123,12 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		s.close()
 		return nil, err
 	}
+	s.budgets.SetEvents(s.events)
 	s.closers = append(s.closers, s.budgets.Close)
 	var collect event.Observer
 	if m := cfg.Metrics; m.Enabled() {
 		mo := metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
-			Cost: cost, Budgets: s.budgets, Log: log}
+			Cost: cost, Budgets: s.budgets, Events: s.events.Stats, Log: log}
 		if s.anomalies != nil {
 			mo.Anomalies = s.anomalies.Active
 		}
@@ -131,7 +136,7 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		s.closers = append(s.closers, s.metrics.Close)
 		collect = s.metrics.Observe
 	}
-	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect)
+	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect, ops.Watch(s.events))
 	return s, nil
 }
 

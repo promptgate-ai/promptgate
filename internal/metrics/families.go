@@ -19,6 +19,7 @@ type families struct {
 	inFlight, spendUSD, spendTokens, build, start, goroutines, heap, anomaly  *family
 	mcpRequests, mcpDuration, mcpUp                                           *family
 	apiRequests, apiDuration, ssrfBlocked                                     *family
+	events, eventsDropped                                                     *family
 }
 
 // register adds every family. With users, requests, tokens and cost get
@@ -62,6 +63,10 @@ func register(r *registry, buckets []float64, users bool) families {
 			kindHistogram, buckets, "api"),
 		ssrfBlocked: r.add("promptgate_ssrf_blocked_total", "Outbound connections refused by the SSRF check, by surface.",
 			kindCounter, nil, "surface"),
+		events: r.add("promptgate_events_total", "Operational events published, by type (see promptgate events).",
+			kindCounter, nil, "type"),
+		eventsDropped: r.add("promptgate_events_dropped_total", "Operational events a subscriber lost because its queue was full.",
+			kindCounter, nil, "subscriber"),
 		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
 			kindGauge, nil),
 		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",
@@ -97,6 +102,15 @@ func (c *Collector) refreshGauges() {
 		m.anomaly.reset()
 		for _, a := range c.anomalies() {
 			r.set(m.anomaly, 1, a[0], a[1])
+		}
+	}
+	if c.events != nil {
+		published, dropped := c.events()
+		for typ, n := range published {
+			r.set(m.events, float64(n), typ)
+		}
+		for sub, n := range dropped {
+			r.set(m.eventsDropped, float64(n), sub)
 		}
 	}
 	if c.budgets == nil {

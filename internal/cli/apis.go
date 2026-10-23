@@ -118,7 +118,7 @@ func newAPIsCallCommand(app *App) *cobra.Command {
 			}
 			o := apigw.Options{Snapshot: func() *snapshot.Snapshot { return snap }}
 			if logPath, err := app.logPath(snap.Config); err == nil && logPath != "" {
-				tokens, closeFn, err := app.openOAuth(func() *config.Config { return snap.Config }, app.configPath, logPath, slog.New(slog.DiscardHandler))
+				tokens, closeFn, err := app.openOAuth(func() *config.Config { return snap.Config }, app.configPath, logPath, slog.New(slog.DiscardHandler), nil)
 				if err == nil {
 					defer closeFn()
 					if tokens != nil {

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Operational events ([events](docs/events.md)), the base of v0.9's
+  webhooks: one catalogue (`promptgate events`) with a stable payload
+  (`type`, `id`, `timestamp`, `data`).
+  - Runtime events: `budget.warning` at 80 % and `budget.exceeded`,
+    once per scope, limit and period; `limit.exceeded` and
+    `guardrail.blocked`, the first per bucket (or key and guard) and
+    minute, later ones counted in `repeated`.
+  - Health events: `anomaly.detected`/`resolved`;
+    `provider.failing`/`recovered` (5 failures in a row, fallbacks
+    included; 429 and local refusals don't count);
+    `mcp.server_down`/`up` (unreachable, failed start, crash);
+    `oauth.needs_reconnect`; `log.dropped`.
+  - Publishing never blocks: bounded queues per listener, drops
+    counted. Error texts lose URL query strings, and end-user ids never
+    appear in `limit.exceeded`.
+  - Metrics `promptgate_events_total{type}` and
+    `promptgate_events_dropped_total{subscriber}`.
+
 ## [0.8.0] - 2026-10-23
 
 The API Gateway release: agents and apps call more than models and MCP

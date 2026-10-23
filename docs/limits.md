@@ -72,3 +72,6 @@ ones are not charged.
   apart. For a user it says `rate limit exceeded for this user (30/m)`:
   the message is also logged, and it must not reveal ids that
   `users.log: hashed` keeps out of the log.
+
+The first refusal per bucket and minute is published as `limit.exceeded`
+([events](events.md)).

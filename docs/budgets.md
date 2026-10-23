@@ -87,3 +87,7 @@ With user budgets, the users who have used the largest share of a limit
 follow as `user` lines named `key/user`: ten by default, `--top n` for more,
 `--top 0` for all. `--json` prints the same as JSON. The numbers come from the request log; a
 running gateway may be a fraction of a second ahead.
+
+A request that finds a budget at 80 % publishes `budget.warning`, one that
+finds it used up `budget.exceeded`. Each fires once per limit and period
+([events](events.md)).

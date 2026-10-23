@@ -16,6 +16,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/mcp/upstream"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/server"
@@ -27,6 +28,7 @@ import (
 // mcpMount is what the MCP gateway needs from start.
 type mcpMount struct {
 	observe             event.Observer
+	events              *ops.Bus
 	configPath, logPath string // logPath: "" with logging.store off
 	check               func(config.Overlay) error
 	reload              func(context.Context) error
@@ -58,9 +60,10 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		ctl.Audit = acc.Audit
 	}
 	set := servers.New(srv.Pool(), log)
+	set.SetEvents(m.events)
 	set.SetExtras(serverExtras(snap.Config, m.tokens))
 	set.Apply(snap.Config.MCP)
-	gw = mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe,
+	gw = mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe, Events: m.events,
 		GuardLLM: guardLLM(srv.Pool()),
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.

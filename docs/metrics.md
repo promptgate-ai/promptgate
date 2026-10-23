@@ -50,6 +50,8 @@ Metrics settings are read at start; a reload logs that a restart is needed.
 | `promptgate_api_requests_total` | counter | `api`, `method`, `key`, `status` | [API Gateway](api-gateway.md) requests; a request for an unknown API has `api=""` |
 | `promptgate_api_request_duration_seconds` | histogram | `api` | time an API Gateway request took, to the last byte |
 | `promptgate_ssrf_blocked_total` | counter | `surface` | outbound connections the [SSRF check](api-gateway.md#ssrf-protection) refused |
+| `promptgate_events_total` | counter | `type` | [operational events](events.md) published, e.g. `budget.exceeded`, `mcp.server_down` |
+| `promptgate_events_dropped_total` | counter | `subscriber` | events a listener lost because its queue was full |
 | `promptgate_requests_in_flight` | gauge | — | requests being served right now |
 | `promptgate_spend_usd` | gauge | `scope`, `name`, `period` | spend in the current day / month (`period`), per `scope` `total`, `key`, `provider`, `endpoint` (and `user`, named `key/user`, only with `metrics.user_label`) — the counters [budgets](budgets.md) check against, in `budgets.timezone` |
 | `promptgate_anomaly` | gauge | `endpoint`, `signal` | 1 while the endpoint's latest five-minute window is an [anomaly](anomalies.md) for the signal |

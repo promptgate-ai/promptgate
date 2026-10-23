@@ -29,7 +29,10 @@ type Options struct {
 	// Anomalies, when set, lists the endpoint/signal pairs currently
 	// anomalous.
 	Anomalies func() [][2]string
-	Log       *slog.Logger
+	// Events, when set, reports operational events published per type
+	// and dropped per subscriber.
+	Events func() (published, dropped map[string]uint64)
+	Log    *slog.Logger
 }
 
 // Collector turns request events into metrics. It is safe for
@@ -39,6 +42,7 @@ type Collector struct {
 	cost      func(event.Event) (float64, bool)
 	budgets   *budget.Tracker
 	anomalies func() [][2]string
+	events    func() (published, dropped map[string]uint64)
 	users     bool
 	queue     chan event.Event
 	flush     chan chan struct{}
@@ -60,7 +64,7 @@ func New(o Options) *Collector {
 		log.Warn("metric has too many label combinations; further ones are counted as _overflow",
 			"metric", name, "max_series", o.MaxSeries)
 	})
-	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets, anomalies: o.Anomalies, users: o.UserLabel,
+	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets, anomalies: o.Anomalies, events: o.Events, users: o.UserLabel,
 		queue: make(chan event.Event, 8192), flush: make(chan chan struct{}),
 		done: make(chan struct{}), start: time.Now(), now: time.Now, m: register(reg, o.Buckets, o.UserLabel)}
 	go c.loop()

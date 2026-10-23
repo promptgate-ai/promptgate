@@ -40,7 +40,7 @@ func (a *App) oauthEnv() (*oauthEnv, error) {
 	if logPath == "" {
 		return nil, errors.New("OAuth tokens live in the request log, and logging.store is off")
 	}
-	m, closeFn, err := a.openOAuth(func() *config.Config { return l.cfg }, l.path, logPath, slog.New(slog.DiscardHandler))
+	m, closeFn, err := a.openOAuth(func() *config.Config { return l.cfg }, l.path, logPath, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		return nil, err
 	}

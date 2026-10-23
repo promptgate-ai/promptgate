@@ -21,6 +21,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/mcp/upstream"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 )
 
 // Clients hands out the pooled HTTP client for an origin.
@@ -64,6 +65,7 @@ type Set struct {
 	servers map[string]*entry
 	extras  Extras
 	guarded map[string]*http.Client // SSRF-checked clients, per origin and allowlist
+	events  *ops.Bus                // hears of servers going down and up; may be nil
 }
 
 type entry struct {
@@ -79,6 +81,10 @@ func New(clients Clients, log *slog.Logger) *Set {
 	}
 	return &Set{clients: clients, log: log, servers: map[string]*entry{}, guarded: map[string]*http.Client{}}
 }
+
+// SetEvents reports servers that go down and come back on b. Call it
+// before Apply.
+func (s *Set) SetEvents(b *ops.Bus) { s.events = b }
 
 // Apply brings the set in line with cfg. Eager programs are started in
 // the background; Apply itself never waits on a server.
@@ -121,7 +127,8 @@ func (s *Set) Apply(cfg config.MCP) {
 func (s *Set) open(name string, sc config.MCPServer, maxBytes int64) upstream.Conn {
 	if sc.Stdio() {
 		return upstream.NewStdio(upstream.StdioOptions{Name: name, Command: sc.Command, Args: sc.Args, Env: sc.Env,
-			Dir: sc.Dir, Timeout: sc.Timeout.Std(), MaxBytes: maxBytes, IdleStop: sc.IdleStop.Std(), Log: s.log})
+			Dir: sc.Dir, Timeout: sc.Timeout.Std(), MaxBytes: maxBytes, IdleStop: sc.IdleStop.Std(), Log: s.log,
+			Health: s.events.ServerHealth(name)})
 	}
 	h := http.Header{}
 	for k, v := range sc.Headers {
@@ -133,7 +140,7 @@ func (s *Set) open(name string, sc config.MCPServer, maxBytes int64) upstream.Co
 	}
 	client, auth := s.remote(name, sc, origin)
 	return upstream.NewHTTP(upstream.HTTPOptions{URL: sc.URL, Headers: h, Timeout: sc.Timeout.Std(),
-		MaxBytes: maxBytes, Client: client, Auth: auth})
+		MaxBytes: maxBytes, Client: client, Auth: auth, Health: s.events.ServerHealth(name)})
 }
 
 // Restart closes a server's connection — a local program stops — and

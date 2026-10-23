@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/promptgate-ai/promptgate/internal/budget"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 )
 
 // Option configures an Engine.
@@ -14,6 +15,9 @@ type Option func(*Engine)
 
 // WithBudgets enforces the snapshot's budgets with t's counters.
 func WithBudgets(t *budget.Tracker) Option { return func(h *Engine) { h.budgets = t } }
+
+// WithEvents reports rate limit refusals on b.
+func WithEvents(b *ops.Bus) Option { return func(h *Engine) { h.limiter.OnDeny(b.LimitDenied()) } }
 
 // checkBudget refuses requests whose total, key, endpoint or user budget
 // is used up, with 402: retrying won't help until the period resets, and SDKs retry 429

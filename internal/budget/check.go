@@ -32,6 +32,9 @@ func (x *Exceeded) String() string {
 // Check reports the first limit of b that name's spend has reached.
 func (t *Tracker) Check(scope Scope, name string, b config.Budget, now time.Time) *Exceeded {
 	s := t.Spent(scope, name, now)
+	if t.events != nil {
+		t.notice(scope, name, b, s, now)
+	}
 	var x *Exceeded
 	daily := true
 	switch {

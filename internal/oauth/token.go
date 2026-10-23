@@ -165,15 +165,6 @@ func (m *Manager) refresh(ctx context.Context, name string, c config.OAuthConnec
 	return m.save(ctx, name, tr, row.Refresh)
 }
 
-// reconnect marks a connection that needs a person again.
-func (m *Manager) reconnect(ctx context.Context, name, why string) (Token, error) {
-	if err := m.o.Store.MarkToken(ctx, name, store.TokenNeedsReconnect, why); err != nil && !errors.Is(err, store.ErrNoToken) {
-		return Token{}, err
-	}
-	m.o.Log.Warn("oauth connection needs to be connected again", "connection", name, "reason", why)
-	return Token{}, fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, why)
-}
-
 // clientCredentials fetches a token for the client itself.
 func (m *Manager) clientCredentials(ctx context.Context, name string, c config.OAuthConnection) (Token, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}

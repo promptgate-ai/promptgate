@@ -6,10 +6,12 @@ package anomaly
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -23,6 +25,8 @@ type Runner struct {
 	Writer *store.Writer
 	Rules  Rules
 	Log    *slog.Logger
+	// Events hears of anomalies as they start and end; may be nil.
+	Events *ops.Bus
 
 	mu     sync.Mutex
 	active [][2]string // endpoint, signal of the last check
@@ -60,6 +64,9 @@ func (r *Runner) Check(ctx context.Context, now time.Time) error {
 				return err
 			}
 			if isNew {
+				r.Events.Publish(ops.AnomalyDetected, map[string]any{"endpoint": f.Endpoint, "signal": f.Signal,
+					"value": round(f.Value), "usual": round(f.Median), "threshold": round(f.Threshold),
+					"requests": f.Requests, "window": f.Bucket.UTC().Format(time.RFC3339)})
 				r.Log.Warn("endpoint anomaly", "endpoint", f.Endpoint, "signal", f.Signal, "value", round(f.Value),
 					"usual", round(f.Median), "threshold", round(f.Threshold), "window", f.Bucket.Format("15:04"))
 			}
@@ -67,8 +74,14 @@ func (r *Runner) Check(ctx context.Context, now time.Time) error {
 	}
 	sort.Slice(active, func(i, j int) bool { return active[i][0]+active[i][1] < active[j][0]+active[j][1] })
 	r.mu.Lock()
+	before := r.active
 	r.active = active
 	r.mu.Unlock()
+	for _, a := range before {
+		if !slices.Contains(active, a) {
+			r.Events.Publish(ops.AnomalyResolved, map[string]any{"endpoint": a[0], "signal": a[1]})
+		}
+	}
 	return nil
 }
 

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -48,6 +49,8 @@ type Options struct {
 	LoadBox func() (*secretbox.Box, error)
 	Log     *slog.Logger
 	Now     func() time.Time
+	// Events hears of connections that need a person again; may be nil.
+	Events *ops.Bus
 }
 
 // Manager hands out tokens. It is safe for concurrent use.
@@ -179,7 +182,23 @@ func (m *Manager) Invalidate(name string, rejected Token) {
 func (m *Manager) unreadable(ctx context.Context, name string, err error) error {
 	msg := "the stored token can't be decrypted (" + err.Error() + ")"
 	_ = m.o.Store.MarkToken(ctx, name, store.TokenNeedsReconnect, msg)
+	m.needsReconnect(name, msg)
 	return fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, msg)
+}
+
+// reconnect marks a connection that needs a person again.
+func (m *Manager) reconnect(ctx context.Context, name, why string) (Token, error) {
+	if err := m.o.Store.MarkToken(ctx, name, store.TokenNeedsReconnect, why); err != nil && !errors.Is(err, store.ErrNoToken) {
+		return Token{}, err
+	}
+	m.o.Log.Warn("oauth connection needs to be connected again", "connection", name, "reason", why)
+	m.needsReconnect(name, why)
+	return Token{}, fmt.Errorf("OAuth connection %q %w: %s", name, ErrNeedsReconnect, why)
+}
+
+// needsReconnect publishes oauth.needs_reconnect.
+func (m *Manager) needsReconnect(name, why string) {
+	m.o.Events.Publish(ops.OAuthReconnect, map[string]any{"connection": name, "reason": ops.Scrub(why)})
 }
 
 func tokenType(t string) string {

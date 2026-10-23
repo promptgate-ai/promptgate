@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 )
 
 // Options tunes the writer.
@@ -30,6 +31,8 @@ type Options struct {
 	// Cost prices an event; ok is false when the model has no price.
 	Cost func(event.Event) (usd float64, ok bool)
 	Log  *slog.Logger
+	// Events hears of dropped entries; may be nil.
+	Events *ops.Bus
 }
 
 func (o *Options) defaults() {
@@ -249,6 +252,7 @@ func (w *Writer) reportDrops(final bool) {
 	}
 	w.opts.Log.Warn("request log dropped entries — the writer could not keep up",
 		"dropped_since_last_report", n-w.reported, "dropped_total", n)
+	w.opts.Events.Publish(ops.LogDropped, map[string]any{"dropped": n - w.reported, "dropped_total": n})
 	w.reported, w.lastReport = n, time.Now()
 }
 

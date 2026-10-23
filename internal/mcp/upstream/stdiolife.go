@@ -3,7 +3,11 @@
 
 package upstream
 
-import "time"
+import (
+	"context"
+	"errors"
+	"time"
+)
 
 // exited is called once a process is gone. A crash schedules the next
 // start with backoff; a purposeful stop doesn't.
@@ -28,6 +32,19 @@ func (s *Stdio) failedLocked(err error, uptime time.Duration) {
 	s.fails++
 	delay := min(restartFirst<<min(s.fails-1, 10), restartMax)
 	s.retryAt, s.lastErr = time.Now().Add(delay), err
+	s.healthLocked(false, err)
+}
+
+// healthLocked tells Health about a change between running and down;
+// a start the caller gave up on says nothing about the program.
+func (s *Stdio) healthLocked(up bool, err error) {
+	if s.down == !up || errors.Is(err, context.Canceled) {
+		return
+	}
+	s.down = !up
+	if s.o.Health != nil {
+		s.o.Health(up, err)
+	}
 }
 
 func (s *Stdio) busy(d int) {

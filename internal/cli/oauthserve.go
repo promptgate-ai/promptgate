@@ -11,6 +11,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -18,7 +19,7 @@ import (
 // openOAuth opens the token store and the secret key and returns the
 // manager the gateways and the web UI share; nil with the request log
 // off, since tokens live there. live returns the current config.
-func (a *App) openOAuth(live func() *config.Config, configPath, logPath string, log *slog.Logger) (*oauth.Manager, func(), error) {
+func (a *App) openOAuth(live func() *config.Config, configPath, logPath string, log *slog.Logger, events *ops.Bus) (*oauth.Manager, func(), error) {
 	if logPath == "" {
 		if len(live().OAuth.Connections) > 0 {
 			log.Warn("OAuth connections need the request log for their tokens, and logging.store is off")
@@ -37,7 +38,7 @@ func (a *App) openOAuth(live func() *config.Config, configPath, logPath string, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("oauth: %w", err)
 	}
-	m := oauth.New(oauth.Options{Config: live, Store: st, Log: log, LoadBox: func() (*secretbox.Box, error) {
+	m := oauth.New(oauth.Options{Config: live, Store: st, Log: log, Events: events, LoadBox: func() (*secretbox.Box, error) {
 		box, err := secretbox.Load(dir, a.Getenv)
 		if err != nil {
 			return nil, fmt.Errorf("oauth: %w", err)
@@ -60,7 +61,7 @@ func (a *App) cliExtras(cfg *config.Config) (servers.Extras, func()) {
 	if !uses || err != nil || logPath == "" {
 		return serverExtras(cfg, nil), noop
 	}
-	m, closeFn, err := a.openOAuth(func() *config.Config { return cfg }, a.configPath, logPath, slog.New(slog.DiscardHandler))
+	m, closeFn, err := a.openOAuth(func() *config.Config { return cfg }, a.configPath, logPath, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		return serverExtras(cfg, nil), noop
 	}

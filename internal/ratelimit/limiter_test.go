@@ -185,3 +185,27 @@ func BenchmarkTakeManyUsers(b *testing.B) {
 	})
 	b.ReportMetric(perUser, "B/user")
 }
+
+func TestOnDeny(t *testing.T) {
+	l := New()
+	var denied []Key
+	l.OnDeny(func(k Key) {
+		l.Refund(k) // the hook runs outside the bucket's lock
+		denied = append(denied, k)
+	})
+	k := Key{Scope: ScopeKey, Name: "ci"}
+	r := Rule{Rate: 0.001, Burst: 1}
+	now := time.Now()
+	if ok, _ := l.Take(k, r, now); !ok {
+		t.Fatal("first take refused")
+	}
+	if len(denied) != 0 {
+		t.Fatal("hook called on a grant")
+	}
+	if ok, _ := l.Take(Key{Scope: ScopeKey, Name: "other"}, Rule{Rate: 0.001, Burst: 0}, now); ok {
+		t.Fatal("empty bucket granted")
+	}
+	if len(denied) != 1 || denied[0].Name != "other" {
+		t.Fatalf("denied = %v", denied)
+	}
+}

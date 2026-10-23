@@ -25,6 +25,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/guard"
 	"github.com/promptgate-ai/promptgate/internal/identity"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -45,6 +46,9 @@ type Options struct {
 	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
 	// nil leaves them to their failure policy.
 	GuardLLM func(*snapshot.Snapshot) guard.LLM
+	// Events receives operational events (rate limit refusals); may be
+	// nil.
+	Events *ops.Bus
 }
 
 // Tokens is what the gateway needs of the OAuth manager.
@@ -65,7 +69,9 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Gateway{opts: o, clients: newClients(), limiter: ratelimit.New()}
+	g := &Gateway{opts: o, clients: newClients(), limiter: ratelimit.New()}
+	g.limiter.OnDeny(o.Events.LimitDenied())
+	return g
 }
 
 // call is one request on its way through the gateway.

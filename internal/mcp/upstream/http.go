@@ -40,6 +40,9 @@ type HTTPOptions struct {
 	// none (or a static one in Headers). Without a token a request goes
 	// out bare, and a 401 reports why there is none.
 	Auth Authorizer
+	// Health hears when connecting fails (up false) and when it works
+	// again after that; may be nil. It must not block.
+	Health func(up bool, err error)
 }
 
 // Authorizer supplies the Authorization header of an OAuth connection:
@@ -58,6 +61,7 @@ type HTTP struct {
 	sess *session      // nil until connected
 	wait chan struct{} // closed when an in-flight connect ends
 	err  error         // the last failed connect
+	down bool          // Health was told the server is down
 }
 
 // State reports the session, if any, and the last failure.
@@ -146,47 +150,6 @@ func stale(s *session, r reply) bool {
 		return s.id != "" && r.status == http.StatusNotFound
 	}
 	return r.msg != nil && r.msg.Kind() == mcp.KindError && r.msg.Error.Code == mcp.CodeUnsupportedProtocolVersion
-}
-
-// session returns the current session, connecting once for all callers.
-func (c *HTTP) session(ctx context.Context) (*session, error) {
-	for {
-		c.mu.Lock()
-		if s := c.sess; s != nil {
-			c.mu.Unlock()
-			return s, nil
-		}
-		if w := c.wait; w != nil {
-			c.mu.Unlock()
-			select {
-			case <-w:
-				continue // connected, or failed and we try ourselves
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
-		}
-		w := make(chan struct{})
-		c.wait = w
-		c.mu.Unlock()
-		s, err := c.connect(ctx)
-		c.mu.Lock()
-		c.wait = nil
-		if err == nil {
-			c.sess = s
-		}
-		c.err = err
-		c.mu.Unlock()
-		close(w)
-		return s, err
-	}
-}
-
-func (c *HTTP) reset(s *session) {
-	c.mu.Lock()
-	if c.sess == s {
-		c.sess = nil
-	}
-	c.mu.Unlock()
 }
 
 // connect probes with server/discover and falls back to initialize for

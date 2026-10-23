@@ -82,7 +82,12 @@ type shard struct {
 type Limiter struct {
 	seed   maphash.Seed
 	shards [shardCount]shard
+	denied func(Key)
 }
+
+// OnDeny sets a hook called after each refusal, outside the bucket's
+// lock; it must not block. Call it before the limiter is used.
+func (l *Limiter) OnDeny(fn func(Key)) { l.denied = fn }
 
 // New returns an empty Limiter.
 func New() *Limiter {
@@ -100,6 +105,14 @@ func (l *Limiter) shard(k Key) *shard {
 // Take spends one token from k's bucket. When none is left it returns
 // false and how long until one will be.
 func (l *Limiter) Take(k Key, r Rule, now time.Time) (bool, time.Duration) {
+	ok, wait := l.take(k, r, now)
+	if !ok && l.denied != nil {
+		l.denied(k)
+	}
+	return ok, wait
+}
+
+func (l *Limiter) take(k Key, r Rule, now time.Time) (bool, time.Duration) {
 	ns := now.UnixNano()
 	s := l.shard(k)
 	s.mu.Lock()

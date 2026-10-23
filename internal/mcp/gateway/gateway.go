@@ -24,6 +24,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/mcp/control"
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
@@ -45,6 +46,9 @@ type Options struct {
 	// Control serves PromptGate's own tools to keys with control: read
 	// or write; nil leaves them out.
 	Control *control.Control
+	// Events receives operational events (rate limit refusals); may be
+	// nil.
+	Events *ops.Bus
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
@@ -60,7 +64,9 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New()}
+	g := &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New()}
+	g.limiter.OnDeny(o.Events.LimitDenied())
+	return g
 }
 
 // ServeHTTP answers POST (messages) and DELETE (end a legacy session).

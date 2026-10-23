@@ -15,6 +15,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/oauth/oauthtest"
+	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/secretbox"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
@@ -175,8 +176,17 @@ func TestRefresh(t *testing.T) {
 	e2.as.Expire()
 	_ = e2.st.SaveToken(ctx, tokenWithBadRefresh(t, e2))
 	e2.advance(2 * time.Hour)
-	if _, err := e2.m.Token(ctx, "app"); !errors.Is(err, ErrNeedsReconnect) {
-		t.Fatalf("voided refresh token: %v", err)
+	bus := ops.New()
+	sub := bus.Subscribe("test", 4, nil)
+	e2.m.o.Events = bus
+	for range 2 { // the second call finds the mark: one event
+		if _, err := e2.m.Token(ctx, "app"); !errors.Is(err, ErrNeedsReconnect) {
+			t.Fatalf("voided refresh token: %v", err)
+		}
+	}
+	if ev := <-sub.Events(); ev.Type != ops.OAuthReconnect || ev.Data["connection"] != "app" || ev.Data["reason"] == "" ||
+		len(sub.Events()) != 0 {
+		t.Errorf("event %+v", ev)
 	}
 	if st, _ := Statuses(ctx, e2.m.o.Config(), e2.st); st[0].State != StateNeedsReconnect || st[0].Error == "" {
 		t.Errorf("status %+v", st[0])

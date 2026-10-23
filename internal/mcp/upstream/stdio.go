@@ -49,6 +49,10 @@ type StdioOptions struct {
 	// legacy; 0 = 30s (a first npx start downloads the package).
 	ProbeTimeout time.Duration
 	Log          *slog.Logger
+	// Health hears when the program fails to start or crashes (up
+	// false) and when it runs again after that; may be nil. It must
+	// not block.
+	Health func(up bool, err error)
 }
 
 // Stdio is a server run as a child process, started on first use and
@@ -70,6 +74,7 @@ type Stdio struct {
 	idle    *time.Timer
 	closed  bool
 	stopped map[*proc]bool // stopped on purpose, not crashed
+	down    bool           // Health was told the program is down
 }
 
 // State reports whether the program runs, and its last failure.
@@ -187,6 +192,7 @@ func (s *Stdio) acquire(ctx context.Context) (*proc, func(), error) {
 			err = ErrClosed
 		default:
 			s.p = p
+			s.healthLocked(true, nil)
 		}
 		s.mu.Unlock()
 		close(w)

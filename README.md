@@ -21,7 +21,7 @@ promptgate mcp setup claude-code --write                     # MCP: tools throug
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [metrics](docs/metrics.md) · [events](docs/events.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -71,7 +71,9 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   output, oversized logs) before they are billed, without breaking
   prompt caching ([token saver](docs/guard-token-saver.md)).
 - **Observability** — request log with tokens and cost (`promptgate logs`,
-  `stats`, `budgets`), live console, Prometheus metrics.
+  `stats`, `budgets`), live console, Prometheus metrics, and
+  [events](docs/events.md) when a budget runs out, a provider fails or
+  an MCP server goes down.
 - **Web UI** — built into the binary, on its own port: dashboard, live
   request log, cost, endpoints with versions and evals, a playground,
   keys, guardrails, limits, budgets, providers, prices and the config
