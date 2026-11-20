@@ -117,6 +117,13 @@ PromptGate uses the server-side provider key from the config, and the key's
 `providers` restriction applies. Requests without a key get 401 — server-side
 keys are never used anonymously. See [configuration](configuration.md#auth-modes).
 
+**Claude Code with a Claude subscription.** Claude Code signed in with
+Pro or Max (no API key) works through PromptGate as it is: its access
+token (`sk-ant-oat…`) passes through to Anthropic as a bearer token,
+with Claude Code's own headers, and the guardrails, limits and request
+log apply. Set only `ANTHROPIC_BASE_URL`. The cost in the log is what
+the tokens would cost on the API; the subscription is billed as usual.
+
 Manage `pg_` keys with `promptgate keys create <name> [--provider openai]`,
 `list`, `revoke`, `enable` and `delete` — changes take effect within seconds,
 no restart needed. Per-key request rates are set under
