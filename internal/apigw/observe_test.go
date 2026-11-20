@@ -6,6 +6,7 @@ package apigw
 import (
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -41,8 +42,11 @@ func TestEveryRequestIsLogged(t *testing.T) {
 	h.do("GET", "/api/blocked/x", h.full, "")
 	ev := h.waitLogged(5)
 	ok := ev[0]
+	// Windows' clock advances in steps of 0.5 ms or more; a local echo
+	// can finish within one, so its timings may read 0 there.
+	timed := ok.TTFB > 0 || ok.Duration > 0 || runtime.GOOS == "windows" && ok.TTFB == 0 && ok.Duration == 0
 	if ok.Surface != event.SurfaceAPI || ok.Provider != "echo" || ok.Model != "POST" || ok.Route != "/repos/x" ||
-		ok.Key != "full" || ok.User != "alice" || ok.Status != 200 || ok.Bytes != 2 || ok.Err != nil || ok.TTFB <= 0 && ok.Duration <= 0 {
+		ok.Key != "full" || ok.User != "alice" || ok.Status != 200 || ok.Bytes != 2 || ok.Err != nil || !timed {
 		t.Errorf("success = %+v", ok)
 	}
 	for i, want := range []struct {
