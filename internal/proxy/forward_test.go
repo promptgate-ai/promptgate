@@ -88,12 +88,16 @@ func TestBearerAndNoKey(t *testing.T) {
 		{Provider: provider(up.URL), Path: "/x", APIKey: "k1", Auth: catalog.AuthBearer},
 		{Provider: provider(up.URL), Path: "/x", APIKey: "", Auth: catalog.AuthBearer},
 		{Provider: provider(up.URL), Path: "/x", APIKey: "k3", Auth: catalog.AuthNone},
+		// A Claude subscription token goes out as a bearer token even
+		// where an API key would use x-api-key.
+		{Provider: provider(up.URL), Path: "/x", APIKey: "sk-ant-oat01-t", Auth: catalog.AuthXAPIKey},
+		{Provider: provider(up.URL), Path: "/x", APIKey: "sk-ant-api03-k", Auth: catalog.AuthXAPIKey},
 	} {
 		if _, err := f.Forward(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), tc); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if strings.Join(auth, ",") != "Bearer k1|,|,|" {
+	if strings.Join(auth, ",") != "Bearer k1|,|,|,Bearer sk-ant-oat01-t|,|sk-ant-api03-k" {
 		t.Errorf("auth headers = %v", auth)
 	}
 }

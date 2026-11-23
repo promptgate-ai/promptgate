@@ -214,6 +214,11 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 // Unwrap exposes the underlying writer to http.ResponseController.
 func (c *countingWriter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
 
+// anthropicOAuthPrefix starts the access tokens of a Claude subscription
+// (Claude Code signed in with Pro or Max). Anthropic takes them only as
+// a bearer token, never in x-api-key.
+const anthropicOAuthPrefix = "sk-ant-oat"
+
 func setAuth(h http.Header, scheme catalog.AuthScheme, key string) {
 	if key == "" {
 		return
@@ -222,6 +227,10 @@ func setAuth(h http.Header, scheme catalog.AuthScheme, key string) {
 	case catalog.AuthBearer:
 		h.Set("Authorization", "Bearer "+key)
 	case catalog.AuthXAPIKey:
+		if strings.HasPrefix(key, anthropicOAuthPrefix) {
+			h.Set("Authorization", "Bearer "+key)
+			return
+		}
 		h.Set("X-Api-Key", key)
 	case catalog.AuthGoogKey:
 		h.Set("X-Goog-Api-Key", key)

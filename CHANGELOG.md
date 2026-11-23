@@ -73,6 +73,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The watcher test now writes files the way the UI does (temp file and
   rename). Before, the watcher could read a half-written file under
   load and reload once more.
+- Publishing a release could leave `latest/checksums.txt` missing on
+  install.promptgate.dev, so `install.sh` failed for the latest
+  version: the upload synced `latest/` with `--delete`, which against R2
+  removed the file it had just uploaded. `latest/` is now copied.
+
+## [0.8.1] - 2026-11-20
+
+### Fixed
+
+- **Claude Code with a Claude subscription.** Claude Code signed in with
+  Pro or Max sends an OAuth access token (`sk-ant-oat…`), which
+  Anthropic accepts only as `Authorization: Bearer`. Passthrough sent
+  every Anthropic key as `x-api-key`, so each request came back 401 and
+  Claude Code retried until it gave up. Subscription tokens now go out
+  as bearer tokens; API keys are unchanged. Live-tested with Claude
+  Code 2.1 on a subscription.
 
 ## [0.8.0] - 2026-10-23
 
