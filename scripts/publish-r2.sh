@@ -50,7 +50,10 @@ fi
 echo "Publishing $tag to $DEST"
 s3 cp --recursive "$SRC/$tag" "$DEST/$tag/" \
 	--cache-control "public, max-age=31536000, immutable"
-s3 sync --delete "$SRC/latest" "$DEST/latest/" \
+# cp, not sync --delete: against R2, sync uploaded latest/checksums.txt
+# and then deleted it again (v0.8.1), which broke every install of
+# latest. latest/ always holds the same file names, so nothing goes stale.
+s3 cp --recursive "$SRC/latest" "$DEST/latest/" \
 	--cache-control "public, max-age=300"
 s3 cp "$SRC/install.sh" "$DEST/install.sh" \
 	--content-type "text/plain; charset=utf-8" --cache-control "public, max-age=300"
