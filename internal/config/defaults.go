@@ -83,6 +83,7 @@ func (c *Config) applyDefaults() {
 	c.Surfaces.applyDefaults()
 	c.MCP.applyDefaults()
 	c.applyAPIDefaults()
+	c.applyWebhookDefaults()
 	c.Anomalies.applyDefaults()
 	c.UI.applyDefaults()
 	if c.Cache.MaxBytes == 0 {

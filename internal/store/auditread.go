@@ -17,6 +17,7 @@ type AuditFilter struct {
 	Action       string
 	Since, Until time.Time
 	BeforeSeq    int64 // page back: entries older than this one
+	AfterSeq     int64 // follow: entries newer than this one
 }
 
 func (f AuditFilter) where() (string, []any) {
@@ -34,6 +35,9 @@ func (f AuditFilter) where() (string, []any) {
 	}
 	if !f.Until.IsZero() {
 		q, args = q+` AND ts < ?`, append(args, f.Until.UnixMilli())
+	}
+	if f.AfterSeq > 0 {
+		q, args = q+` AND seq > ?`, append(args, f.AfterSeq)
 	}
 	if f.BeforeSeq > 0 {
 		q, args = q+` AND seq < ?`, append(args, f.BeforeSeq)
@@ -81,6 +85,13 @@ func (s *AuditStore) EachAudit(ctx context.Context, f AuditFilter, fn func(Audit
 		}
 	}
 	return rows.Err()
+}
+
+// LastAuditSeq returns the newest entry's number, 0 for none.
+func (s *AuditStore) LastAuditSeq(ctx context.Context) (int64, error) {
+	var seq sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT MAX(seq) FROM audit`).Scan(&seq)
+	return seq.Int64, err
 }
 
 // AuditActions lists the actions that occur, for filters.

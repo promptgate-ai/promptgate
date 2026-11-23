@@ -203,23 +203,31 @@ var baseMigrations = []string{
 		FROM rollups GROUP BY 1, 2, 3, 4, 5;`,
 }
 
-// pragmas tune SQLite for one writer plus concurrent readers.
-const pragmas = `
-	PRAGMA journal_mode = WAL;
-	PRAGMA synchronous = NORMAL;
-	PRAGMA busy_timeout = 5000;
-	PRAGMA temp_store = MEMORY;`
+// dsnPragmas tune SQLite for one writer plus concurrent readers. They
+// are part of the DSN, so every pooled connection gets them: run once on
+// the first connection, busy_timeout and synchronous were missing on the
+// others, which then failed at once with SQLITE_BUSY.
+const dsnPragmas = "_pragma=busy_timeout(5000)&_pragma=temp_store(MEMORY)"
+
+// writePragmas apply to connections that write. _txlock=immediate makes
+// every transaction take the write lock at BEGIN, where busy_timeout
+// waits for it; a deferred transaction that read first fails at once
+// with SQLITE_BUSY when another process (CLI, UI, webhook queue) wrote
+// meanwhile.
+const writePragmas = "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 
 func open(path string, readOnly bool) (*sql.DB, error) {
-	dsn := "file:" + path
+	dsn := "file:" + path + "?" + dsnPragmas
 	if readOnly {
-		dsn += "?mode=ro"
+		dsn += "&mode=ro"
+	} else {
+		dsn += writePragmas
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(pragmas); err != nil && !readOnly {
+	if err := db.Ping(); err != nil && !readOnly {
 		db.Close()
 		return nil, fmt.Errorf("store: %w", err)
 	}

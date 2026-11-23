@@ -33,11 +33,21 @@ func openLog(t *testing.T, o Options) (*Log, string) {
 	return l, path
 }
 
+// follow runs Follow for the test's duration.
+func follow(t *testing.T, l *Log) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { l.Follow(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	time.Sleep(20 * time.Millisecond) // Follow starts after what exists
+}
+
 func TestRecordPublishesAndVerifies(t *testing.T) {
 	bus := ops.New()
 	sub := bus.Subscribe("test", 8, nil)
 	l, _ := openLog(t, Options{Events: bus})
 	ctx := context.Background()
+	follow(t, l)
 	if err := l.Record(ctx, Entry{Actor: "ui:admin", Action: "key_rotate", Detail: "ci", IP: "10.0.0.1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +110,7 @@ func TestPrunePublishes(t *testing.T) {
 	_ = l.Record(ctx, Entry{Time: time.Now().Add(-72 * time.Hour), Actor: "cli", Action: "key.created"})
 	_ = l.Record(ctx, Entry{Actor: "cli", Action: "key.deleted"})
 	sub := bus.Subscribe("test", 4, nil)
+	follow(t, l)
 	if n, err := l.Prune(ctx, 48*time.Hour); err != nil || n != 1 {
 		t.Fatalf("prune %d %v", n, err)
 	}
@@ -112,5 +123,35 @@ func TestPrunePublishes(t *testing.T) {
 	}
 	if c, _ := l.Verify(ctx); !c.OK() {
 		t.Fatalf("verify %+v", c)
+	}
+}
+
+// Another process — a promptgate command — writes to the same trail:
+// the gateway's Follow publishes its entries too, and nothing from
+// before it started.
+func TestFollowPublishesOtherWriters(t *testing.T) {
+	bus := ops.New()
+	sub := bus.Subscribe("test", 8, nil)
+	dir := t.TempDir()
+	box := func() (*secretbox.Box, error) { return secretbox.Load(dir, func(string) string { return "" }) }
+	gw, path := openLog(t, Options{Events: bus, Box: box})
+	_ = gw.Record(context.Background(), Entry{Actor: "ui:admin", Action: "auth.login"}) // before: not published
+	follow(t, gw)
+	cli, err := Open(path, Options{Box: box})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	_ = cli.Record(context.Background(), Entry{Actor: "cli", Action: "key.created", Detail: "ci"})
+	select {
+	case e := <-sub.Events():
+		if e.Type != "key.created" || e.Data["actor"] != "cli" || e.Data["seq"] != int64(2) {
+			t.Fatalf("event %+v", e)
+		}
+	case <-time.After(3 * followEvery):
+		t.Fatal("the other writer's entry was not published")
+	}
+	if len(sub.Events()) != 0 {
+		t.Fatal("an entry from before Follow was published")
 	}
 }

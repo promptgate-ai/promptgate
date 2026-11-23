@@ -73,6 +73,7 @@ the file. Unknown keys are errors, so typos never fall back silently.
 | `logging.bodies` | `false` | also store each request as the provider got it (after guardrails) and its answer, up to 1 MB each — needed by [`replay`](endpoint-evals.md#replay) |
 | `logging.retention` | `7d` | how long individual request rows are kept |
 | `logging.stats_retention` | `90d` | how long per-minute aggregates are kept (`promptgate stats`, budget history); at least `31d` with monthly budgets |
+| `webhooks.<name>` | — | send [events](events.md) to a URL, signed per Standard Webhooks: `url`, `secret`, `events`, `headers`, `timeout`, `private`, `disabled` — see [webhooks](webhooks.md); needs the request log |
 | `audit.retention` | `0` | delete [audit trail](audit.md) entries older than this, keeping the chain verifiable; `0` keeps them forever; at least `1d` |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
 | `metrics.listen` | off | Prometheus endpoint on its own `host:port`; empty or `off` disables it; env `PROMPTGATE_METRICS_LISTEN`, flag `start --metrics` — see [metrics](metrics.md) |

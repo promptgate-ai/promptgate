@@ -91,6 +91,13 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer closeOAuth() // last: the gateways below use it until they stop
+	// Webhooks stop after the audit trail, which publishes its last
+	// entries as it stops.
+	_, stopWebhooks, err := startWebhooks(ctx, out, live, log)
+	if err != nil {
+		return err
+	}
+	defer stopWebhooks()
 	trail, stopAudit, err := a.startAudit(ctx, l.path, out, live, log)
 	if err != nil {
 		return err

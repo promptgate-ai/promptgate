@@ -59,6 +59,7 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Security.validate()...)
 	errs = append(errs, c.validateOAuth()...)
 	errs = append(errs, c.validateUI()...)
+	errs = append(errs, c.validateWebhooks()...)
 	if err := c.Audit.validate(); err != nil {
 		errs = append(errs, err)
 	}

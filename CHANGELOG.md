@@ -53,6 +53,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   broken at an entry, or not signed yet) and exports the filtered
   entries as CSV or JSONL.
 - Exports are recorded as `audit.exported`.
+- Webhooks ([webhooks](docs/webhooks.md)): `webhooks.<name>` sends the
+  events it subscribes to (`budget.*`, `*`, …) to a URL, signed per
+  Standard Webhooks (`webhook-id`, `webhook-timestamp`,
+  `webhook-signature`; `whsec_` secrets or 24+ bytes).
+  - Durable queue in the request log (schema v17), delivered in order
+    per webhook, retried after 30 s up to 24 h, 10 attempts (about two
+    days); `410` gives up, redirects aren't followed, the same
+    `webhook-id` on every retry.
+  - SSRF-checked like the API Gateway (`private: true` for receivers on
+    a private network); at most 10,000 waiting deliveries per webhook;
+    finished ones kept 30 days with status and the first 2 KB of the
+    answer.
 
 ### Changed
 
@@ -63,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Control-plane changes are recorded under the tool's action
   (`key.created`), with the agent as `mcp:<key>`. Before, the action
   carried an `mcp_` prefix.
+- Audit entries become events in the running gateway, which reads new
+  entries every second, so changes made by `promptgate` commands in
+  another process reach webhooks too. Before, only the process that
+  wrote an entry published it.
 
 ### Fixed
 
@@ -77,6 +93,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install.promptgate.dev, so `install.sh` failed for the latest
   version: the upload synced `latest/` with `--delete`, which against R2
   removed the file it had just uploaded. `latest/` is now copied.
+- The request log could drop rows with `database is locked
+  (SQLITE_BUSY)` while another process wrote to the same database (the
+  command line, the web UI, the webhook queue). SQLite's settings
+  (`busy_timeout` among them) were applied to one pooled connection
+  only, and a transaction that read before it wrote failed at once when
+  another writer came in between. Every connection now gets the
+  settings, and transactions take the write lock when they begin.
 
 ## [0.8.1] - 2026-11-20
 

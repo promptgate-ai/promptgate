@@ -5,7 +5,7 @@ running it should hear about without watching a terminal: a budget
 running out, a provider failing, an MCP server going down, an OAuth
 connection that needs a person again. Every event goes to the same
 places: Prometheus counts each type (`promptgate_events_total`), and
-webhooks (coming in v0.9) can subscribe to them.
+[webhooks](webhooks.md) deliver the ones they subscribe to.
 
 ```sh
 promptgate events          # the catalogue

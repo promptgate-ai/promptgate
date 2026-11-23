@@ -47,7 +47,7 @@ func OpenAudit(path string) (*AuditStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // the pragmas (busy_timeout) hold for every use
+	db.SetMaxOpenConns(1) // one writer per process
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, err

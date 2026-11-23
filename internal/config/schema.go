@@ -41,8 +41,10 @@ type Config struct {
 	OAuth    OAuth          `yaml:"oauth"`
 	Logging  Logging        `yaml:"logging"`
 	Audit    Audit          `yaml:"audit"`
-	Metrics  Metrics        `yaml:"metrics"`
-	UI       UI             `yaml:"ui"`
+	// Webhooks deliver operational events, keyed by name.
+	Webhooks map[string]Webhook `yaml:"webhooks"`
+	Metrics  Metrics            `yaml:"metrics"`
+	UI       UI                 `yaml:"ui"`
 	// Pricing adds or overrides prices, keyed "provider/model" (provider
 	// = preset name such as openai, anthropic, groq).
 	Pricing map[string]Price `yaml:"pricing"`

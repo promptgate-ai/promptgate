@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/audit"
@@ -75,7 +76,8 @@ func (a *App) recordCLIAt(ctx context.Context, logPath, action, detail string) {
 }
 
 // startAudit opens the gateway's audit trail, signs the entries of an
-// upgraded database and applies audit.retention daily; nil without a
+// upgraded database, publishes every new entry (also those promptgate
+// commands write) and applies audit.retention daily; nil without a
 // request log. stop ends it after the gateways.
 func (a *App) startAudit(ctx context.Context, configPath string, out *sinks, live func() *config.Config, log *slog.Logger) (*audit.Log, func(), error) {
 	if out.logPath == "" {
@@ -89,9 +91,10 @@ func (a *App) startAudit(ctx context.Context, configPath string, out *sinks, liv
 		log.Error("audit: signing the entries from before the upgrade failed", "err", err)
 	}
 	pctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() { pruneAudit(pctx, l, live, log); close(done) }()
-	return l, func() { cancel(); <-done; _ = l.Close() }, nil
+	var wg sync.WaitGroup
+	wg.Go(func() { pruneAudit(pctx, l, live, log) })
+	wg.Go(func() { l.Follow(pctx) }) // publishes the CLI's changes too
+	return l, func() { cancel(); wg.Wait(); _ = l.Close() }, nil
 }
 
 // pruneAudit applies audit.retention once a day until ctx ends.

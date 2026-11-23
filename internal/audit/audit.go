@@ -48,6 +48,7 @@ type Options struct {
 type Log struct {
 	st   *store.AuditStore
 	o    Options
+	poke chan struct{} // a write happened: Follow looks at once
 	once sync.Once
 	key  []byte
 	err  error
@@ -62,7 +63,7 @@ func Open(path string, o Options) (*Log, error) {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Log{st: st, o: o}, nil
+	return &Log{st: st, o: o, poke: make(chan struct{}, 1)}, nil
 }
 
 // Close releases the database.
@@ -89,13 +90,20 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 	if len(e.Actor) > 80 {
 		e.Actor = e.Actor[:80]
 	}
-	row, err := l.st.Append(ctx, key, ops.Action, store.AuditRow{Time: e.Time, Actor: e.Actor,
+	_, err = l.st.Append(ctx, key, ops.Action, store.AuditRow{Time: e.Time, Actor: e.Actor,
 		Action: ops.Action(e.Action), Detail: e.Detail, IP: e.IP})
 	if err != nil {
 		return err
 	}
-	l.publish(row)
+	l.wake()
 	return nil
+}
+
+func (l *Log) wake() {
+	select {
+	case l.poke <- struct{}{}:
+	default:
+	}
 }
 
 func (l *Log) publish(r store.AuditRow) {
@@ -135,12 +143,11 @@ func (l *Log) Prune(ctx context.Context, retention time.Duration) (int64, error)
 	if err != nil {
 		return 0, err
 	}
-	row, n, err := l.st.PruneAudit(ctx, key, ops.Action, time.Now().Add(-retention), "gateway")
-	if err != nil || n == 0 {
-		return n, err
+	_, n, err := l.st.PruneAudit(ctx, key, ops.Action, time.Now().Add(-retention), "gateway")
+	if n > 0 {
+		l.wake()
 	}
-	l.publish(row)
-	return n, nil
+	return n, err
 }
 
 // Anchor signs the entries from before v0.9 when none was written since
