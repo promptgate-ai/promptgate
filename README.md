@@ -4,7 +4,10 @@
 Anthropic-compatible endpoint in front of every provider — routing, keys,
 budgets, guardrails and logs, with sub-millisecond overhead.
 
-> **Status: early development.** The previous Laravel implementation (v1.x)
+> **Status: pre-1.0.** Releases are signed and tested on Linux, macOS and
+> Windows, and PromptGate is ready for daily use. Until 1.0 the config format
+> can still change between minor versions; the [changelog](CHANGELOG.md) says
+> what changed and how to update. The previous Laravel implementation (v1.x)
 > lives on as a functional reference at
 > [promptgate-ai/promptgate-laravel](https://github.com/promptgate-ai/promptgate-laravel).
 

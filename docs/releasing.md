@@ -64,3 +64,12 @@ copied by hand.
 Optional: a URL rewrite rule `/` → `/install.sh` (Rules → Transform Rules)
 also enables the shorter `curl -fsSL https://install.promptgate.dev | sh`.
 The documented command names the file and needs no rule.
+
+## Docs site
+
+[docs.promptgate.dev](https://docs.promptgate.dev) is built from this
+`docs/` directory, `CHANGELOG.md` and the pgfuzz README. After a release,
+run `npm run sync` in the docs site repository (`promptgate-ai/docs`),
+commit the generated pages and push a tag there to deploy. Adding a doc
+also means adding it to a sidebar group in its `scripts/sync-docs.mjs`;
+the sync fails until it is listed.
