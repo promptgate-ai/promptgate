@@ -20,6 +20,9 @@ type Env struct {
 	Home, Cwd string
 	GOOS      string
 	AppData   string // %APPDATA% on Windows
+	// ClaudeDir and CodexDir are $CLAUDE_CONFIG_DIR and $CODEX_HOME,
+	// where those agents keep their config instead of ~/.claude, ~/.codex.
+	ClaudeDir, CodexDir string
 }
 
 // Location is an agent config file that may list MCP servers.
@@ -107,7 +110,9 @@ var Agents = map[string]Agent{
 				"env": map[string]string{t.KeyEnv: key}})
 		}},
 	"codex": {Name: "Codex",
-		Path:  func(e Env, _ bool) string { return filepath.Join(e.Home, ".codex", "config.toml") },
+		Path: func(e Env, _ bool) string {
+			return filepath.Join(or(e.CodexDir, filepath.Join(e.Home, ".codex")), "config.toml")
+		},
 		Entry: codexEntry,
 		Merge: mergeTOML},
 }

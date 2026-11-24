@@ -66,8 +66,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     finished ones kept 30 days with status and the first 2 KB of the
     answer.
 
+- **First start sets everything up** ([first start](docs/install.md#first-start)):
+  `promptgate start` without a config asks six questions — provider,
+  API key, protection, a `pg_` key with a daily budget, coding agents,
+  background service — then runs. `setup` asks the same; `setup --yes`
+  takes `--protection`, `--budget`, `--connect`, `--service`.
+- Ready-made protection ([guardrails](docs/guardrails.md#ready-made-protection)):
+  `recommended` (secrets masked, personal data redacted, prompt
+  injection blocked, token saver), `strict`, `log`, `off`. Without any
+  config file, `recommended` applies.
+- `promptgate connect claude-code|codex` sends the agent through
+  PromptGate by setting the base URL in its own config (backed up
+  first); `disconnect` undoes it, and `uninstall` offers to.
+- `start` names the active guardrails.
+
 ### Changed
 
+- The config `setup` writes has guardrails on (`recommended`) and,
+  with a `pg_` key, a daily budget of $20 per key. Before, every
+  guardrail was commented out: a fresh install only logged. Configs
+  already written keep what they have. Started without any config file
+  (a container without one), PromptGate now applies `recommended`;
+  before, it applied no guardrails.
+- `setup` no longer asks for the listen address (`--listen` sets it).
 - The command line now records its changes in the audit trail:
   `keys create/revoke/enable/delete`, `oauth connect/refresh/disconnect/prune`,
   `mcp import --write` and the key `mcp setup` creates. Before, only

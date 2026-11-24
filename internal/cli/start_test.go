@@ -80,13 +80,20 @@ func startGatewayEnv(t *testing.T, env map[string]string, extra string, args ...
 	t.Cleanup(mock.Close)
 
 	h := newHarness(t, env)
-	out, errs := &syncBuffer{}, &syncBuffer{}
-	h.app.Out, h.app.Err = out, errs
 	cfgPath := filepath.Join(h.home, "pg.yaml")
 	body := "server:\n  listen: 0.0.0.0:0\nproviders:\n  openai:\n    base_url: " + mock.URL + "/v1\n" + extra
 	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return runGateway(t, h, cfgPath, args...)
+}
+
+// runGateway runs start with the config at cfgPath until the test
+// stops it; h's output goes to the returned buffers.
+func runGateway(t *testing.T, h *harness, cfgPath string, args ...string) *runningGateway {
+	t.Helper()
+	out, errs := &syncBuffer{}, &syncBuffer{}
+	h.app.Out, h.app.Err = out, errs
 	root := NewRootCommand(h.app)
 	root.SetArgs(append([]string{"start", "--config", cfgPath}, args...))
 	ctx, cancel := context.WithCancel(context.Background())

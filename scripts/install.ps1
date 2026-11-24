@@ -55,9 +55,8 @@ try {
         Write-Host "Added $dir to your user PATH (open a new terminal to use it)."
     }
     Write-Host ''
-    Write-Host 'Next steps:'
-    Write-Host '  promptgate setup     # writes a config, creates your first pg_ key'
-    Write-Host '  promptgate start'
+    Write-Host 'Next step:'
+    Write-Host '  promptgate start     # the first start sets everything up: six questions, then it runs'
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }

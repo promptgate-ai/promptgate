@@ -26,6 +26,27 @@ guardrails:
       keywords: { action: log }
 ```
 
+## Ready-made protection
+
+`promptgate setup` writes one of four levels into the config, which you
+can then tune guard by guard:
+
+| level | secrets | personal data | prompt injection | also |
+|---|---|---|---|---|
+| `recommended` | mask | redact (restored in answers) | block, in your prompts | token saver |
+| `strict` | block | mask | block, in tool results too | token saver, unreadable files refused |
+| `log` | log | log | log | token saver as a dry run |
+| `off` | — | — | — | |
+
+`recommended` masks secrets instead of refusing the request. A coding
+agent that read a `.env` file keeps that tool result in its history and
+sends it with every later request, so a block would stop the whole
+session. Masked, the provider sees `[GITHUB_PAT]` and the session goes
+on.
+
+Without any config file, PromptGate applies `recommended`. A config file
+without a `guardrails:` section has none.
+
 ## Actions
 
 | action | effect |

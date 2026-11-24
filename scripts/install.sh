@@ -88,9 +88,8 @@ main() {
 		*) say "Note: $dir is not on your PATH — add: export PATH=\"$dir:\$PATH\"" ;;
 	esac
 	say ""
-	say "Next steps:"
-	say "  promptgate setup     # writes a config, creates your first pg_ key"
-	say "  promptgate start"
+	say "Next step:"
+	say "  promptgate start     # the first start sets everything up: six questions, then it runs"
 }
 
 main "$@"

@@ -26,8 +26,8 @@ func newUninstallCommand(app *App) *cobra.Command {
 			if err := m.Uninstall(); err != nil {
 				return fmt.Errorf("uninstall service: %w", err)
 			}
-			_, err = fmt.Fprintln(app.Out, "PromptGate service removed. Config, keys and request log are kept.")
-			return err
+			fmt.Fprintln(app.Out, "PromptGate service removed. Config, keys and request log are kept.")
+			return app.offerDisconnect()
 		},
 	}
 	cmd.Flags().BoolVar(&system, "system", false, "remove the system-wide service")

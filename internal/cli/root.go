@@ -32,9 +32,14 @@ type App struct {
 	// ReadSecret reads a line without echo; nil reads In, hidden when it
 	// is a terminal.
 	ReadSecret func() (string, error)
+	// LookPath finds a program on the PATH; nil uses exec.LookPath.
+	LookPath func(string) (string, error)
 
-	configPath string
-	flags      config.Overrides
+	configPath     string
+	flags          config.Overrides
+	serviceStarted bool // setup installed and started the service
+	inFirstRun     bool // start is running setup before it serves
+	bannerShown    bool
 }
 
 // NewApp returns an App wired to the real process environment.
@@ -70,6 +75,8 @@ func NewRootCommand(app *App) *cobra.Command {
 		newValidateCommand(app),
 		newSetupCommand(app),
 		newStartCommand(app),
+		newConnectCommand(app),
+		newDisconnectCommand(app),
 		newKeysCommand(app),
 		newUICommand(app),
 		newEndpointsCommand(app),
@@ -124,6 +131,7 @@ func (a *App) load() (*loaded, error) {
 
 // Execute runs the CLI with the given arguments and returns the exit code.
 func Execute(app *App, args []string) int {
+	app.serviceStarted, app.inFirstRun, app.bannerShown = false, false, false // state of one run
 	root := NewRootCommand(app)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {

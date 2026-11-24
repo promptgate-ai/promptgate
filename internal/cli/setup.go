@@ -19,6 +19,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/mcp/agentcfg"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
@@ -53,28 +54,47 @@ func newValidateCommand(app *App) *cobra.Command {
 }
 
 func newSetupCommand(app *App) *cobra.Command {
-	var force, noKey, yes bool
+	var f setupFlags
 	cmd := &cobra.Command{
 		Use:   "setup",
-		Short: "Write a config file and show how to connect clients",
+		Short: "Write a config file, connect your coding agents and start PromptGate",
 		Long: "setup writes a commented promptgate.yaml to the OS config directory\n" +
-			"(or --config). In a terminal it asks for the provider, its API key, the\n" +
-			"listen address and a first pg_ key. With --yes, or without a terminal,\n" +
-			"it asks nothing: the provider is --provider, otherwise the first one\n" +
-			"whose API key is in the environment, otherwise openai; a first pg_ key\n" +
-			"named \"default\" is created when that key is found.",
+			"(or --config). In a terminal it asks six questions: provider, its API key,\n" +
+			"protection, a first pg_ key with a daily budget, which coding agents to send\n" +
+			"through PromptGate, and whether to run it in the background. With --yes, or\n" +
+			"without a terminal, it asks nothing: the provider is --provider, otherwise the\n" +
+			"first one whose API key is in the environment, otherwise openai; protection is\n" +
+			"--protection (recommended); a first pg_ key named \"default\" is created when\n" +
+			"that key is found; agents are connected with --connect only.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return app.setup(force, noKey, yes)
+			return app.setup(f)
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, "overwrite an existing config file")
-	cmd.Flags().BoolVar(&noKey, "no-key", false, "don't create a first pg_ key")
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "don't ask; use flags and detected defaults")
+	fl := cmd.Flags()
+	fl.BoolVar(&f.force, "force", false, "overwrite an existing config file")
+	fl.BoolVar(&f.noKey, "no-key", false, "don't create a first pg_ key")
+	fl.BoolVarP(&f.yes, "yes", "y", false, "don't ask; use flags and detected defaults")
+	fl.StringVar(&f.protection, "protection", string(config.ProtectRecommended), "guardrails: recommended, strict, log (dry run) or off")
+	fl.IntVar(&f.budget, "budget", defaultBudget, "daily USD budget per pg_ key; 0 = none")
+	fl.StringSliceVar(&f.connect, "connect", nil, "send these agents through PromptGate: "+strings.Join(agentcfg.RouteNames(), ", "))
+	fl.BoolVar(&f.service, "service", false, "run PromptGate in the background (promptgate install)")
 	return cmd
 }
 
-func (a *App) setup(force, noKey, yes bool) error {
+// setupFlags are setup's flags; in a terminal they are the dialog's
+// defaults.
+type setupFlags struct {
+	force, noKey, yes, service bool
+	protection                 string
+	budget                     int
+	connect                    []string
+}
+
+// defaultBudget is the daily USD budget setup proposes per pg_ key.
+const defaultBudget = 20
+
+func (a *App) setup(f setupFlags) error {
 	path := a.configPath
 	if path == "" {
 		p, err := a.Paths.ConfigFile()
@@ -83,23 +103,40 @@ func (a *App) setup(force, noKey, yes bool) error {
 		}
 		path = p
 	}
-	c := setupChoices{provider: a.flags.Provider, listen: a.flags.Listen, keyName: "default"}
+	c := setupChoices{provider: a.flags.Provider, listen: a.flags.Listen, keyName: "default", budget: f.budget, service: f.service}
+	var err error
+	if c.protection, err = config.ParseProtection(f.protection); err != nil {
+		return err
+	}
+	if f.budget < 0 {
+		return errors.New("--budget: 0 or more dollars")
+	}
+	for _, name := range f.connect {
+		r, err := routeNamed(name)
+		if err != nil {
+			return err
+		}
+		c.agents = append(c.agents, r)
+	}
 	if c.provider == "" {
 		c.provider = a.detectProvider()
 	}
 	if c.listen == "" {
 		c.listen = config.DefaultListen
 	}
+	if err := validHostPort(c.listen); err != nil {
+		return fmt.Errorf("--listen: %w", err)
+	}
 	if _, ok := a.Catalog.Get(c.provider); !ok {
 		return fmt.Errorf("unknown provider %q (available: %s)", c.provider, strings.Join(a.Catalog.Names(), ", "))
 	}
-	ask := !yes && a.interactive()
+	ask := !f.yes && a.interactive()
 	var p *prompter
 	if ask {
 		p = a.prompter()
 	}
 	a.banner()
-	if _, err := os.Stat(path); err == nil && !force {
+	if _, err := os.Stat(path); err == nil && !f.force {
 		if !ask {
 			return fmt.Errorf("%s already exists (use --force to overwrite)", path)
 		}
@@ -111,6 +148,7 @@ func (a *App) setup(force, noKey, yes bool) error {
 		return err
 	}
 	if ask {
+		c.agents = nil // asked one by one
 		if err := a.wizard(p, &c); err != nil {
 			fmt.Fprintln(a.Out, "\nSetup cancelled — nothing was written.")
 			return ignoreAbort(err)
@@ -119,7 +157,10 @@ func (a *App) setup(force, noKey, yes bool) error {
 	} else {
 		c.key = a.hasServerKey(c.provider)
 	}
-	c.key = c.key && !noKey
+	c.key = c.key && !f.noKey
+	if !c.key {
+		c.budget = 0
+	}
 	body, err := a.renderConfig(c)
 	if err != nil {
 		return err
@@ -130,13 +171,7 @@ func (a *App) setup(force, noKey, yes bool) error {
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		return err
 	}
-	if err := a.printNextSteps(path, c); err != nil {
-		return err
-	}
-	if !c.key {
-		return nil
-	}
-	return a.createFirstKey(config.Default().KeysPath(path), c.keyName)
+	return a.finishSetup(path, c)
 }
 
 // ignoreAbort turns Ctrl-D into a clean exit.
@@ -169,6 +204,7 @@ func (a *App) renderConfig(c setupChoices) ([]byte, error) {
 	var buf bytes.Buffer
 	err := tmpl.Execute(&buf, map[string]any{
 		"Listen": c.listen, "Provider": c.provider, "Presets": strings.Join(a.Catalog.Names(), ", "), "Providers": entries,
+		"Guardrails": config.GuardrailsYAML(c.protection), "Budget": c.budget,
 	})
 	return buf.Bytes(), err
 }
@@ -190,17 +226,6 @@ func (a *App) detectProvider() string {
 		}
 	}
 	return config.DefaultProvider
-}
-
-func (a *App) printNextSteps(path string, c setupChoices) error {
-	_, err := fmt.Fprintf(a.Out, `Wrote %s (default provider: %s)
-
-Next steps:
-  promptgate start
-  export OPENAI_BASE_URL=http://%s/v1        # OpenAI SDKs, Codex
-  export ANTHROPIC_BASE_URL=http://%s        # Anthropic SDKs, Claude Code
-`, path, c.provider, c.listen, c.listen)
-	return err
 }
 
 // hasServerKey reports whether the provider's key variable is set.

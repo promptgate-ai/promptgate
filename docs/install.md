@@ -54,12 +54,47 @@ newest at `https://install.promptgate.dev/latest/`:
 `checksums.txt.sig`. `https://install.promptgate.dev/version.json` lists
 all URLs.
 
+## First start
+
+```bash
+promptgate start
+```
+
+Without a config, `start` in a terminal offers to set PromptGate up. It
+asks six questions, and Enter takes the suggestion each time:
+
+1. **Provider**: where requests go by default. Providers whose key is in
+   the environment are marked.
+2. **API key**: from the environment, or pasted (stored in the config,
+   readable only by you).
+3. **Protection**: ready-made [guardrails](guardrails.md#ready-made-protection),
+   `recommended` by default.
+4. **Access key**: a first `pg_` key for your apps, with a daily budget
+   ($20 suggested). Requests with your own provider key or a Claude or
+   ChatGPT subscription don't count against it.
+5. **Coding agents**: Claude Code and Codex, when found, are sent through
+   PromptGate by setting the base URL in their own config (see
+   [`promptgate connect`](cli.md)). The file is copied to
+   `<file>.before-promptgate` first.
+6. **Background service**: start PromptGate at login and keep it running.
+   Suggested when an agent was connected, because the agent can't reach
+   its model while PromptGate is stopped.
+
+Then PromptGate runs: in the background, or in the terminal. `promptgate
+setup` asks the same questions again later; `setup --yes` asks nothing
+(flags `--protection`, `--budget`, `--connect claude-code,codex`,
+`--service`).
+
+Started without a config and without a terminal (a container, a
+service), PromptGate runs on built-in defaults with the recommended
+guardrails.
+
 ## Run it as a service
 
 ```bash
-promptgate setup      # asks for provider, API key, address; creates a first pg_ key
 promptgate install    # LaunchAgent / systemd --user / Windows service
 promptgate service status
+promptgate uninstall  # offers to send connected agents directly again
 ```
 
 ## Updates and verification

@@ -12,11 +12,19 @@ budgets, guardrails and logs, with sub-millisecond overhead.
 
 ```bash
 curl -fsSL https://install.promptgate.dev/install.sh | sh    # or: brew install promptgate-ai/tap/promptgate
-promptgate setup                                             # guided: provider, key, first pg_ key
-promptgate start                                             # or: promptgate install (background service)
-open http://127.0.0.1:7879                                   # web UI — the first start prints admin's password
-export OPENAI_BASE_URL=http://127.0.0.1:7878/v1             # OpenAI SDKs, Codex
-export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs, Claude Code
+promptgate start                                             # first start: six questions, then it runs
+open http://127.0.0.1:7879                                   # web UI — requests, costs, guardrail findings
+```
+
+The first start sets up a provider, ready-made protection (secrets
+masked, personal data redacted, prompt injection refused), a `pg_` key
+with a daily budget, sends Claude Code and Codex through PromptGate and
+can keep it running in the background ([first start](docs/install.md#first-start)).
+Other clients:
+
+```bash
+export OPENAI_BASE_URL=http://127.0.0.1:7878/v1             # OpenAI SDKs
+export ANTHROPIC_BASE_URL=http://127.0.0.1:7878             # Anthropic SDKs
 promptgate mcp setup claude-code --write                     # MCP: tools through http://127.0.0.1:7878/mcp
 ```
 

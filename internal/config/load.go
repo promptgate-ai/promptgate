@@ -74,7 +74,11 @@ func Load(opts Options) (*Config, Source, error) {
 		}
 		src = Source{Path: opts.Path, Loaded: true}
 	case errors.Is(err, fs.ErrNotExist) && !opts.Explicit:
-		// No file yet — built-in defaults apply.
+		// No file yet — built-in defaults apply, with the recommended
+		// guardrails: a gateway started without setup still protects.
+		if err := defaultGuardrails(getenv, cfg); err != nil {
+			return nil, src, err
+		}
 	default:
 		return nil, src, fmt.Errorf("read config: %w", err)
 	}

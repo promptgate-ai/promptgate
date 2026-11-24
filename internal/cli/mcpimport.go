@@ -28,7 +28,8 @@ import (
 func (a *App) agentEnv() agentcfg.Env {
 	home, _ := a.Paths.Home()
 	cwd, _ := os.Getwd()
-	return agentcfg.Env{Home: home, Cwd: cwd, GOOS: a.Paths.GOOS, AppData: a.Getenv("APPDATA")}
+	return agentcfg.Env{Home: home, Cwd: cwd, GOOS: a.Paths.GOOS, AppData: a.Getenv("APPDATA"),
+		ClaudeDir: a.Getenv("CLAUDE_CONFIG_DIR"), CodexDir: a.Getenv("CODEX_HOME")}
 }
 
 func newMCPImportCommand(app *App) *cobra.Command {

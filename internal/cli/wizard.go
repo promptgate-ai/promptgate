@@ -10,25 +10,33 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/mcp/agentcfg"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 )
 
 // setupChoices is what `setup` writes, from flags or from the dialog.
 type setupChoices struct {
-	provider string
-	apiKey   string // typed in setup; empty reads the provider's variable
-	listen   string
-	key      bool   // create a first pg_ key
-	keyName  string // its name
+	provider   string
+	apiKey     string // typed in setup; empty reads the provider's variable
+	listen     string
+	protection config.Protection
+	key        bool   // create a first pg_ key
+	keyName    string // its name
+	budget     int    // daily USD per pg_ key; 0 = none
+	agents     []agentcfg.Route
+	service    bool // install and start the background service
 }
 
 var keyNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+const wizardSteps = 6
 
 // wizard asks for the choices step by step; c holds the defaults.
 func (a *App) wizard(p *prompter, c *setupChoices) error {
 	fmt.Fprintln(a.Out, "Let's set up PromptGate. Enter accepts the "+p.dim("[default]")+"; Ctrl-C cancels.")
 
-	p.heading(1, 4, "Default provider")
+	p.heading(1, wizardSteps, "Default provider")
 	fmt.Fprintln(a.Out, p.dim("  Requests go here unless the model name picks another (e.g. groq:llama-3.3-70b)."))
 	names := a.Catalog.Names()
 	notes, def := make([]string, len(names)), 0
@@ -46,34 +54,90 @@ func (a *App) wizard(p *prompter, c *setupChoices) error {
 	c.provider = names[i]
 	pre, _ := a.Catalog.Get(c.provider)
 
-	p.heading(2, 4, "API key for "+pre.Label)
+	p.heading(2, wizardSteps, "API key for "+pre.Label)
 	if err := a.askAPIKey(p, pre, c); err != nil {
 		return err
 	}
 
-	p.heading(3, 4, "Listen address")
-	fmt.Fprintln(a.Out, p.dim("  127.0.0.1 accepts this machine only; 0.0.0.0 accepts the network."))
-	if c.listen, err = p.ask("Address", c.listen, validHostPort); err != nil {
+	p.heading(3, wizardSteps, "Protection")
+	fmt.Fprintln(a.Out, p.dim("  Guardrails read every request before a provider sees it. You can tune them later in the config."))
+	levels, levelNotes := make([]string, len(config.Protections)), make([]string, len(config.Protections))
+	for i, l := range config.Protections {
+		levels[i], levelNotes[i] = string(l), l.Describe()
+	}
+	if i, err = p.choose("Protection", levels, levelNotes, 0); err != nil {
+		return err
+	}
+	c.protection = config.Protections[i]
+
+	p.heading(4, wizardSteps, "Access key for your apps")
+	if err := a.askAccessKey(p, pre, c); err != nil {
 		return err
 	}
 
-	p.heading(4, 4, "Access key for your apps")
+	p.heading(5, wizardSteps, "Coding agents")
+	if err := a.askAgents(p, c); err != nil {
+		return err
+	}
+
+	p.heading(6, wizardSteps, "Background service")
+	fmt.Fprintln(a.Out, p.dim("  Starts PromptGate at login and keeps it running — connected agents need it."))
+	c.service, err = p.confirm("Run PromptGate in the background?", len(c.agents) > 0)
+	return err
+}
+
+func (a *App) askAccessKey(p *prompter, pre catalog.Preset, c *setupChoices) error {
 	if pre.Auth != catalog.AuthNone && c.apiKey == "" && a.Getenv(pre.APIKeyEnv) == "" {
 		fmt.Fprintln(a.Out, "  Skipped: a pg_ key needs a server-side provider key. Create one later with `promptgate keys create`.")
 		c.key = false
 		return nil
 	}
 	fmt.Fprintln(a.Out, p.dim("  A pg_ key lets apps and agents use the server-side key without ever seeing it."))
+	var err error
 	if c.key, err = p.confirm("Create a pg_ key?", true); err != nil || !c.key {
 		return err
 	}
-	c.keyName, err = p.ask("Key name", c.keyName, func(s string) error {
+	if c.keyName, err = p.ask("Key name", c.keyName, func(s string) error {
 		if !keyNameRe.MatchString(s) {
 			return errors.New("use letters, digits, '.', '_' or '-'")
 		}
 		return nil
+	}); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.Out, p.dim("  Requests with your own provider key or subscription don't count against it."))
+	b, err := p.ask("Daily budget per pg_ key in USD (0 = none)", strconv.Itoa(c.budget), func(s string) error {
+		if n, err := strconv.Atoi(s); err != nil || n < 0 {
+			return errors.New("a whole number of dollars, 0 for none")
+		}
+		return nil
 	})
+	c.budget, _ = strconv.Atoi(b)
 	return err
+}
+
+// askAgents offers to route each coding agent found on this machine.
+func (a *App) askAgents(p *prompter, c *setupChoices) error {
+	found := false
+	for _, r := range agentcfg.Routes {
+		if !r.Installed(a.agentEnv(), a.lookPath) {
+			continue
+		}
+		found = true
+		fmt.Fprintln(a.Out, p.dim("  "+r.Name+": "+r.Note))
+		def := r.Slug() != "codex" || a.Getenv("OPENAI_API_KEY") != ""
+		yes, err := p.confirm("Send "+r.Name+" through PromptGate?", def)
+		if err != nil {
+			return err
+		}
+		if yes {
+			c.agents = append(c.agents, r)
+		}
+	}
+	if !found {
+		fmt.Fprintln(a.Out, "  No Claude Code or Codex found. Later: promptgate connect claude-code (or codex).")
+	}
+	return nil
 }
 
 func (a *App) askAPIKey(p *prompter, pre catalog.Preset, c *setupChoices) error {

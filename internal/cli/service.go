@@ -89,34 +89,41 @@ func newInstallCommand(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if spec.config, err = filepath.Abs(l.path); err != nil {
-				return err
-			}
 			spec.env = map[string]string{}
 			for _, name := range passEnv {
 				if v := app.Getenv(name); v != "" {
 					spec.env[name] = v
 				}
 			}
-			m, err := app.manager(spec)
-			if err != nil {
-				return err
-			}
-			if err := m.Install(); err != nil {
-				return fmt.Errorf("install service: %w", err)
-			}
-			if err := m.Start(); err != nil {
-				return fmt.Errorf("start service: %w", err)
-			}
-			fmt.Fprintf(app.Out, "PromptGate is running as a service (config: %s).\n", spec.config)
-			app.warnUnpassedEnv(l.path, spec.env)
-			fmt.Fprintln(app.Out, "Manage it with: promptgate service status|stop|start|restart · remove: promptgate uninstall")
-			return nil
+			return app.installService(l.path, spec)
 		},
 	}
 	cmd.Flags().BoolVar(&spec.system, "system", false, "install system-wide instead of for the current user")
 	cmd.Flags().StringSliceVar(&passEnv, "pass-env", nil, "copy these environment variables into the service (stored in its definition)")
 	return cmd
+}
+
+// installService registers and starts the service for the config at
+// configPath.
+func (a *App) installService(configPath string, spec serviceSpec) error {
+	var err error
+	if spec.config, err = filepath.Abs(configPath); err != nil {
+		return err
+	}
+	m, err := a.manager(spec)
+	if err != nil {
+		return err
+	}
+	if err := m.Install(); err != nil {
+		return fmt.Errorf("install service: %w", err)
+	}
+	if err := m.Start(); err != nil {
+		return fmt.Errorf("start service: %w", err)
+	}
+	fmt.Fprintf(a.Out, "PromptGate is running as a service (config: %s).\n", spec.config)
+	a.warnUnpassedEnv(configPath, spec.env)
+	fmt.Fprintln(a.Out, "Manage it with: promptgate service status|stop|start|restart · remove: promptgate uninstall")
+	return nil
 }
 
 // warnUnpassedEnv lists ${VAR}s the config uses that the service won't see.

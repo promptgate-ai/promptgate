@@ -36,9 +36,10 @@ func (a *App) color() bool { return a.terminal() && a.Getenv("NO_COLOR") == "" }
 // prints nothing unless output is a terminal, so scripted use and
 // --json stay machine-readable.
 func (a *App) banner() {
-	if !a.terminal() {
+	if !a.terminal() || a.bannerShown {
 		return
 	}
+	a.bannerShown = true
 	if a.color() {
 		fmt.Fprintf(a.Out, "\033[36m%s\033[0m", logo)
 		fmt.Fprintf(a.Out, "  \033[1m%s\033[0m \033[2m· the self-hosted AI gateway\033[0m\n\n", version.Version)

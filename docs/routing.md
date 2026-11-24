@@ -121,7 +121,8 @@ keys are never used anonymously. See [configuration](configuration.md#auth-modes
 Pro or Max (no API key) works through PromptGate as it is: its access
 token (`sk-ant-oat…`) passes through to Anthropic as a bearer token,
 with Claude Code's own headers, and the guardrails, limits and request
-log apply. Set only `ANTHROPIC_BASE_URL`. The cost in the log is what
+log apply. Set only `ANTHROPIC_BASE_URL`, or let `promptgate connect
+claude-code` set it in Claude Code's settings. The cost in the log is what
 the tokens would cost on the API; the subscription is billed as usual.
 
 Manage `pg_` keys with `promptgate keys create <name> [--provider openai]`,

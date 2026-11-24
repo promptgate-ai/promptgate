@@ -35,6 +35,9 @@ func newStartCommand(app *App) *cobra.Command {
 			if quiet {
 				app.flags.Console = string(config.ConsoleOff)
 			}
+			if done, err := app.firstRun(); done || err != nil {
+				return err
+			}
 			// Under launchd / systemd / the Windows SCM, run through the
 			// service runtime so stop requests shut down gracefully.
 			if handled, err := app.runAsService(app.serve); handled {
@@ -214,6 +217,7 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s%s\n", version.Version, addr, scope)
 	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
 	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
+	fmt.Fprintf(a.Out, "  guardrails        %s\n", guardSummary(snap.Config.Guardrails))
 	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
 	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
 	if n := len(snap.Config.MCP.Servers); n > 0 {

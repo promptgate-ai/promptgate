@@ -58,29 +58,23 @@ providers:
 #   hash_key: ${PROMPTGATE_USER_HASH_KEY}
 
 # Budgets (402 when used up): per day and month, in USD and/or tokens.
+{{- if .Budget}}
+# Per pg_ key; requests with your own provider key (a Claude or ChatGPT
+# subscription, too) don't count against it.
+budgets:
+  keys:
+    "*": { daily_usd: {{.Budget}} }
+{{- else}}
 # budgets:
+#   keys:
+#     "*": { daily_usd: 20 }
+{{- end}}
 #   timezone: UTC
 #   total: { monthly_usd: 1000 }
-#   keys:
-#     "*": { daily_usd: 5 }
 #   users:                               # each end user of each key
 #     "*": { daily_usd: 1 }
 
-# Guardrails inspect requests before any provider sees them.
-# guardrails:
-#   secrets: {}                                 # API keys, tokens, private keys: 422
-#   pii: {}                                     # e-mail, phone, IBAN, card, SSN, IP → [EMAIL] …
-#                                               # action: redact → [[EMAIL_001]], restored in answers
-#   pii_contextual: { provider: openai, model: gpt-4o-mini }   # names, addresses — asks a model
-#   prompt_injection: {}                        # "ignore previous instructions" … : 422
-#   token_saver: {}                             # trim tool results: escape codes, repeats, …
-#   keywords: { words: ["Project Falcon"] }      # 422 when found
-#   length: { max_chars: 400000 }
-#   attachments: { unreadable: block }          # or action: block for no files at all
-#   keys:
-#     ci: { keywords: { action: log }, ip_allowlist: { allow: [10.20.0.0/16] } }
-#     engineering: { time_window: { timezone: Europe/Berlin, windows: [{ days: mon-fri, from: "07:00", to: "20:00" }] } }
-
+{{.Guardrails}}
 # AI Gateway endpoints: named prompts apps call as POST /gw/<name> with
 # {"variables": …}, or as model "endpoint:<name>" from any SDK. One file
 # per endpoint in endpoints/ next to this config works too.

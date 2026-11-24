@@ -9,6 +9,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -42,6 +43,9 @@ func newHarness(t *testing.T, env map[string]string) *harness {
 	h.app = &App{
 		Out: h.out, Err: h.err, Getenv: getenv, Catalog: catalog.Builtin(),
 		Paths: paths.Resolver{GOOS: "linux", Getenv: getenv, Home: func() (string, error) { return home, nil }},
+		// Coding agents count as installed only when a test creates
+		// their config directory under home.
+		LookPath: func(string) (string, error) { return "", exec.ErrNotFound },
 	}
 	return h
 }
