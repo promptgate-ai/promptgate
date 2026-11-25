@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-25
+
+The operations release, and the one to start with: `promptgate start`
+on a fresh machine asks six questions, writes a config with
+protection on — secrets masked, personal data redacted and restored,
+prompt injection refused, a daily budget per key — points Claude Code
+and Codex at the gateway and keeps it running in the background. For
+the people who run it, every change and every incident becomes an
+event: a hash-chained audit trail that shows when an entry was edited
+or removed, and signed webhooks that take events to a chat channel, a
+pager or a SIEM, queued durably and retried for two days. Guardrails
+read their words, networks and phrases from files and URLs, and the
+keyword guard finds 20,000 of them as fast as a handful.
+
 ### Added
 
 - Operational events ([events](docs/events.md)), the base of v0.9's
@@ -139,6 +153,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another writer came in between. Every connection now gets the
   settings, and transactions take the write lock when they begin.
 
+### Performance
+
+Release run against v0.8.1, same config, every feature on: the proxy
+path measures the same (0.09 ms at the median at one client, 0.26 ms
+at 16, about 55,000 req/s), with or without a 10,000-entry keyword
+list; starting takes 41–59 ms, RSS 52–60 MB — see
+[bench/results](bench/results/2026-11-25-go-v0.9.0-release.md).
+
 ## Earlier releases
 
 - [0.8.x](docs/changelog/0.8.md) — the API Gateway and OAuth connections; 0.8.1 Claude subscriptions through passthrough
@@ -150,4 +172,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/promptgate-ai/promptgate/compare/v0.8.1...v0.9.0

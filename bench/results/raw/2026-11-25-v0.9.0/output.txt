@@ -1,0 +1,33 @@
+== start, rss
+v081 ready=65ms rss=56MB
+v09 ready=43ms rss=52MB
+v09l ready=55ms rss=59MB
+v081 ready=42ms rss=55MB
+v09 ready=41ms rss=53MB
+v09l ready=59ms rss=58MB
+v081 ready=42ms rss=55MB
+v09 ready=43ms rss=54MB
+v09l ready=55ms rss=60MB
+== proxy
+r1 c=1 direct: requests 384353  errors 0  rps 25623.5  status map[200:384353]   latency  p50 0.04ms    p90 0.04ms    p99 0.06ms    max 0.75ms 
+r1 c=1 v081: requests 164395  errors 0  rps 10959.6  status map[200:164395]   latency  p50 0.09ms    p90 0.10ms    p99 0.13ms    max 1.40ms 
+r1 c=1 v09: requests 163903  errors 0  rps 10926.8  status map[200:163903]   latency  p50 0.09ms    p90 0.10ms    p99 0.13ms    max 0.88ms 
+r1 c=1 v09+list10k: requests 164362  errors 0  rps 10957.4  status map[200:164362]   latency  p50 0.09ms    p90 0.10ms    p99 0.13ms    max 1.71ms 
+r1 c=16 direct: requests 1844197  errors 0  rps 122944.9  status map[200:1844197]   latency  p50 0.11ms    p90 0.20ms    p99 0.39ms    max 5.39ms 
+r1 c=16 v081: requests 799474  errors 0  rps 53297.8  status map[200:799474]   latency  p50 0.27ms    p90 0.43ms    p99 0.88ms    max 33.03ms 
+r1 c=16 v09: requests 830873  errors 0  rps 55391.1  status map[200:830873]   latency  p50 0.26ms    p90 0.41ms    p99 0.78ms    max 30.41ms 
+r1 c=16 v09+list10k: requests 827975  errors 0  rps 55197.9  status map[200:827975]   latency  p50 0.26ms    p90 0.41ms    p99 0.80ms    max 17.46ms 
+r2 c=1 direct: requests 383017  errors 0  rps 25534.3  status map[200:383017]   latency  p50 0.04ms    p90 0.04ms    p99 0.06ms    max 1.10ms 
+r2 c=1 v081: requests 164265  errors 0  rps 10950.9  status map[200:164265]   latency  p50 0.09ms    p90 0.10ms    p99 0.13ms    max 0.77ms 
+r2 c=1 v09: requests 162277  errors 0  rps 10818.4  status map[200:162277]   latency  p50 0.09ms    p90 0.10ms    p99 0.14ms    max 2.97ms 
+r2 c=1 v09+list10k: requests 163658  errors 0  rps 10910.5  status map[200:163658]   latency  p50 0.09ms    p90 0.10ms    p99 0.13ms    max 0.80ms 
+r2 c=16 direct: requests 1845143  errors 0  rps 123008.8  status map[200:1845143]   latency  p50 0.11ms    p90 0.20ms    p99 0.38ms    max 3.71ms 
+r2 c=16 v081: requests 830174  errors 0  rps 55344.6  status map[200:830174]   latency  p50 0.26ms    p90 0.41ms    p99 0.79ms    max 26.00ms 
+r2 c=16 v09: requests 816939  errors 0  rps 54462.2  status map[200:816939]   latency  p50 0.26ms    p90 0.42ms    p99 0.81ms    max 23.43ms 
+r2 c=16 v09+list10k: requests 796005  errors 0  rps 53066.6  status map[200:796005]   latency  p50 0.27ms    p90 0.44ms    p99 0.87ms    max 20.41ms 
+== mcp tool call
+c=1 v081: requests 141581  errors 0  rps 9438.7  status map[200:141581]   latency  p50 0.10ms    p90 0.11ms    p99 0.15ms    max 0.93ms 
+c=1 v09: requests 134353  errors 0  rps 8956.8  status map[200:134353]   latency  p50 0.10ms    p90 0.12ms    p99 0.26ms    max 3.30ms 
+c=16 v081: requests 747290  errors 0  rps 49818.8  status map[200:747290]   latency  p50 0.28ms    p90 0.47ms    p99 0.95ms    max 17.65ms 
+c=16 v09: requests 756505  errors 0  rps 50433.4  status map[200:756505]   latency  p50 0.28ms    p90 0.46ms    p99 0.93ms    max 23.03ms 
+== load average: 15.14 9.63 6.34
