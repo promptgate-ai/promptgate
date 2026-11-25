@@ -28,11 +28,13 @@ git push origin v0.1.0
 1. builds all six platforms with GoReleaser (`.goreleaser.yaml`),
 2. signs `checksums.txt` with the Ed25519 release key (`tools/signrelease`),
 3. pushes the multi-arch image to `ghcr.io/promptgate-ai/promptgate`,
-4. updates the Homebrew cask in `promptgate-ai/homebrew-tap`,
-5. assembles the bucket layout (`tools/releaselayout`) and uploads it to
+4. assembles the bucket layout (`tools/releaselayout`) and uploads it to
    Cloudflare R2 behind `install.promptgate.dev` (`scripts/publish-r2.sh`):
    the immutable `<tag>/` folder first, then `latest/`, the install
    scripts, and `version.json` last. A published tag is never overwritten.
+5. writes the Homebrew cask (`scripts/cask.sh`) into
+   `promptgate-ai/homebrew-tap` — last, so it never points at binaries
+   that aren't uploaded yet; prereleases skip it.
 
 Every push runs the same pipeline as a dry run (snapshot build, throwaway
 key, upload printed not executed, `.github/workflows/dry-run.yml`) and
@@ -48,7 +50,7 @@ nightly when `main` changed, and on demand.
 | secret | `R2_ACCOUNT_ID` | Cloudflare account id |
 | secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write on the bucket |
 | variable | `R2_BUCKET` | bucket name |
-| secret (optional) | `HOMEBREW_TAP_KEY` | private SSH key whose public half is a deploy key with write access on `promptgate-ai/homebrew-tap`; without it the cask is not pushed |
+| secret | `HOMEBREW_TAP_KEY` | private SSH key whose public half is a deploy key with write access on `promptgate-ai/homebrew-tap`; the last step writes the cask with it (`scripts/cask.sh`) |
 
 The public half of the signing key is `internal/update/release.pub`;
 rotating the key requires a release built with the new public key before

@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: BUSL-1.1
 #
 # Runs ONLY when a tag v* is pushed. Builds every platform with GoReleaser,
-# signs checksums.txt, pushes the container image, updates the Homebrew
-# tap, and publishes binaries + version.json + install scripts to
-# install.promptgate.dev (Cloudflare R2).
+# signs checksums.txt, pushes the container image, publishes binaries +
+# version.json + install scripts to install.promptgate.dev (Cloudflare
+# R2), then writes the Homebrew cask (scripts/cask.sh) into the tap.
 #
 # Secrets: PROMPTGATE_SIGNING_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
-#          R2_SECRET_ACCESS_KEY, HOMEBREW_TAP_KEY (optional: SSH deploy key
+#          R2_SECRET_ACCESS_KEY, HOMEBREW_TAP_KEY (SSH deploy key
 #          with write access to promptgate-ai/homebrew-tap)
 # Variable: R2_BUCKET
 
@@ -58,7 +58,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROMPTGATE_SIGNING_KEY: ${{ secrets.PROMPTGATE_SIGNING_KEY }}
-          HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
 
       - name: Assemble bucket layout
         run: go run ./tools/releaselayout -dist dist -out dist/publish
@@ -76,3 +75,27 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+      - name: Update the Homebrew cask
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+          GIT_AUTHOR_NAME: Sascha Klein
+          GIT_AUTHOR_EMAIL: akyroslabs@gmail.com
+          GIT_COMMITTER_NAME: Sascha Klein
+          GIT_COMMITTER_EMAIL: akyroslabs@gmail.com
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$TAP_KEY" > ~/.ssh/tap
+          chmod 600 ~/.ssh/tap
+          # GitHub's published host key, pinned instead of trusted on first use.
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/tap -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:promptgate-ai/homebrew-tap.git tap
+          sh scripts/cask.sh "$tag" "dist/publish/$tag/checksums.txt" > tap/Casks/promptgate.rb
+          cd tap
+          git add Casks/promptgate.rb
+          git commit -m "promptgate ${tag#v}"
+          git push

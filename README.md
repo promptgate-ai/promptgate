@@ -144,7 +144,7 @@ and in every binary (`promptgate licenses`):
   text extraction for attachment inspection
 
 Guardrail recall and false positives are measured with
-[pgfuzz](https://github.com/promptgate-ai/pgfuzz), PromptGate's recall
+[pgfuzz](https://docs.promptgate.dev/pgfuzz/), PromptGate's recall
 suite, on every build ([quality gate](docs/quality-gate.md)).
 
 ## License

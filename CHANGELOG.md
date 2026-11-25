@@ -10,10 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Homebrew: `brew install promptgate-ai/tap/promptgate` (macOS; the
-  cask carries the Linux binaries too). Releases update the cask in `promptgate-ai/homebrew-tap`
-  through a deploy key that can write to the tap only; on macOS the
-  cask clears the download's quarantine flag, since the binaries are
-  signed with PromptGate's own key, not notarized by Apple.
+  cask carries the Linux binaries too). The release workflow writes the
+  cask after the binaries are uploaded, through a deploy key that can
+  write to the tap only; on macOS the cask clears the download's
+  quarantine flag, since the binaries are signed with PromptGate's own
+  key, not notarized by Apple.
 
 ### Changed
 
@@ -23,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   New pages: operations (log, metrics, events, webhooks, audit,
   anomalies at a glance), MCP servers (server settings, protocol
   versions, local programs) and the pgfuzz quality gate.
+- Docs: the quality gate page lists all 26 stages (the MCP and API
+  Gateway stages were missing); links to pgfuzz go to its docs page.
 
 ## [0.9.0] - 2026-11-25
 
