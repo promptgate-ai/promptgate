@@ -61,9 +61,10 @@ func newConfigCommand(app *App) *cobra.Command {
 // the OS default.
 func (a *App) configFile() (string, error) {
 	if a.configPath != "" {
-		return a.configPath, nil
+		return filepath.Clean(a.configPath), nil
 	}
-	return a.Paths.ConfigFile()
+	p, err := a.Paths.ConfigFile()
+	return filepath.Clean(p), err // the OS's own separators, also on Windows
 }
 
 // splitPath turns "a.b\.c" into ["a", "b.c"].
