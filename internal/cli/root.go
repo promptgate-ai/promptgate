@@ -104,6 +104,8 @@ func NewRootCommand(app *App) *cobra.Command {
 		newInstallCommand(app),
 		newUninstallCommand(app),
 		newServiceCommand(app),
+		newPauseCommand(app),
+		newResumeCommand(app),
 		newLicensesCommand(app),
 	)
 	return root

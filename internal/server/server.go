@@ -43,6 +43,7 @@ func New(initial *snapshot.Snapshot, log *slog.Logger, observe event.Observer, o
 	engine.Register(s.mux, "/", pipeline.AgentProxyRoutes)
 	engine.Register(s.mux, initial.Config.Surfaces.AIGateway.Mount, pipeline.GatewayRoutes)
 	s.mux.HandleFunc("GET /healthz", s.health)
+	s.mux.HandleFunc("GET /{$}", s.home)
 	s.mux.HandleFunc("/", notFound)
 	s.h = s.mux
 	return s

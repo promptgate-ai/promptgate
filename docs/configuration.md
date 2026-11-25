@@ -105,11 +105,13 @@ Server-side provider keys are never used without a valid `pg_` key.
 
 Built-in presets: `openai`, `anthropic`, `gemini`, `gemini-native`,
 `cohere`, `groq`, `mistral`, `together`, `deepseek`, `openrouter`, `xai`,
-`ollama`. Each reads its server-side key from the usual variable
-(`OPENAI_API_KEY`, `GEMINI_API_KEY`, `CO_API_KEY`, …) and can be selected
-with `--provider` without any config. `gemini` uses Google's
-OpenAI-compatible endpoint, `gemini-native` the native `generateContent`
-API; both are priced from the same table.
+`kimi`, `ollama`. Each reads its server-side key from the usual variable
+(`OPENAI_API_KEY`, `GEMINI_API_KEY`, `CO_API_KEY`, `MOONSHOT_API_KEY`, …)
+and can be selected with `--provider` without any config. `gemini` uses
+Google's OpenAI-compatible endpoint, `gemini-native` the native
+`generateContent` API; both are priced from the same table. `kimi` is
+Moonshot AI's international API; for a key from the Chinese platform set
+`providers.kimi.base_url: https://api.moonshot.cn/v1`.
 
 ```yaml
 providers:

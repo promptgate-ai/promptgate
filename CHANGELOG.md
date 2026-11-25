@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Provider preset `kimi`: Moonshot AI's Kimi models (OpenAI-compatible,
+  `MOONSHOT_API_KEY`), priced from the same LiteLLM table as the rest;
+  Claude Code and other Anthropic clients reach them through translation.
+- `promptgate pause` and `resume`: pause sends connected coding agents
+  directly to their providers and stops the service; resume starts it,
+  waits until the gateway answers, then routes those agents through it
+  again.
+- A start page on the gateway's port: a browser opening
+  `http://127.0.0.1:7878` sees that PromptGate runs, a link to the web UI
+  and the base URLs; API clients still get JSON.
 - Homebrew: `brew install promptgate-ai/tap/promptgate` (macOS; the
   cask carries the Linux binaries too). The release workflow writes the
   cask after the binaries are uploaded, through a deploy key that can

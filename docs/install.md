@@ -108,6 +108,23 @@ promptgate service status
 promptgate uninstall  # offers to send connected agents directly again
 ```
 
+Opened in a browser, the gateway's own address (`http://127.0.0.1:7878`)
+shows that PromptGate runs, links to the web UI and lists the base URLs
+for SDKs and agents; API clients get JSON there as before.
+
+## Pause and resume
+
+```bash
+promptgate pause      # agents go directly to their providers, the service stops
+promptgate resume     # the service starts, the agents go through PromptGate again
+```
+
+`pause` sends every connected coding agent directly to its provider
+first, so none is left pointing at a stopped gateway, then stops the
+service. `resume` starts it, waits until the gateway answers, and only
+then routes the agents `pause` disconnected through it again. Config,
+keys and the request log stay untouched.
+
 ## Updates and verification
 
 `promptgate update` installs the newest release only if the Ed25519

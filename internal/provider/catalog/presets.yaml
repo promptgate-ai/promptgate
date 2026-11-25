@@ -97,6 +97,15 @@ xai:
   api_key_env: XAI_API_KEY
   key_prefixes: [xai-]
 
+# Moonshot AI's international API; keys created on the Chinese platform
+# need base_url https://api.moonshot.cn/v1.
+kimi:
+  label: Kimi (Moonshot AI)
+  type: openai-compatible
+  base_url: https://api.moonshot.ai/v1
+  auth: bearer
+  api_key_env: MOONSHOT_API_KEY
+
 ollama:
   label: Ollama (local)
   type: openai-compatible

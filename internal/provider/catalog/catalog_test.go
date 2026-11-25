@@ -15,7 +15,7 @@ func env(m map[string]string) func(string) string { return func(k string) string
 
 func TestBuiltinPresets(t *testing.T) {
 	c := Builtin()
-	for _, name := range []string{"openai", "anthropic", "gemini", "groq", "mistral", "together", "deepseek", "openrouter", "xai", "ollama"} {
+	for _, name := range []string{"openai", "anthropic", "gemini", "groq", "mistral", "together", "deepseek", "openrouter", "xai", "kimi", "ollama"} {
 		p, ok := c.Get(name)
 		if !ok {
 			t.Fatalf("preset %q missing", name)
@@ -27,7 +27,7 @@ func TestBuiltinPresets(t *testing.T) {
 	if a, _ := c.Get("anthropic"); a.Auth != AuthXAPIKey || a.Headers["anthropic-version"] == "" {
 		t.Errorf("anthropic auth/headers wrong: %+v", a)
 	}
-	if names := c.Names(); names[0] != "anthropic" || len(names) != 12 {
+	if names := c.Names(); names[0] != "anthropic" || len(names) != 13 {
 		t.Errorf("names = %v", names)
 	}
 	if g, _ := c.Get("gemini-native"); g.Type != "gemini" || g.Auth != AuthGoogKey || g.Prices != "gemini" {
@@ -84,7 +84,7 @@ func TestResolveDefaultsAndEnvKeys(t *testing.T) {
 	if g, _ := set.Get("gemini-native"); g.Preset != "gemini" {
 		t.Errorf("gemini-native must price as gemini: %q", g.Preset)
 	}
-	if len(set.All()) != 12 || set.All()[0].Name != "anthropic" {
+	if len(set.All()) != 13 || set.All()[0].Name != "anthropic" {
 		t.Errorf("All() = %d entries", len(set.All()))
 	}
 	if set.Default.Timeout != 10*time.Minute {
