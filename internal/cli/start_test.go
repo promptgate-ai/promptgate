@@ -196,7 +196,7 @@ func TestWatchReload(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		// ch is SIGHUP's channel: it reloads even with no file changed.
-		h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), nil, ch, nil, nil, nil)
+		h.app.watchReload(ctx, srv, slog.New(slog.NewTextHandler(logs, nil)), nil, ch, nil, &watchSet{}, nil)
 		close(done)
 	}()
 
@@ -250,7 +250,7 @@ func TestRequestedReloadSkipsItsOwnFileChange(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	trigger, reqs := make(chan struct{}, 1), make(chan chan error)
-	go h.app.watchReload(ctx, srv, log, trigger, nil, reqs, []string{cfg}, nil)
+	go h.app.watchReload(ctx, srv, log, trigger, nil, reqs, &watchSet{base: []string{cfg}}, nil)
 
 	writeAtomic(t, cfg, "default_provider: groq\n")
 	if err := reloadNow(ctx, reqs); err != nil || srv.Current().Providers.Default.Name != "groq" {

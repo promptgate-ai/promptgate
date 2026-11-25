@@ -60,8 +60,11 @@ func stampDir(path string, info os.FileInfo) stamp {
 // mistaken for the starting point). Polling two stat calls is cheaper
 // than a file-notification dependency and behaves the same on Linux,
 // macOS and Windows.
-func watchFiles(ctx context.Context, paths []string, last []stamp, every time.Duration, trigger chan<- struct{}) {
+// The set can change on reload (lists name other files): a new set is
+// stamped as found, the reload that changed it has read those files.
+func watchFiles(ctx context.Context, w *watchSet, last []stamp, every time.Duration, trigger chan<- struct{}) {
 	last = slices.Clone(last)
+	paths := w.paths()
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -69,6 +72,10 @@ func watchFiles(ctx context.Context, paths []string, last []stamp, every time.Du
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			if now := w.paths(); !slices.Equal(now, paths) {
+				paths, last = now, stamps(now)
+				continue
+			}
 			changed := false
 			for i, p := range paths {
 				if s := stampOf(p); s != last[i] {
@@ -92,11 +99,16 @@ func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- s
 		case <-ctx.Done():
 			return
 		case <-sigs:
-			select {
-			case trigger <- struct{}{}:
-			default:
-			}
+			signalOnce(trigger)
 		}
+	}
+}
+
+// signalOnce asks for a reload unless one is already pending.
+func signalOnce(trigger chan<- struct{}) {
+	select {
+	case trigger <- struct{}{}:
+	default:
 	}
 }
 
@@ -106,7 +118,7 @@ func forwardSignals(ctx context.Context, sigs <-chan os.Signal, trigger chan<- s
 // watcher's trigger for that same change finds nothing new, so a save
 // reloads once. forced (SIGHUP) reloads even unchanged files.
 func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Logger, trigger, forced <-chan struct{},
-	reqs <-chan chan error, paths []string, loaded func(*snapshot.Snapshot)) {
+	reqs <-chan chan error, w *watchSet, loaded func(*snapshot.Snapshot)) {
 	reload := func() error {
 		next, err := a.rebuild()
 		if err != nil {
@@ -124,14 +136,18 @@ func (a *App) watchReload(ctx context.Context, srv *server.Server, log *slog.Log
 	// whichever of the two arrives first after a save.
 	var current []stamp
 	load := func(force bool) error {
-		st := stamps(paths)
+		st := stamps(w.paths())
 		if !force && current != nil && slices.Equal(st, current) {
 			return nil
 		}
+		before := w.paths()
 		current = st
 		err := reload()
-		if err != nil {
+		switch {
+		case err != nil:
 			current = nil
+		case !slices.Equal(w.paths(), before): // the reload watches other list files now
+			current = stamps(w.paths())
 		}
 		return err
 	}

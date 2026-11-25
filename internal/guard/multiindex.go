@@ -35,29 +35,33 @@ func NewMultiIndex(words []string) *MultiIndex {
 			}
 		}
 	}
-	// A trie with 256-wide rows first; compressed below.
-	trie := make([][256]int32, 1)
+	// The trie has a row per state and a column per class, so building
+	// takes no more memory than the finished index.
+	nc := m.nc
+	trie := make([]int32, nc) // state*nc + class → state; 0: none yet
 	m.out = make([][]int, 1)
 	for id, w := range words {
 		s := int32(0)
 		for i := 0; i < len(w); i++ {
-			c := w[i]
-			if trie[s][c] == 0 {
-				trie = append(trie, [256]int32{})
+			cell := int(s)*nc + int(m.class[w[i]])
+			if trie[cell] == 0 {
+				trie[cell] = int32(len(m.out))
+				trie = append(trie, make([]int32, nc)...)
 				m.out = append(m.out, nil)
-				trie[s][c] = int32(len(trie) - 1)
 			}
-			s = trie[s][c]
+			s = trie[cell]
 		}
 		if len(w) > 0 {
 			m.out[s] = append(m.out[s], id)
 		}
 	}
-	// Breadth-first: complete the transitions with failure links.
-	fail := make([]int32, len(trie))
+	states := len(m.out)
+	// Breadth-first: complete the transitions with failure links. Class
+	// 0 (bytes in no word) always leads back to the root.
+	fail := make([]int32, states)
 	var queue []int32
-	for c := 0; c < 256; c++ {
-		if s := trie[0][c]; s != 0 {
+	for c := 1; c < nc; c++ {
+		if s := trie[c]; s != 0 {
 			queue = append(queue, s)
 		}
 	}
@@ -65,42 +69,41 @@ func NewMultiIndex(words []string) *MultiIndex {
 		r := queue[0]
 		queue = queue[1:]
 		m.out[r] = append(m.out[r], m.out[fail[r]]...)
-		for c := 0; c < 256; c++ {
-			s := trie[r][c]
+		for c := 1; c < nc; c++ {
+			cell := int(r)*nc + c
+			s := trie[cell]
 			if s == 0 {
-				trie[r][c] = trie[fail[r]][c]
+				trie[cell] = trie[int(fail[r])*nc+c]
 				continue
 			}
-			fail[s] = trie[fail[r]][c]
+			fail[s] = trie[int(fail[r])*nc+c]
 			queue = append(queue, s)
 		}
 	}
 	// Renumber: states without words first (the root stays 0).
-	order := make([]int32, 0, len(trie))
-	for st := range trie {
+	order := make([]int32, 0, states)
+	for st := range states {
 		if len(m.out[st]) == 0 {
 			order = append(order, int32(st))
 		}
 	}
-	m.outFrom = int32(len(order) * m.nc)
-	for st := range trie {
+	m.outFrom = int32(len(order) * nc)
+	for st := range states {
 		if len(m.out[st]) > 0 {
 			order = append(order, int32(st))
 		}
 	}
-	id := make([]int32, len(trie))
+	id := make([]int32, states)
 	for n, st := range order {
-		id[st] = int32(n * m.nc)
+		id[st] = int32(n * nc)
 	}
-	// Every byte of a class leads to the same state, so one column per
-	// class keeps the whole DFA.
-	m.next = make([]int32, len(trie)*m.nc)
-	out := make([][]int, len(trie))
-	for st := range trie {
+	m.next = make([]int32, states*nc)
+	out := make([][]int, states)
+	for st := range states {
 		row := id[st]
-		out[row/int32(m.nc)] = m.out[st]
-		for c := 0; c < 256; c++ {
-			m.next[row+int32(m.class[c])] = id[trie[st][c]]
+		out[row/int32(nc)] = m.out[st]
+		for c := range nc {
+			m.next[row+int32(c)] = id[trie[st*nc+c]]
 		}
 	}
 	m.out = out

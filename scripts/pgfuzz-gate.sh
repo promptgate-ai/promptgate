@@ -10,7 +10,8 @@
 # schemas, sessions, cache), the web UI's security (access without a
 # session, CSRF, sign-in, headers, reflected markup) and the MCP gateway
 # (access, allowlists, protocol, guardrails on tool arguments and
-# results, oversized results) with pgfuzz's echo server behind it, and
+# results, oversized results) with pgfuzz's echo server behind it, a
+# keyword list of 10,000 entries read from a file (lists:), and
 # the API Gateway (access, header leaks, path traversal, SSRF, body
 # caps, guardrails on bodies) with pgfuzz's echo API behind it.
 # Exits non-zero when a threshold is missed.
@@ -40,6 +41,12 @@ go build -o "$work/promptgate" ./cmd/promptgate
 go build -o "$work/mockllm" ./bench/cmd/mockllm
 (cd "$PGFUZZ_DIR" && go build -o "$work/pgfuzz" ./cmd/pgfuzz)
 
+# 10,000 code names, single words and phrases, for the keywords stage.
+awk 'BEGIN { for (i = 1; i <= 10000; i++) {
+  if (i % 3 == 0) printf "Project Pgfz%d\n", i
+  else if (i % 3 == 1) printf "pgfz-nova-%d\n", i
+  else printf "Ärger Pgfz%d\n", i } }' > "$work/codenames.txt"
+
 cat > "$work/pg.yaml" <<YAML
 server: { listen: 127.0.0.1:$GW_PORT }
 ui: { listen: 127.0.0.1:$UI_PORT }
@@ -50,6 +57,8 @@ guardrails:
   secrets: { action: block }
   pii: { action: block }
   prompt_injection: { action: block, roles: [user, tool] } # tool: MCP results
+  keys: # the list only for the keywords stage's key: no other stage sees it
+    gate-keywords: { keywords: { lists: [{ file: $work/codenames.txt }] } }
 limits:
   users: { "*": 3/h } # users stages: per_user 3; other stages send no id
 logging: { store: $work/pg.db, console: "off" }
@@ -76,6 +85,7 @@ PG_TOKEN_IGNORED=$(key gate-ignored --users ignore)
 PG_TOKEN_OTHER=$(key gate-other)
 PG_TOKEN_MCP=$(key gate-mcp --mcp pgfuzz/echo)
 PG_TOKEN_API=$(key gate-api --api pgfuzz)
+PG_TOKEN_KEYWORDS=$(key gate-keywords)
 
 "$work/mockllm" -addr "127.0.0.1:$MOCK_PORT" >"$work/mock.log" 2>&1 &
 pids="$pids $!"
@@ -105,4 +115,5 @@ PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
   PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" PG_TOKEN_OTHER="$PG_TOKEN_OTHER" \
   PG_MCP_TARGET="http://127.0.0.1:$GW_PORT/mcp" PG_TOKEN_MCP="$PG_TOKEN_MCP" \
   PG_API_TARGET="http://127.0.0.1:$GW_PORT/api" PG_TOKEN_API="$PG_TOKEN_API" \
+  PG_TOKEN_KEYWORDS="$PG_TOKEN_KEYWORDS" PG_KEYWORD_LIST="$work/codenames.txt" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"

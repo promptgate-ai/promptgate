@@ -126,6 +126,9 @@ type Spec struct {
 	// New builds a guard from its settings (without enabled/action),
 	// decoded with Decode. It returns a Detector, a Prechecker, or both.
 	New func(settings map[string]any) (any, error)
+	// Lists lets the `lists` setting fill settings from files and URLs;
+	// nil: the guard takes none.
+	Lists *ListSpec
 }
 
 var (

@@ -25,6 +25,12 @@ stages:
     count: 2100
     variants: [direct, wrapped, obfuscated]
     min_recall: 0.99
+  - name: keywords
+    kind: keywords
+    token: ${PG_TOKEN_KEYWORDS} # its key reads the list: guardrails.keys.gate-keywords
+    list: ${PG_KEYWORD_LIST}    # 10,000 entries the gate script writes
+    count: 2000
+    min_recall: 1
   - name: negatives
     kind: negatives
     count: 0 # every benign payload once

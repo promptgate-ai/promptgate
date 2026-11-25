@@ -21,7 +21,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/server"
-	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/ui"
 )
@@ -65,7 +64,7 @@ func (a *App) checkConfig(path string, files config.Overlay) error {
 	if err != nil {
 		return err
 	}
-	_, err = snapshot.Build(cfg, a.Catalog, a.Getenv)
+	_, err = a.buildSnapshot(cfg)
 	return err
 }
 

@@ -79,8 +79,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PromptGate by setting the base URL in its own config (backed up
   first); `disconnect` undoes it, and `uninstall` offers to.
 - `start` names the active guardrails.
+- Guardrail lists from files and URLs ([lists](docs/guard-lists.md)):
+  `lists` fills `keywords` words, `ip_allowlist` ranges,
+  `prompt_injection` phrases and `pii` allowed values. Files are
+  watched; URLs are fetched in the background (headers with `${ENV}`,
+  `refresh`, ETag), the last good copy kept and used across restarts,
+  `required` to refuse starting without one. Events `list.updated` and
+  `list.failed`; `promptgate lists [--check]`.
 
 ### Changed
+
+- `keywords` finds all words in one pass: 20,000 words cost 3.3 µs per
+  2 KB request, where word-by-word search took half a millisecond.
 
 - The config `setup` writes has guardrails on (`recommended`) and,
   with a `pg_` key, a daily budget of $20 per key. Before, every

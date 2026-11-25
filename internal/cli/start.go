@@ -16,6 +16,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/console"
+	"github.com/promptgate-ai/promptgate/internal/lists"
 	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/server"
@@ -60,13 +61,19 @@ func (a *App) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	watched := []string{l.path, l.src.KeysPath, l.src.EndpointsPath}
-	loadedFiles := stamps(watched)
-	snap, err := snapshot.Build(l.cfg, a.Catalog, a.Getenv)
+	watched := &watchSet{base: []string{l.path, l.src.KeysPath, l.src.EndpointsPath}, extra: listFiles(l.cfg)}
+	loadedFiles := stamps(watched.paths())
+	log := slog.New(slog.NewTextHandler(a.Err, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	trigger, hup := make(chan struct{}, 1), make(chan struct{}, 1)
+	// A list fetched anew reloads like SIGHUP: no watched file changed.
+	fetcher := &lists.Fetcher{Local: a.listStore(), Log: log, OnChange: func() { signalOnce(hup) }}
+	if err := fetcher.Prime(ctx, listSources(l.cfg)); err != nil {
+		return err
+	}
+	snap, err := a.buildSnapshot(l.cfg)
 	if err != nil {
 		return err
 	}
-	log := slog.New(slog.NewTextHandler(a.Err, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	var srv *server.Server
 	out, err := a.openSinks(l.cfg, func() *snapshot.Snapshot { return srv.Current() }, log)
 	if err != nil {
@@ -87,6 +94,19 @@ func (a *App) serve(ctx context.Context) error {
 		out.closers = append(out.closers, func() { <-done })
 	}
 	srv = server.New(snap, log, out.observe, pipeline.WithBudgets(out.budgets), pipeline.WithEvents(out.events))
+	if out.events != nil {
+		fetcher.Publish = out.events.Publish
+	}
+	fetchCtx, stopFetch := context.WithCancel(ctx)
+	defer func() { stopFetch(); fetcher.Wait() }()
+	fetcher.Sync(fetchCtx, listSources(l.cfg))
+	reloaded := func(next *snapshot.Snapshot) {
+		if out.versions != nil {
+			out.versions(next)
+		}
+		fetcher.Sync(fetchCtx, listSources(next.Config))
+		watched.setExtra(listFiles(next.Config))
+	}
 	reloads := make(chan chan error)
 	live := func() *config.Config { return srv.Current().Config }
 	tokens, closeOAuth, err := a.openOAuth(live, l.path, out.logPath, log, out.events)
@@ -142,8 +162,7 @@ func (a *App) serve(ctx context.Context) error {
 	if host, _, _ := net.SplitHostPort(l.cfg.Server.Listen); !isLoopback(host) {
 		log.Warn("listening beyond localhost — make sure only trusted clients can reach this port", "listen", l.cfg.Server.Listen)
 	}
-	trigger, hup := make(chan struct{}, 1), make(chan struct{}, 1)
-	go a.watchReload(ctx, srv, log, trigger, hup, reloads, watched, out.versions)
+	go a.watchReload(ctx, srv, log, trigger, hup, reloads, watched, reloaded)
 	go watchFiles(ctx, watched, loadedFiles, watchInterval, trigger)
 	if sigs := reloadSignals(); len(sigs) > 0 {
 		ch := make(chan os.Signal, 1)
@@ -159,7 +178,7 @@ func (a *App) rebuild() (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	return snapshot.Build(l.cfg, a.Catalog, a.Getenv)
+	return a.buildSnapshot(l.cfg)
 }
 
 // consoleMode decides whether request lines are printed, and in colour.

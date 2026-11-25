@@ -20,7 +20,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/mcp/agentcfg"
-	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
 //go:embed templates/promptgate.yaml.tmpl
@@ -40,7 +39,7 @@ func newValidateCommand(app *App) *cobra.Command {
 			}
 			// Build what start builds: aliases, guardrails and endpoint
 			// templates are only checked there.
-			if _, err := snapshot.Build(l.cfg, app.Catalog, app.Getenv); err != nil {
+			if _, err := app.buildSnapshot(l.cfg); err != nil {
 				return err
 			}
 			where := l.path

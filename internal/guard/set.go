@@ -102,6 +102,9 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	for k, v := range rule {
 		settings[k] = v
 	}
+	if listsEmpty(spec, settings) {
+		return Guard{}, false, nil
+	}
 	on := true
 	if v, ok := settings["enabled"]; ok {
 		b, isBool := v.(bool)

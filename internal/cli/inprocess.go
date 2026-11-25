@@ -17,7 +17,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/evals"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/server"
-	"github.com/promptgate-ai/promptgate/internal/snapshot"
 )
 
 // localGateway is a private gateway inside the CLI process, with the current
@@ -46,7 +45,7 @@ func (a *App) startGateway(cfg *config.Config, providerKey string) (*localGatewa
 	c := *cfg
 	c.Keys = append(append([]config.Key(nil), cfg.Keys...), config.Key{Name: cliKey, Hash: hash})
 	c.Logging.Bodies = false
-	snap, err := snapshot.Build(&c, a.Catalog, a.Getenv)
+	snap, err := a.buildSnapshot(&c)
 	if err != nil {
 		return nil, err
 	}

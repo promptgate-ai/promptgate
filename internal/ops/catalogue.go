@@ -33,6 +33,8 @@ const (
 	MCPServerUp       = "mcp.server_up"
 	OAuthReconnect    = "oauth.needs_reconnect"
 	LogDropped        = "log.dropped"
+	ListUpdated       = "list.updated"
+	ListFailed        = "list.failed"
 )
 
 var catalogue = []Kind{
@@ -48,6 +50,8 @@ var catalogue = []Kind{
 	{MCPServerUp, GroupHealth, "an MCP server that was down answers again"},
 	{OAuthReconnect, GroupHealth, "an OAuth connection lost its token and needs a person to connect it again"},
 	{LogDropped, GroupHealth, "the request log dropped entries because the writer could not keep up"},
+	{ListUpdated, GroupHealth, "a guardrail list fetched from a URL changed; the guardrails use it from the next request"},
+	{ListFailed, GroupHealth, "a guardrail list could not be fetched; the last copy stays in use. Once per run of failures"},
 }
 
 // all is the whole catalogue: runtime, health, then the changes.

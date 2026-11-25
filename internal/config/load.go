@@ -104,6 +104,7 @@ func Load(opts Options) (*Config, Source, error) {
 	if err := cfg.resolveSchemaFiles(filepath.Dir(opts.Path)); err != nil {
 		return nil, src, err
 	}
+	cfg.Guardrails.resolveListFiles(filepath.Dir(opts.Path))
 	if err := cfg.Validate(); err != nil {
 		return nil, src, err
 	}

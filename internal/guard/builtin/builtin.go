@@ -27,7 +27,8 @@ const (
 func init() {
 	// Who and when, not what: refused with 403, like v1.
 	guard.Register(guard.Spec{Name: "ip_allowlist", Order: orderPolicy, Status: http.StatusForbidden,
-		Actions: []guard.Action{guard.Block, guard.Log}, New: newIPAllowlist})
+		Actions: []guard.Action{guard.Block, guard.Log}, New: newIPAllowlist,
+		Lists: &guard.ListSpec{Into: []string{"allow", "deny"}, Needed: true}})
 	guard.Register(guard.Spec{Name: "time_window", Order: orderPolicy + 1, Status: http.StatusForbidden,
 		Actions: []guard.Action{guard.Block, guard.Log}, New: newTimeWindow})
 	guard.Register(guard.Spec{Name: "length", Order: orderSize,
@@ -37,17 +38,29 @@ func init() {
 		Roles:   []string{guard.RoleTool}, New: newTokenSaver})
 	guard.Register(guard.Spec{Name: "keywords", Order: orderKeywords,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
-		Roles:   []string{guard.RoleUser}, New: newKeywords})
+		Roles:   []string{guard.RoleUser}, New: newKeywords,
+		Lists: &guard.ListSpec{Into: []string{"words"}, Needed: true}})
 	guard.Register(guard.Spec{Name: "prompt_injection", Order: orderInjection,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
-		Roles:   []string{guard.RoleUser}, New: newInjection})
+		Roles:   []string{guard.RoleUser}, New: newInjection,
+		Lists: &guard.ListSpec{Into: []string{"custom"}, Item: injectionItem}})
 	guard.Register(guard.Spec{Name: "secrets", Order: orderSecrets,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log}, New: newSecrets})
 	guard.Register(guard.Spec{Name: "pii_contextual", Order: orderPII + 1,
 		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newContextual})
 	guard.Register(guard.Spec{Name: "pii", Order: orderPII,
-		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log}, New: newPII})
+		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log}, New: newPII,
+		Lists: &guard.ListSpec{Into: []string{"allow"}}})
+}
+
+// injectionItem makes a list entry a custom phrase: one per line, in
+// the phrase syntax, reported as the source's kind ("custom" without).
+func injectionItem(_, kind, entry string) any {
+	if kind == "" {
+		kind = "custom"
+	}
+	return map[string]any{"kind": kind, "phrase": entry}
 }
 
 // length limits the characters of content in one request.

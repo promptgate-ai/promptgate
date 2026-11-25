@@ -9,6 +9,7 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/guard"
+	"github.com/promptgate-ai/promptgate/internal/lists"
 	"github.com/promptgate-ai/promptgate/internal/llm"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 
@@ -33,7 +34,11 @@ type Guards struct {
 // Empty reports whether no guardrail is configured: the stage is skipped.
 func (g *Guards) Empty() bool { return g == nil || g.cfg.IsZero() }
 
-func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error) {
+func buildGuards(cfg config.Guardrails, providers *catalog.Set, r lists.Resolver) (*Guards, error) {
+	cfg, err := expandLists(cfg, r)
+	if err != nil {
+		return nil, err
+	}
 	g := &Guards{cfg: cfg}
 	build := func(rules config.GuardRules) (*guard.Set, error) {
 		s, err := guard.Build(rules)
@@ -47,7 +52,6 @@ func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error)
 		}
 		return s, nil
 	}
-	var err error
 	if g.global, err = build(cfg.Rules); err != nil {
 		return nil, fmt.Errorf("guardrails.%w", err)
 	}
@@ -79,6 +83,31 @@ func buildGuards(cfg config.Guardrails, providers *catalog.Set) (*Guards, error)
 		}
 	}
 	return g, nil
+}
+
+// expandLists reads the lists of every scope's rules once per load, so
+// the sets built later per request find the entries in place.
+func expandLists(cfg config.Guardrails, r lists.Resolver) (config.Guardrails, error) {
+	var err error
+	if cfg.Rules, err = guard.ExpandLists(cfg.Rules, r); err != nil {
+		return cfg, fmt.Errorf("guardrails.%w", err)
+	}
+	for _, scope := range []struct {
+		name  string
+		rules *map[string]config.GuardRules
+	}{{"models", &cfg.Models}, {"endpoints", &cfg.Endpoints}, {"keys", &cfg.Keys}, {"mcp", &cfg.MCP}, {"apis", &cfg.APIs}} {
+		if *scope.rules == nil {
+			continue
+		}
+		expanded := make(map[string]config.GuardRules, len(*scope.rules))
+		for name, rules := range *scope.rules {
+			if expanded[name], err = guard.ExpandLists(rules, r); err != nil {
+				return cfg, fmt.Errorf("guardrails.%s.%s.%w", scope.name, name, err)
+			}
+		}
+		*scope.rules = expanded
+	}
+	return cfg, nil
 }
 
 // callable checks a provider a guard calls: it exists, has a
