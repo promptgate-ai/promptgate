@@ -162,7 +162,7 @@ main() {
 
 	say ""
 	say "  Next: ${B}promptgate start${N}"
-	say "  ${D}The first start sets everything up: six questions, then it runs.${N}"
+	say "  ${D}Two choices — guardrails and the web UI — then it runs.${N}"
 	if [ -n "$path_hint" ]; then
 		say ""
 		say "  $path_hint"

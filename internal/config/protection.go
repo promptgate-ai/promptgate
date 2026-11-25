@@ -67,6 +67,37 @@ var protectionGuards = map[Protection]string{
 `,
 }
 
+// PickGuard is a guard setup offers on its own, with the line it writes.
+type PickGuard struct {
+	Name, About, Line string
+	Recommended       bool // on in the recommended level
+}
+
+// PickGuards are the guards setup lets people pick one by one.
+var PickGuards = []PickGuard{
+	{"secrets", "API keys, tokens, private keys — masked", "  secrets: { action: mask }              # API keys, tokens, private keys → [AWS_ACCESS_KEY] …\n", true},
+	{"pii", "e-mail, phone, IBAN, cards — restored in answers", "  pii: { action: redact }                # e-mail, phone, IBAN, card, SSN, IP → [[EMAIL_001]], restored in answers\n", true},
+	{"prompt_injection", "takeover attempts in your prompts — 422", "  prompt_injection: {}                   # \"ignore previous instructions\" … in your prompts: 422\n", true},
+	{"token_saver", "trims tool output: escape codes, repeats, huge logs", "  token_saver: {}                        # trim tool output: escape codes, repeats, huge logs\n", true},
+	{"attachments", "refuse files the guardrails can't read", "  attachments: { unreadable: block }     # files the guardrails can't read\n", false},
+}
+
+// GuardrailsYAMLFor renders the guardrails: block for guards picked one
+// by one (names from PickGuards), with the rest as comments.
+func GuardrailsYAMLFor(names []string) string {
+	var on strings.Builder
+	for _, g := range PickGuards {
+		if slices.Contains(names, g.Name) {
+			on.WriteString(g.Line)
+		}
+	}
+	if on.Len() == 0 {
+		return GuardrailsYAML(ProtectOff)
+	}
+	return strings.Replace(GuardrailsYAML(ProtectOff), "(protection: off).\n# guardrails:\n#   secrets: { action: mask }\n#   pii: { action: redact }\n#   prompt_injection: {}\n",
+		"(picked one by one).\nguardrails:\n"+on.String(), 1)
+}
+
 // GuardrailsYAML renders the guardrails: block for a level, with the
 // other guards as comments; off renders only the comments.
 func GuardrailsYAML(p Protection) string {

@@ -200,10 +200,14 @@ func (a *App) renderConfig(c setupChoices) ([]byte, error) {
 			entries = append(entries, lit)
 		}
 	}
+	guardrails := config.GuardrailsYAML(c.protection)
+	if c.guards != nil {
+		guardrails = config.GuardrailsYAMLFor(c.guards)
+	}
 	var buf bytes.Buffer
 	err := tmpl.Execute(&buf, map[string]any{
 		"Listen": c.listen, "Provider": c.provider, "Presets": strings.Join(a.Catalog.Names(), ", "), "Providers": entries,
-		"Guardrails": config.GuardrailsYAML(c.protection), "Budget": c.budget,
+		"Guardrails": guardrails, "Budget": c.budget, "UI": c.ui,
 	})
 	return buf.Bytes(), err
 }

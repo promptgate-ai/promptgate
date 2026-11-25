@@ -109,30 +109,6 @@ func TestWizardConnectsAgentsAndInstallsService(t *testing.T) {
 	}
 }
 
-func TestStartWithoutConfigRunsSetup(t *testing.T) {
-	useFake(t, &fakeManager{})
-	h := newHarness(t, map[string]string{"OPENAI_API_KEY": "sk-env"})
-	_ = os.MkdirAll(filepath.Join(h.home, ".claude"), 0o700)
-	// yes to setup, then every default: the service is installed, so start
-	// has nothing left to do and returns.
-	tty(h, "\n\n\n\n\n\n\n\n\n")
-	if code := h.run("start"); code != 0 {
-		t.Fatalf("start: %s %s", h.out, h.err)
-	}
-	if out := h.out.String(); !strings.Contains(out, "No config yet") || !strings.Contains(out, "PromptGate is running as a service") ||
-		strings.Count(out, "the self-hosted AI gateway") != 1 || strings.Contains(out, "promptgate start ") {
-		t.Errorf("out (one banner, no hint to start what runs):\n%s", out)
-	}
-	if cfg := loadWritten(t, h); !strings.Contains(guardActions(cfg), "secrets:mask") {
-		t.Errorf("guardrails = %s", guardActions(cfg))
-	}
-	tty(h, "n\n") // a config exists now: no question
-	_ = os.Remove(h.configPath())
-	if code := h.run("start", "--ui", "off", "--listen", "not-an-address"); !strings.Contains(h.out.String(), "Set up PromptGate now?") {
-		t.Errorf("declined: %d %s %s", code, h.out, h.err)
-	}
-}
-
 func TestGuardSummary(t *testing.T) {
 	for want, g := range map[string]config.Guardrails{
 		"none — promptgate setup offers ready-made protection": {},

@@ -16,7 +16,8 @@ Every setting resolves in this order — the first one that is set wins:
 4. the built-in default
 
 `promptgate info` prints the effective values; `promptgate validate` checks
-the file. Unknown keys are errors, so typos never fall back silently.
+the file; `promptgate config get|set|unset <path>` reads and changes one
+setting (`config set limits.providers.openai 50/s`) without opening it. Unknown keys are errors, so typos never fall back silently.
 
 ## Locations
 

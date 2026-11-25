@@ -15,14 +15,15 @@ budgets, guardrails and logs, with sub-millisecond overhead.
 
 ```bash
 curl -fsSL https://install.promptgate.dev/install.sh | sh    # or: brew install promptgate-ai/tap/promptgate
-promptgate start                                             # first start: six questions, then it runs
-open http://127.0.0.1:7879                                   # web UI — requests, costs, guardrail findings
+promptgate start                                             # first start: guardrails and web UI, then it runs
 ```
 
-The first start sets up a provider, ready-made protection (secrets
-masked, personal data redacted, prompt injection refused), a `pg_` key
-with a daily budget, sends Claude Code and Codex through PromptGate and
-can keep it running in the background ([first start](docs/install.md#first-start)).
+The first start asks which guardrails to apply (ready-made levels —
+secrets masked, personal data redacted, prompt injection refused — or
+picked one by one) and whether to turn on the web UI, then shows where
+to point your apps. Apps send their own provider key; the model name
+picks the provider. Keys with budgets, Claude Code and Codex, and the
+background service: `promptgate setup` ([first start](docs/install.md#first-start)).
 Other clients:
 
 ```bash

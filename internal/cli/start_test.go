@@ -37,7 +37,7 @@ func (s *syncBuffer) Write(p []byte) (int, error) {
 }
 func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
-var addrRe = regexp.MustCompile(`listening on http://(\S+)`)
+var addrRe = regexp.MustCompile(`runs on http://(\S+)`)
 
 func TestStartServesAndStops(t *testing.T) {
 	for _, tc := range []struct {

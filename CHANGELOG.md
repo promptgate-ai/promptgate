@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Provider preset `kimi`: Moonshot AI's Kimi models (OpenAI-compatible,
   `MOONSHOT_API_KEY`), priced from the same LiteLLM table as the rest;
   Claude Code and other Anthropic clients reach them through translation.
+- `promptgate config get|set|unset <path>` (and `config path`): one
+  setting at a time, like `git config` — `config set
+  limits.providers.openai 50/s`, values as YAML. Checked like `validate`
+  before it is written, comments kept, the previous file backed up, the
+  change recorded in the audit trail; a running gateway applies it.
 - `promptgate pause` and `resume`: pause sends connected coding agents
   directly to their providers and stops the service; resume starts it,
   waits until the gateway answers, then routes those agents through it
@@ -28,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The first `promptgate start` asks two things instead of six: which
+  guardrails (a ready-made level, or picked one by one in a checklist)
+  and whether to turn on the web UI (off unless you say yes). No
+  provider, API key, `pg_` key, agent or service questions: passing
+  requests through needs none of them, and `promptgate setup` still asks
+  all six. Then the screen clears and the overview opens with where to
+  point your apps. Menus answer to the arrow keys and Space; without a
+  terminal they take numbers.
 - Install scripts: the logo with the version and steps that say what
   happened (downloaded, checksum verified, installed). `install.sh`
   adds the install directory to your shell's profile when it isn't on

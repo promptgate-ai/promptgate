@@ -26,6 +26,7 @@ type prompter struct {
 	out    io.Writer
 	secret func() (string, error)
 	color  bool
+	fd     int // the terminal for arrow-key menus; -1 asks line by line
 }
 
 func (a *App) prompter() *prompter {
@@ -35,7 +36,10 @@ func (a *App) prompter() *prompter {
 	}
 	// Byte by byte, unbuffered: a buffer could swallow input meant for
 	// the hidden key prompt, which reads the terminal directly.
-	p := &prompter{in: byteReader{in}, out: a.Out, color: a.color()}
+	p := &prompter{in: byteReader{in}, out: a.Out, color: a.color(), fd: -1}
+	if f, ok := in.(*os.File); ok && a.In == nil && console.IsTerminal(f) && a.terminal() {
+		p.fd = int(f.Fd())
+	}
 	p.secret = a.ReadSecret
 	if p.secret == nil {
 		p.secret = func() (string, error) {
@@ -103,6 +107,13 @@ func (p *prompter) line() (string, error) {
 func (p *prompter) bold(s string) string {
 	if p.color {
 		return "\033[1m" + s + "\033[0m"
+	}
+	return s
+}
+
+func (p *prompter) accent(s string) string {
+	if p.color {
+		return "\033[36m" + s + "\033[0m"
 	}
 	return s
 }

@@ -5,6 +5,7 @@ package config
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +35,25 @@ func TestNoConfigProtects(t *testing.T) {
 	cfg, _, err = Load(Options{Path: write(t, "version: 1\n"), Getenv: func(string) string { return "" }})
 	if err != nil || len(cfg.Guardrails.Rules) != 0 {
 		t.Errorf("a file without guardrails = %v, %v", cfg.Guardrails.Rules, err)
+	}
+}
+
+// TestGuardrailsPickedOneByOne: the guards picked are the ones that load,
+// with the recommended settings; none picked leaves only comments.
+func TestGuardrailsPickedOneByOne(t *testing.T) {
+	cfg, _, err := Load(Options{Path: write(t, GuardrailsYAMLFor([]string{"pii", "attachments"})), Getenv: func(string) string { return "" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cfg.Guardrails.Rules
+	if len(r) != 2 || r["pii"]["action"] != "redact" || r["attachments"]["unreadable"] != "block" {
+		t.Errorf("picked = %v", r)
+	}
+	cfg, _, err = Load(Options{Path: write(t, GuardrailsYAMLFor(nil)), Getenv: func(string) string { return "" }})
+	if err != nil || len(cfg.Guardrails.Rules) != 0 {
+		t.Errorf("none picked = %v, %v", cfg.Guardrails.Rules, err)
+	}
+	if got := GuardrailsYAMLFor([]string{"secrets"}); !strings.HasPrefix(got, "# Guardrails inspect") || !strings.Contains(got, "\nguardrails:\n  secrets:") {
+		t.Errorf("rendering:\n%s", got)
 	}
 }

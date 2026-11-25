@@ -4,9 +4,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -81,42 +79,6 @@ func (a *App) printNextSteps(cfg *config.Config, c setupChoices, url string, con
 		fmt.Fprintf(a.Out, "  first sign-in: admin, password in %s\n", filepath.Join(filepath.Dir(store), initialPasswordFile))
 	}
 	return nil
-}
-
-// firstRun offers setup when start finds no config file in a terminal.
-// It reports done when nothing is left for start to do: setup started
-// the background service.
-func (a *App) firstRun() (bool, error) {
-	if a.configPath != "" || !a.interactive() {
-		return false, nil
-	}
-	path, err := a.Paths.ConfigFile()
-	if err != nil {
-		return false, err
-	}
-	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	a.banner()
-	a.inFirstRun = true
-	p := a.prompter()
-	fmt.Fprintln(a.Out, "No config yet. Setup asks six questions, then PromptGate runs —")
-	fmt.Fprintln(a.Out, "without it, the built-in defaults apply (recommended guardrails, no keys, no budget).")
-	yes, err := p.confirm("Set up PromptGate now?", true)
-	if err != nil || !yes {
-		return false, ignoreAbort(err)
-	}
-	if err := a.setup(setupFlags{protection: string(config.ProtectRecommended), budget: defaultBudget}); err != nil {
-		return true, err
-	}
-	if _, err := os.Stat(path); err != nil {
-		return true, nil // cancelled: nothing to start
-	}
-	if a.serviceStarted {
-		return true, nil
-	}
-	fmt.Fprintln(a.Out)
-	return false, nil
 }
 
 // guardSummary names the guards every request passes, with their action:

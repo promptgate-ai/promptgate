@@ -80,6 +80,7 @@ func NewRootCommand(app *App) *cobra.Command {
 		newVersionCommand(app),
 		newInfoCommand(app),
 		newValidateCommand(app),
+		newConfigCommand(app),
 		newSetupCommand(app),
 		newStartCommand(app),
 		newConnectCommand(app),

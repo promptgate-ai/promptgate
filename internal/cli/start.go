@@ -21,7 +21,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/pipeline"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
-	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
 func newStartCommand(app *App) *cobra.Command {
@@ -233,31 +232,46 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 		addr, scope = shown, " (all interfaces)"
 	}
 	a.banner()
-	fmt.Fprintf(a.Out, "PromptGate %s listening on http://%s%s\n", version.Version, addr, scope)
-	fmt.Fprintf(a.Out, "  default provider  %s\n", snap.Providers.Default.Name)
-	fmt.Fprintf(a.Out, "  auth mode         %s (%d pg_ keys)\n", snap.Config.Auth.Mode, snap.Keys.Len())
-	fmt.Fprintf(a.Out, "  guardrails        %s\n", guardSummary(snap.Config.Guardrails))
-	fmt.Fprintf(a.Out, "  OpenAI SDKs       OPENAI_BASE_URL=http://%s/v1\n", addr)
-	fmt.Fprintf(a.Out, "  Anthropic SDKs    ANTHROPIC_BASE_URL=http://%s\n", addr)
+	p := &prompter{out: a.Out, color: a.color(), fd: -1}
+	row := func(label, value string) { fmt.Fprintf(a.Out, "  %-28s %s\n", label, value) }
+	fmt.Fprintf(a.Out, "PromptGate runs on http://%s%s\n\n", addr, scope)
+	fmt.Fprintln(a.Out, p.bold("Point your apps here:"))
+	row("OpenAI SDKs, Codex", "OPENAI_BASE_URL=http://"+addr+"/v1")
+	row("Anthropic SDKs, Claude Code", "ANTHROPIC_BASE_URL=http://"+addr)
 	if n := len(snap.Config.MCP.Servers); n > 0 {
-		fmt.Fprintf(a.Out, "  MCP gateway       http://%s%s (%d servers)\n", addr, snap.Config.Surfaces.MCPGateway.Mount, n)
+		row("MCP agents", fmt.Sprintf("http://%s%s (%d servers)", addr, snap.Config.Surfaces.MCPGateway.Mount, n))
 	}
 	if n := len(snap.Config.APIs); n > 0 {
-		fmt.Fprintf(a.Out, "  API gateway       http://%s%s/<api>/… (%d APIs)\n", addr, snap.Config.Surfaces.APIGateway.Mount, n)
+		row("API gateway", fmt.Sprintf("http://%s%s/<api>/… (%d APIs)", addr, snap.Config.Surfaces.APIGateway.Mount, n))
 	}
-	if web.url != "" {
-		fmt.Fprintf(a.Out, "  web UI            %s\n", web.url)
+	fmt.Fprintln(a.Out, p.dim("  The model name picks the provider: openai:gpt-5, anthropic:claude-…, groq:… — without one, "+
+		snap.Providers.Default.Name+"."))
+
+	kv := func(label, value string) { fmt.Fprintf(a.Out, "  %-17s %s\n", label, value) }
+	fmt.Fprintln(a.Out)
+	kv("guardrails", guardSummary(snap.Config.Guardrails))
+	if n := snap.Keys.Len(); n == 0 {
+		kv("keys", "none — apps send their own provider key (auth "+string(snap.Config.Auth.Mode)+")")
+	} else {
+		kv("keys", fmt.Sprintf("%d pg_ keys (auth %s)", n, snap.Config.Auth.Mode))
+	}
+	switch {
+	case web.url != "":
+		kv("web UI", web.url)
+	case !snap.Config.UI.On():
+		kv("web UI", p.dim("off — promptgate start --ui 127.0.0.1:7879, or ui.enabled in the config"))
 	}
 	if web.password != "" {
-		fmt.Fprintf(a.Out, "  web UI sign-in    admin / %s\n", web.password)
-		fmt.Fprintf(a.Out, "                    first start: shown once (also in %s) — you choose your own password after signing in\n", web.pwFile)
+		kv("web UI sign-in", "admin / "+web.password)
+		fmt.Fprintf(a.Out, "  %-17s first start: shown once (also in %s) — you choose your own password after signing in\n", "", web.pwFile)
 	}
 	if out.logPath != "" {
-		fmt.Fprintf(a.Out, "  request log       %s\n", out.logPath)
+		kv("request log", out.logPath)
 	}
 	if metricsAddr != "" {
-		fmt.Fprintf(a.Out, "  metrics           http://%s\n", metricsAddr)
+		kv("metrics", "http://"+metricsAddr)
 	}
+	fmt.Fprintln(a.Out, p.dim("\n  Ctrl-C stops it · in the background: promptgate install · all settings: promptgate setup"))
 	if out.live {
 		fmt.Fprintln(a.Out, "\nRequests (--quiet to hide):")
 	}

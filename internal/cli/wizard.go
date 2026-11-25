@@ -25,7 +25,9 @@ type setupChoices struct {
 	keyName    string // its name
 	budget     int    // daily USD per pg_ key; 0 = none
 	agents     []agentcfg.Route
-	service    bool // install and start the background service
+	service    bool       // install and start the background service
+	guards     []string   // picked one by one instead of a protection level
+	ui         *config.UI // written when the first start asked about the web UI
 }
 
 var keyNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
