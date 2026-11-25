@@ -145,7 +145,7 @@ and in every binary (`promptgate licenses`):
 
 Guardrail recall and false positives are measured with
 [pgfuzz](https://github.com/promptgate-ai/pgfuzz), PromptGate's recall
-suite, on every build ([quality gate](docs/guardrails.md#quality-gate)).
+suite, on every build ([quality gate](docs/quality-gate.md)).
 
 ## License
 
