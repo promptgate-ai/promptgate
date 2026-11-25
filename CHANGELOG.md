@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-11-25
+
+The first minutes, made shorter. `promptgate start` on a fresh machine
+asks two things — which guardrails, and the web UI or not — and runs,
+because passing requests through needs no provider or key setup; the
+overview it opens with says where to point your apps. The installers
+show what they did and put PromptGate on your PATH, Homebrew installs
+it (`brew install promptgate-ai/tap/promptgate`), `promptgate config
+set` changes one setting without opening the file, `pause` and
+`resume` take PromptGate out of the way and back, and Kimi joins the
+providers. Nothing changes on the request path.
+
 ### Added
 
 - Provider preset `kimi`: Moonshot AI's Kimi models (OpenAI-compatible,
@@ -224,5 +236,6 @@ list; starting takes 41–59 ms, RSS 52–60 MB — see
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/promptgate-ai/promptgate/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/promptgate-ai/promptgate/compare/v0.8.1...v0.9.0
