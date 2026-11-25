@@ -48,7 +48,7 @@ nightly when `main` changed, and on demand.
 | secret | `R2_ACCOUNT_ID` | Cloudflare account id |
 | secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write on the bucket |
 | variable | `R2_BUCKET` | bucket name |
-| secret (optional) | `HOMEBREW_TAP_TOKEN` | fine-grained PAT, contents: write on `promptgate-ai/homebrew-tap` |
+| secret (optional) | `HOMEBREW_TAP_KEY` | private SSH key whose public half is a deploy key with write access on `promptgate-ai/homebrew-tap`; without it the cask is not pushed |
 
 The public half of the signing key is `internal/update/release.pub`;
 rotating the key requires a release built with the new public key before

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Homebrew: `brew install promptgate-ai/tap/promptgate` (macOS; the
+  cask carries the Linux binaries too). Releases update the cask in `promptgate-ai/homebrew-tap`
+  through a deploy key that can write to the tap only; on macOS the
+  cask clears the download's quarantine flag, since the binaries are
+  signed with PromptGate's own key, not notarized by Apple.
+
 ### Changed
 
 - Docs: the guardrails, AI Gateway endpoints, end users, MCP gateway

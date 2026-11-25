@@ -69,21 +69,38 @@ nfpms:
 
 homebrew_casks:
   - name: promptgate
+    # Pushed over SSH with a deploy key that can write to the tap only.
     repository:
       owner: promptgate-ai
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+      branch: main
+      git:
+        url: git@github.com:promptgate-ai/homebrew-tap.git
+        private_key: '{{ envOrDefault "HOMEBREW_TAP_KEY" "" }}'
     # Binaries are served from Cloudflare R2, not from GitHub.
+    # #{version} instead of the tag: Homebrew's audit wants versioned URLs.
     url:
-      template: "https://install.promptgate.dev/{{ .Tag }}/{{ .ArtifactName }}"
-    homepage: https://promptgate.dev
-    description: The self-hosted AI gateway as a single binary
+      template: 'https://install.promptgate.dev/v{{ "#{version}" }}/{{ .ArtifactName }}'
+    homepage: https://promptgate.dev/
+    description: Self-hosted AI gateway as a single binary
     license: BUSL-1.1
     binaries: [promptgate]
     commit_author:
       name: Sascha Klein
       email: akyroslabs@gmail.com
-    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    caveats: |
+      Start it with: promptgate start
+      Run it in the background: promptgate service install
+      Update with brew upgrade promptgate (promptgate update leaves Homebrew installs alone).
+    # The binaries are signed with our own key, not notarized by Apple:
+    # without this Gatekeeper refuses the quarantined download.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", staged_path.to_s]
+          end
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_KEY" }}false{{ else }}true{{ end }}'
 
 dockers_v2:
   - id: image

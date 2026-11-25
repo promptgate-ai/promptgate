@@ -8,7 +8,8 @@
 # install.promptgate.dev (Cloudflare R2).
 #
 # Secrets: PROMPTGATE_SIGNING_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
-#          R2_SECRET_ACCESS_KEY, HOMEBREW_TAP_TOKEN (optional)
+#          R2_SECRET_ACCESS_KEY, HOMEBREW_TAP_KEY (optional: SSH deploy key
+#          with write access to promptgate-ai/homebrew-tap)
 # Variable: R2_BUCKET
 
 name: Release
@@ -57,7 +58,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROMPTGATE_SIGNING_KEY: ${{ secrets.PROMPTGATE_SIGNING_KEY }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
 
       - name: Assemble bucket layout
         run: go run ./tools/releaselayout -dist dist -out dist/publish
