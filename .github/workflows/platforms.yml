@@ -89,6 +89,8 @@ jobs:
         run: |
           PROMPTGATE_BASE_URL="file://$PWD/publish" PROMPTGATE_INSTALL_DIR="$RUNNER_TEMP/bin" sh publish/install.sh
           "$RUNNER_TEMP/bin/promptgate" version
+          # the install dir isn't on the runner's PATH: the profile must name it
+          cat ~/.bashrc ~/.bash_profile ~/.zshrc ~/.profile 2>/dev/null | grep "Added by the PromptGate installer"
 
       - name: install.ps1
         if: runner.os == 'Windows'

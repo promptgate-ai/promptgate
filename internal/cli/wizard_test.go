@@ -172,10 +172,13 @@ func TestBannerOnlyInTerminal(t *testing.T) {
 		t.Error("banner printed to a non-terminal")
 	}
 	h.app.Terminal = func() bool { return true }
-	for _, args := range [][]string{{"version"}, {"info"}} {
+	for _, args := range [][]string{{"version"}, {"info"}, {}, {"help"}, {"keys", "--help"}, {"help", "update"}} {
 		if h.run(args...); !strings.Contains(h.out.String(), "the self-hosted AI gateway") {
 			t.Errorf("%v: no banner:\n%s", args, h.out)
 		}
+	}
+	if h.run("--help"); strings.Count(h.out.String(), "· the self-hosted AI gateway") != 1 {
+		t.Errorf("--help: logo not shown exactly once:\n%s", h.out)
 	}
 	if h.run("info", "--json"); strings.Contains(h.out.String(), "|_|") {
 		t.Error("--json must stay machine-readable")

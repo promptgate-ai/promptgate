@@ -62,6 +62,13 @@ func NewRootCommand(app *App) *cobra.Command {
 	}
 	root.SetOut(app.Out)
 	root.SetErr(app.Err)
+	// promptgate, promptgate help and --help on any command show the
+	// logo above the help (in a terminal only, like every banner).
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(c *cobra.Command, args []string) {
+		app.banner()
+		help(c, args)
+	})
 
 	pf := root.PersistentFlags()
 	pf.StringVarP(&app.configPath, "config", "c", "", "config file (default: OS config dir, or $"+paths.EnvConfig+")")

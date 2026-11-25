@@ -11,8 +11,17 @@ curl -fsSL https://install.promptgate.dev/install.sh | sh
 
 Downloads the binary for your platform, verifies its SHA-256 against
 `checksums.txt` and installs it to `/usr/local/bin` (if writable) or
-`~/.local/bin`. Options: `PROMPTGATE_VERSION=v0.1.0`,
-`PROMPTGATE_INSTALL_DIR=/opt/bin`.
+`~/.local/bin`. When that directory isn't on your PATH yet, the script
+adds it to your shell's profile — `~/.zshrc`, `~/.bashrc`
+(`~/.bash_profile` on macOS), fish's `conf.d`, or `~/.profile` — once,
+and tells you how to use it in the open terminal.
+
+| variable | |
+|---|---|
+| `PROMPTGATE_VERSION` | a tag such as `v0.8.1`; default: the latest, read from `version.json` |
+| `PROMPTGATE_INSTALL_DIR` | another directory, e.g. `/opt/bin` |
+| `PROMPTGATE_NO_MODIFY_PATH` | leave shell profiles alone |
+| `NO_COLOR` | plain output |
 
 ## Windows (PowerShell)
 
@@ -20,7 +29,9 @@ Downloads the binary for your platform, verifies its SHA-256 against
 irm https://install.promptgate.dev/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\Programs\promptgate` and adds it to your user PATH.
+Installs to `%LOCALAPPDATA%\Programs\promptgate` and adds it to your user
+PATH, and to the PATH of the open PowerShell, so `promptgate` works at once.
+`PROMPTGATE_VERSION` and `PROMPTGATE_INSTALL_DIR` work as above.
 
 ## Homebrew
 

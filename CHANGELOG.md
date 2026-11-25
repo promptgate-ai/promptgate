@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Install scripts: the logo with the version and steps that say what
+  happened (downloaded, checksum verified, installed). `install.sh`
+  adds the install directory to your shell's profile when it isn't on
+  the PATH (zsh, bash, fish, or `~/.profile`; once;
+  `PROMPTGATE_NO_MODIFY_PATH` to skip); `install.ps1` also puts it on
+  the PATH of the running PowerShell. Both install the version
+  `version.json` names, so an install during a release never mixes two.
+- The logo shows above `promptgate`, `help` and every `--help` too (in a
+  terminal only), with an Akyros Labs line.
 - Docs: the guardrails, AI Gateway endpoints, end users, MCP gateway
   and API Gateway pages open with everything the feature can do and one
   config that uses all of it (each checked with `promptgate validate`).

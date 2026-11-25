@@ -42,8 +42,9 @@ func (a *App) banner() {
 	a.bannerShown = true
 	if a.color() {
 		fmt.Fprintf(a.Out, "\033[36m%s\033[0m", logo)
-		fmt.Fprintf(a.Out, "  \033[1m%s\033[0m \033[2m· the self-hosted AI gateway\033[0m\n\n", version.Version)
+		fmt.Fprintf(a.Out, "  \033[1m%s\033[0m \033[2m· the self-hosted AI gateway\033[0m\n", version.Version)
+		fmt.Fprint(a.Out, "  \033[2mby Akyros Labs · promptgate.dev\033[0m\n\n")
 		return
 	}
-	fmt.Fprintf(a.Out, "%s  %s · the self-hosted AI gateway\n\n", logo, version.Version)
+	fmt.Fprintf(a.Out, "%s  %s · the self-hosted AI gateway\n  by Akyros Labs · promptgate.dev\n\n", logo, version.Version)
 }
