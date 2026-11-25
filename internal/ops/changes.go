@@ -58,6 +58,7 @@ var changes = []Kind{
 	{"oauth.connected", GroupChange, "an OAuth connection got its token"},
 	{"oauth.refreshed", GroupChange, "an OAuth token was renewed by hand"},
 	{"oauth.disconnected", GroupChange, "an OAuth connection's token was revoked and forgotten"},
+	{"webhook.redelivered", GroupChange, "webhook deliveries were queued again by hand"},
 	{"audit.exported", GroupChange, "the audit trail was exported"},
 	{AuditPruned, GroupChange, "audit entries past audit.retention were deleted; the entry keeps the chain verifiable"},
 }

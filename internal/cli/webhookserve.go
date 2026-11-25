@@ -29,6 +29,7 @@ func startWebhooks(ctx context.Context, out *sinks, live func() *config.Config, 
 		return nil, nil, fmt.Errorf("webhooks: %w", err)
 	}
 	d := webhook.New(webhook.Options{Store: st, Config: live, Bus: out.events, Log: log})
+	out.webhooks.Store(d)
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
 	go func() { d.Run(runCtx); close(done) }()

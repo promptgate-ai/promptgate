@@ -14,3 +14,15 @@ func TestEventCounters(t *testing.T) {
 		`promptgate_events_total{type="mcp.server_down"} 1`,
 		`promptgate_events_dropped_total{subscriber="webhook:ops"} 7`)
 }
+
+func TestWebhookCounters(t *testing.T) {
+	c := newCollector(t, Options{Webhooks: func() map[string]WebhookCounts {
+		return map[string]WebhookCounts{"ops": {Delivered: 5, Retried: 2, GivenUp: 1, Pending: 3}}
+	}})
+	wantLines(t, text(t, c),
+		`promptgate_webhook_deliveries_total{webhook="ops",result="delivered"} 5`,
+		`promptgate_webhook_deliveries_total{webhook="ops",result="retried"} 2`,
+		`promptgate_webhook_deliveries_total{webhook="ops",result="given_up"} 1`,
+		`promptgate_webhook_deliveries_total{webhook="ops",result="dropped"} 0`,
+		`promptgate_webhook_pending{webhook="ops"} 3`)
+}

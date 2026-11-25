@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/anomaly"
@@ -18,6 +19,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
+	"github.com/promptgate-ai/promptgate/internal/webhook"
 )
 
 // storeOff disables the request log.
@@ -58,6 +60,8 @@ type sinks struct {
 	writer    *store.Writer
 	// events carries operational events to webhooks and metrics.
 	events *ops.Bus
+	// webhooks is the running dispatcher, for metrics; nil without one.
+	webhooks atomic.Pointer[webhook.Dispatcher]
 }
 
 // openAnomalies prepares the endpoint anomaly checks; start runs them.
@@ -71,6 +75,20 @@ func (s *sinks) openAnomalies(cfg *config.Config, path string, log *slog.Logger)
 	s.anomalies = &anomaly.Runner{Reader: r, Writer: s.writer, Log: log, Events: s.events,
 		Rules: anomaly.Rules{MinRequests: a.MinRequests, Sensitivity: a.Sensitivity, MinBaseline: anomaly.DefaultRules.MinBaseline}}
 	return nil
+}
+
+// webhookCounts reports the dispatcher's counters to the metrics.
+func (s *sinks) webhookCounts() map[string]metrics.WebhookCounts {
+	d := s.webhooks.Load()
+	if d == nil {
+		return nil
+	}
+	out := map[string]metrics.WebhookCounts{}
+	for name, st := range d.Stats() {
+		out[name] = metrics.WebhookCounts{Delivered: st.Delivered, Retried: st.Retried, GivenUp: st.GivenUp,
+			Dropped: st.Dropped, Pending: st.Pending}
+	}
+	return out
 }
 
 // close flushes the sinks; call it after the server has drained.
@@ -128,7 +146,7 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 	var collect event.Observer
 	if m := cfg.Metrics; m.Enabled() {
 		mo := metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
-			Cost: cost, Budgets: s.budgets, Events: s.events.Stats, Log: log}
+			Cost: cost, Budgets: s.budgets, Events: s.events.Stats, Webhooks: s.webhookCounts, Log: log}
 		if s.anomalies != nil {
 			mo.Anomalies = s.anomalies.Active
 		}

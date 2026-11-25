@@ -73,11 +73,7 @@ func newListsCommand(app *App) *cobra.Command {
 			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
 			fmt.Fprintln(w, "SCOPE\tGUARD\tSOURCE\tINTO\tENTRIES\tUPDATED\tSTATUS")
 			for _, r := range rows {
-				updated := "-"
-				if !r.Updated.IsZero() {
-					updated = r.Updated.Local().Format("2006-01-02 15:04")
-				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\t%s\n", r.Scope, r.Guard, r.Source, r.Into, r.Entries, updated, r.Status)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\t%s\n", r.Scope, r.Guard, r.Source, r.Into, r.Entries, localTime(r.Updated), r.Status)
 			}
 			return w.Flush()
 		},

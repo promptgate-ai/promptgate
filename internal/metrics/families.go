@@ -19,7 +19,7 @@ type families struct {
 	inFlight, spendUSD, spendTokens, build, start, goroutines, heap, anomaly  *family
 	mcpRequests, mcpDuration, mcpUp                                           *family
 	apiRequests, apiDuration, ssrfBlocked                                     *family
-	events, eventsDropped                                                     *family
+	events, eventsDropped, webhookDeliveries, webhookPending                  *family
 }
 
 // register adds every family. With users, requests, tokens and cost get
@@ -67,6 +67,11 @@ func register(r *registry, buckets []float64, users bool) families {
 			kindCounter, nil, "type"),
 		eventsDropped: r.add("promptgate_events_dropped_total", "Operational events a subscriber lost because its queue was full.",
 			kindCounter, nil, "subscriber"),
+		webhookDeliveries: r.add("promptgate_webhook_deliveries_total",
+			"Webhook delivery attempts since start, by result: delivered, retried (failed, tried again later), given_up, dropped (queue full).",
+			kindCounter, nil, "webhook", "result"),
+		webhookPending: r.add("promptgate_webhook_pending", "Deliveries waiting in a webhook's queue.",
+			kindGauge, nil, "webhook"),
 		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
 			kindGauge, nil),
 		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",
@@ -111,6 +116,16 @@ func (c *Collector) refreshGauges() {
 		}
 		for sub, n := range dropped {
 			r.set(m.eventsDropped, float64(n), sub)
+		}
+	}
+	if c.webhooks != nil {
+		m.webhookPending.reset()
+		for name, w := range c.webhooks() {
+			r.set(m.webhookDeliveries, float64(w.Delivered), name, "delivered")
+			r.set(m.webhookDeliveries, float64(w.Retried), name, "retried")
+			r.set(m.webhookDeliveries, float64(w.GivenUp), name, "given_up")
+			r.set(m.webhookDeliveries, float64(w.Dropped), name, "dropped")
+			r.set(m.webhookPending, float64(w.Pending), name)
 		}
 	}
 	if c.budgets == nil {

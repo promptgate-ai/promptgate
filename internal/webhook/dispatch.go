@@ -27,6 +27,11 @@ const (
 	queueSize         = 4096                // events waiting to be queued
 )
 
+// idle is the longest the dispatcher sleeps: deliveries queued again by
+// `promptgate webhooks redeliver` in another process, config reloads
+// and removed webhooks are noticed by then.
+var idle = 5 * time.Second // variable so tests can shorten it
+
 // Options configure a Dispatcher.
 type Options struct {
 	Store  *store.WebhookStore
@@ -48,6 +53,7 @@ type Dispatcher struct {
 	clients map[bool]*http.Client // by private, for the current SSRF settings
 	ssrf    *config.SSRF
 	dropped map[string]uint64
+	stats   map[string]*Stats // by webhook, since start
 }
 
 // New subscribes to the bus; Run delivers.
@@ -61,7 +67,8 @@ func New(o Options) *Dispatcher {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	d := &Dispatcher{o: o, wake: make(chan struct{}, 1), clients: map[bool]*http.Client{}, dropped: map[string]uint64{}}
+	d := &Dispatcher{o: o, wake: make(chan struct{}, 1), clients: map[bool]*http.Client{}, dropped: map[string]uint64{},
+		stats: map[string]*Stats{}}
 	d.sub = o.Bus.Subscribe("webhooks", queueSize, func(typ string) bool {
 		for _, h := range o.Config().Webhooks {
 			if h.Wants(typ) {
@@ -125,6 +132,7 @@ func (d *Dispatcher) enqueue(e ops.Event) {
 		case !queued:
 			d.mu.Lock()
 			d.dropped[name]++
+			d.stat(name).Dropped++
 			n := d.dropped[name]
 			d.mu.Unlock()
 			if n == 1 || n%1000 == 0 {
@@ -151,8 +159,7 @@ func (d *Dispatcher) Dropped() map[string]uint64 {
 }
 
 // deliverLoop attempts what is due, then sleeps until the next delivery
-// is due, a new event arrives, or a minute has passed (config reloads
-// and removed webhooks are noticed then).
+// is due, a new event arrives, or idle has passed.
 func (d *Dispatcher) deliverLoop(ctx context.Context) {
 	housekeeping := time.Time{}
 	for ctx.Err() == nil {
@@ -161,7 +168,8 @@ func (d *Dispatcher) deliverLoop(ctx context.Context) {
 			housekeeping = now
 		}
 		d.deliverDue(ctx)
-		wait := time.Minute
+		d.notePending(ctx)
+		wait := idle
 		if next, ok, err := d.o.Store.NextDue(ctx); err == nil && ok {
 			wait = min(wait, max(next.Sub(d.o.Now()), 10*time.Millisecond))
 		}
@@ -234,6 +242,7 @@ func (d *Dispatcher) deliver(ctx context.Context, client *http.Client, name stri
 		d.o.Log.Error("webhook: recording a delivery failed", "webhook", name, "err", err)
 		return
 	}
+	d.count(name, next)
 	if next.State == store.DeliveryFailed {
 		d.o.Log.Warn("webhook delivery failed for good", "webhook", name, "event", del.EventType, "id", del.EventID,
 			"attempts", next.Attempts, "last_error", next.LastError)
@@ -252,10 +261,16 @@ func (d *Dispatcher) client(ssrf config.SSRF, private bool) *http.Client {
 	if c := d.clients[private]; c != nil {
 		return c
 	}
-	c := &http.Client{Transport: netguard.Transport(ssrf.Guard(private)),
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c := newClient(ssrf, private)
 	d.clients[private] = c
 	return c
+}
+
+// newClient goes through the SSRF check unless private and never
+// follows redirects.
+func newClient(ssrf config.SSRF, private bool) *http.Client {
+	return &http.Client{Transport: netguard.Transport(ssrf.Guard(private)),
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 func sortedNames(m map[string]config.Webhook) []string {
