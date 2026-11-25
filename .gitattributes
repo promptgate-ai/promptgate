@@ -5,3 +5,6 @@ internal/notices/THIRD_PARTY_NOTICES.md text eol=lf
 internal/guard/builtin/secrets.json text eol=lf
 # The font licenses are copied into the notices, so they stay LF too.
 internal/ui/licenses/*.txt text eol=lf
+# The config template is embedded: the config setup writes, and the tests
+# that edit it, must see the same bytes on every platform.
+internal/cli/templates/*.tmpl text eol=lf
