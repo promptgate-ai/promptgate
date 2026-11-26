@@ -13,9 +13,10 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 )
 
-// firstRun asks the two things a first start needs when start finds no
-// config in a terminal — which guardrails, and the web UI or not —
-// writes the config, clears the screen and lets start go on. Passing
+// firstRun asks the three things a first start needs when start finds no
+// config in a terminal — which guardrails, the web UI or not, foreground
+// or background — writes the config, clears the screen and lets start go
+// on, or hands over to the service. Passing
 // requests through needs nothing else: apps send their own provider key
 // and the model name picks the provider. Keys, budgets, agents and the
 // service stay with promptgate setup. done reports a cancelled start.
@@ -34,7 +35,7 @@ func (a *App) firstRun() (done bool, err error) {
 	p := a.prompter()
 	fmt.Fprintln(a.Out, "PromptGate needs no setup to pass requests through: apps send their own")
 	fmt.Fprintln(a.Out, "provider key, and the model name picks the provider (openai:gpt-5, groq:…).")
-	fmt.Fprintln(a.Out, p.dim("Two choices, then it runs. Enter takes the suggestion; Ctrl-C cancels."))
+	fmt.Fprintln(a.Out, p.dim("Three choices, then it runs. Enter takes the suggestion; Ctrl-C cancels."))
 	c, err := a.askFirstRun(p)
 	if err != nil {
 		fmt.Fprintln(a.Out, "\nCancelled — nothing was written.")
@@ -50,13 +51,16 @@ func (a *App) firstRun() (done bool, err error) {
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		return true, err
 	}
+	if c.service {
+		return true, a.firstRunBackground(path)
+	}
 	// A clean screen for the overview start prints, logo included.
 	fmt.Fprint(a.Out, "\033[H\033[2J")
 	a.bannerShown = false
 	return false, nil
 }
 
-const firstRunSteps = 2
+const firstRunSteps = 3
 
 func (a *App) askFirstRun(p *prompter) (setupChoices, error) {
 	c := setupChoices{provider: a.detectProvider(), listen: a.flags.Listen, protection: config.ProtectRecommended}
@@ -99,6 +103,13 @@ func (a *App) askFirstRun(p *prompter) (setupChoices, error) {
 	p.heading(2, firstRunSteps, "Web UI")
 	fmt.Fprintln(a.Out, p.dim("  Requests, costs and guardrail findings in the browser — on its own port, this machine only."))
 	enabled, err := p.confirm("Turn on the web UI?", false)
+	if err != nil {
+		return c, err
+	}
 	c.ui = &config.UI{Enabled: &enabled}
+
+	p.heading(3, firstRunSteps, "Background")
+	fmt.Fprintln(a.Out, p.dim("  As a service it starts at login and keeps running without this window."))
+	c.service, err = p.confirm("Run PromptGate in the background?", false)
 	return c, err
 }

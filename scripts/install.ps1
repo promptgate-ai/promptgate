@@ -96,7 +96,7 @@ try {
     Write-Host ''
     Write-Host '  Next: ' -NoNewline
     Write-Host 'promptgate start' -ForegroundColor White
-    Write-Host '  Two choices - guardrails and the web UI - then it runs.' -ForegroundColor DarkGray
+    Write-Host '  Three choices - guardrails, web UI, background - then it runs.' -ForegroundColor DarkGray
     Write-Host ''
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

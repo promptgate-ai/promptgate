@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The first `promptgate start` asks a third question: run PromptGate
+  in the background (default no). Yes installs and starts the service
+  with the variables the config uses, waits for it to answer and shows
+  the same overview — where to point your apps, the web UI and its
+  first sign-in — on a clean screen
+  ([first start](docs/install.md#first-start)).
+
 ## [0.9.1] - 2026-11-25
 
 The first minutes, made shorter. `promptgate start` on a fresh machine

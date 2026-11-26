@@ -38,19 +38,25 @@ func (a *App) finishSetup(path string, c setupChoices) error {
 		fmt.Fprintf(a.Out, "%s now sends its requests to %s (%s).\n", r.Name, url, file)
 	}
 	if c.service {
-		spec := serviceSpec{env: map[string]string{}}
-		raw, _ := os.ReadFile(path)
-		for _, name := range envRefs(string(raw)) {
-			if v := a.Getenv(name); v != "" {
-				spec.env[name] = v // services don't inherit the shell's environment
-			}
-		}
-		if err := a.installService(path, spec); err != nil {
+		if err := a.installService(path, a.serviceSpecFor(path)); err != nil {
 			return err
 		}
 		a.serviceStarted = true
 	}
 	return a.printNextSteps(l.cfg, c, url, connected)
+}
+
+// serviceSpecFor copies the variables the config at path uses into the
+// service: services don't inherit the shell's environment.
+func (a *App) serviceSpecFor(path string) serviceSpec {
+	spec := serviceSpec{env: map[string]string{}}
+	raw, _ := os.ReadFile(path)
+	for _, name := range envRefs(string(raw)) {
+		if v := a.Getenv(name); v != "" {
+			spec.env[name] = v
+		}
+	}
+	return spec
 }
 
 func (a *App) printNextSteps(cfg *config.Config, c setupChoices, url string, connected []string) error {
