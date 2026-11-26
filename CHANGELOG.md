@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-11-26
+
+One more question on the first start, so PromptGate can stay running:
+after the guardrails and the web UI, `promptgate start` asks whether to
+run in the background, and a yes leaves a service behind instead of a
+terminal window. Nothing changes on the request path.
+
 ### Added
 
 - The first `promptgate start` asks a third question: run PromptGate
@@ -245,6 +252,7 @@ list; starting takes 41–59 ms, RSS 52–60 MB — see
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/promptgate-ai/promptgate/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/promptgate-ai/promptgate/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/promptgate-ai/promptgate/compare/v0.8.1...v0.9.0
