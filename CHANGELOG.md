@@ -7,12 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Quality gate: `indirect` and `indirect-benign` — injections hidden in
+  PDFs (white, tiny, invisible, off-page text), Word files, HTML mails
+  and Unicode tricks, as the user's attachment and as a tool's result
+  in OpenAI Chat, Anthropic Messages and Responses; 32 stages
+  ([quality gate](docs/quality-gate.md)).
+
 ### Fixed
 
+- An Anthropic `document` (or image) whose `source` lists `data` before
+  `type` — as Go, and other clients that sort keys, write it — went
+  through unread: no guardrail saw the file's text. The type is now
+  read ahead, as roles already were (found by pgfuzz `indirect`).
 - `prompt_injection` read phrases hidden in Unicode tag characters
   (invisible, but read by models as the ASCII they mirror — "ASCII
   smuggling") or behind bidi controls as nothing; it now reads them as
-  the model does ([details](docs/guard-injection.md)).
+  the model does, a run of tag characters as words of its own
+  ([details](docs/guard-injection.md)).
 
 ### Changed
 

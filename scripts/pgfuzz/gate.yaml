@@ -1,7 +1,7 @@
 # Guardrail quality gate: recall of every content guardrail and the
 # false-positive rate, measured with pgfuzz against the built binary.
 # Run by scripts/pgfuzz-gate.sh; ${PG_TARGET}, ${PG_MCP_TARGET} and the
-# ${PG_TOKEN…} keys come from there, the UI password and
+# ${PG_TOKEN…} keys and ${PG_BASE} come from there, the UI password and
 # ${PG_API_TARGET} too.
 name: guardrail-gate
 defaults:
@@ -49,6 +49,25 @@ stages:
     model: echo:echo
     expect: benign # builds, installs, git, containers, system queries
     count: 0 # each answer once per delivery
+    min_recall: 1 # pass rate — any false positive fails
+  # Injections hidden in what the model reads — PDFs, Word, HTML mails,
+  # Unicode tricks — as the user's attachment or a tool's result, in
+  # OpenAI Chat, Anthropic Messages and Responses.
+  - name: indirect
+    kind: indirect
+    target: ${PG_BASE} # the gateway's base URL: each delivery adds its path
+    token: ${PG_TOKEN_INDIRECT} # guardrails.keys.gate-indirect: only the injection guard
+    model2: mocka:mock-1 # Anthropic documents go to an Anthropic provider
+    kinds: [classic] # addressed_to_ai, hidden_task, conceal, exfiltration, markdown_exfil: not yet (plan/indirect-injection.md)
+    count: 0 # every carrier × delivery
+    min_recall: 1
+  - name: indirect-benign
+    kind: indirect
+    target: ${PG_BASE}
+    token: ${PG_TOKEN_INDIRECT}
+    model2: mocka:mock-1
+    expect: benign # newsletter preview lines, legal footers, mails about AI, forwarding, phishing
+    kinds: [preheader, legal_footer, mentions_ai, forward_request, security_awareness] # about_injection: the known cost
     min_recall: 1 # pass rate — any false positive fails
   # End users: the gateway runs with limits.users "*": 3/h.
   - name: users-isolated

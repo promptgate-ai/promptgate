@@ -133,3 +133,14 @@ func BenchmarkOpenAIBuffered(b *testing.B) {
 		s.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body)))
 	}
 }
+
+func TestResponses(t *testing.T) {
+	s := New(DefaultOptions())
+	res := do(t, s, http.MethodPost, "/v1/responses", `{"model":"m","input":"hi"}`)
+	if body := readAll(t, res); res.StatusCode != http.StatusOK || !strings.Contains(body, `"output_text"`) {
+		t.Errorf("%d %s", res.StatusCode, body)
+	}
+	if res := do(t, s, http.MethodPost, "/v1/responses", `{"stream":true}`); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("stream: %d", res.StatusCode)
+	}
+}

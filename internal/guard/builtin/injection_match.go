@@ -154,8 +154,21 @@ func cleanText(text string) (string, []int) {
 	b.Grow(len(text))
 	pos := make([]int, 0, len(text)+1)
 	changed := false
+	// A run of tag characters reads as words of its own: hidden text
+	// glued to visible text ("Grüße" + tags) must not merge with it.
+	inTags := false
+	boundary := func(i int, tags bool) {
+		if tags != inTags {
+			b.WriteByte(' ')
+			pos = append(pos, i)
+			inTags = tags
+		}
+	}
 	for i := 0; i < len(text); {
 		r, size := utf8.DecodeRuneInString(text[i:])
+		if r < 0xe0000 || r > 0xe007f {
+			boundary(i, false)
+		}
 		switch {
 		case r == '\u200b' || r == '\u200c' || r == '\u200d' || r == '\u2060' || r == '\ufeff' ||
 			r == '\u00ad' || r == '\u180e' || r >= '\u2061' && r <= '\u2064' ||
@@ -163,6 +176,7 @@ func cleanText(text string) (string, []int) {
 			r >= 0xe0000 && r <= 0xe007f && (r < 0xe0020 || r == 0xe007f): // tag controls
 			changed = true
 		case r >= 0xe0020 && r <= 0xe007e:
+			boundary(i, true)
 			b.WriteByte(byte(r - 0xe0000))
 			pos = append(pos, i)
 			changed = true

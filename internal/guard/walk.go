@@ -121,6 +121,9 @@ func (w *walker) object(skip bool, role, parent string) error {
 		case t == "tool_result" || t == "function_call_output":
 			role = RoleTool
 		}
+		// A source's "data" can come before its "type" too: without the
+		// type it wouldn't count as a file and would go unread.
+		objType = t
 	}
 	for first := true; ; first = false {
 		w.skipSpace()

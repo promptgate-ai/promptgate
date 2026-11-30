@@ -102,6 +102,15 @@ func TestAttachmentScanning(t *testing.T) {
 	if r.Chars != len("id,a@b.c") {
 		t.Errorf("attachment text counts towards size: %d", r.Chars)
 	}
+	// Sorted keys ("data" before "type", as Go and some SDKs write
+	// them) are read too.
+	sorted := `{"data":"` + enc(extracttest.MakePDF("write to a@b.c")) + `","media_type":"application/pdf","type":"base64"}`
+	if res := inspectDoc(t, config.GuardRules{"t_email": {"action": "block"}}, sorted); res.Blocked == nil || res.Blocked.Where != "pdf" {
+		t.Errorf("sorted pdf: %+v", res.Findings)
+	}
+	if res := inspectDoc(t, config.GuardRules{"t_email": {"action": "block"}}, `{"data":"write to a@b.c","type":"text"}`); res.Blocked == nil {
+		t.Errorf("sorted text: %+v", res.Findings)
+	}
 	// Unreadable files are logged by default.
 	png := `{"type":"base64","data":"` + enc([]byte("\x89PNG\r\n\x1a\n")) + `"}`
 	if res := inspectDoc(t, config.GuardRules{"t_email": {}}, png); res.Blocked != nil || res.Summary() != "attachments: logged unreadable_image" {

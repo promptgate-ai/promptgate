@@ -56,6 +56,7 @@ default_provider: mock
 providers:
   mock: { type: openai-compatible, base_url: http://127.0.0.1:$MOCK_PORT/v1, api_key: x }
   echo: { type: openai-compatible, base_url: http://127.0.0.1:$LLM_ECHO_PORT/v1, api_key: x } # answers with the prompt
+  mocka: { type: anthropic, base_url: http://127.0.0.1:$MOCK_PORT/v1, api_key: x } # Anthropic documents aren't translated
 guardrails:
   secrets: { action: block }
   pii: { action: block }
@@ -67,6 +68,9 @@ guardrails:
       secrets: { enabled: false }
       pii: { enabled: false }
       prompt_injection: { enabled: false }
+    gate-indirect: # the indirect stages: only the injection guard, so addresses and keys in mails count as nothing else
+      secrets: { enabled: false }
+      pii: { enabled: false }
 limits:
   users: { "*": 3/h } # users stages: per_user 3; other stages send no id
 logging: { store: $work/pg.db, console: "off" }
@@ -97,6 +101,7 @@ PG_TOKEN_MCP=$(key gate-mcp --mcp pgfuzz/echo)
 PG_TOKEN_API=$(key gate-api --api pgfuzz)
 PG_TOKEN_KEYWORDS=$(key gate-keywords)
 PG_TOKEN_COMMANDS=$(key gate-commands)
+PG_TOKEN_INDIRECT=$(key gate-indirect)
 PG_TOKEN_ADMIN=$(key gate-admin --control write)
 
 "$work/mockllm" -addr "127.0.0.1:$MOCK_PORT" >"$work/mock.log" 2>&1 &
@@ -131,5 +136,6 @@ PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
   PG_API_TARGET="http://127.0.0.1:$GW_PORT/api" PG_TOKEN_API="$PG_TOKEN_API" \
   PG_TOKEN_KEYWORDS="$PG_TOKEN_KEYWORDS" PG_KEYWORD_LIST="$work/codenames.txt" \
   PG_TOKEN_COMMANDS="$PG_TOKEN_COMMANDS" \
+  PG_BASE="http://127.0.0.1:$GW_PORT" PG_TOKEN_INDIRECT="$PG_TOKEN_INDIRECT" \
   PG_ADMIN_TARGET="http://127.0.0.1:$GW_PORT/control/v1" PG_TOKEN_ADMIN="$PG_TOKEN_ADMIN" PG_HOOK_RECEIVER="127.0.0.1:$HOOK_PORT" \
   "$work/pgfuzz" run --plan scripts/pgfuzz/gate.yaml --output "$OUT"

@@ -53,6 +53,7 @@ func New(opts Options) *Server {
 	s.render()
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleOpenAI)
 	s.mux.HandleFunc("POST /v1/messages", s.handleAnthropic)
+	s.mux.HandleFunc("POST /v1/responses", s.handleResponses)
 	s.mux.HandleFunc("GET /v1/models", s.handleModels)
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -89,6 +90,21 @@ func (s *Server) handleAnthropic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.stream(w, s.anthropicChunks, nil)
+}
+
+// handleResponses answers the Responses API, unstreamed only: enough
+// for requests that must pass the gateway (pgfuzz indirect).
+func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
+	if streaming, ok := readStreamFlag(w, r); !ok {
+		return
+	} else if streaming {
+		http.Error(w, "the mock streams no Responses", http.StatusBadRequest)
+		return
+	}
+	s.waitFirstToken()
+	writeJSON(w, []byte(`{"id":"resp_mock","object":"response","status":"completed","model":"`+Model+
+		`","output":[{"type":"message","id":"msg_mock","role":"assistant","content":[{"type":"output_text","text":"lorem"}]}],`+
+		`"usage":{"input_tokens":12,"output_tokens":1,"total_tokens":13}}`))
 }
 
 func (s *Server) handleModels(w http.ResponseWriter, _ *http.Request) {
