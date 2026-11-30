@@ -271,6 +271,9 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 	if metricsAddr != "" {
 		kv("metrics", "http://"+metricsAddr)
 	}
+	if t := snap.Config.Telemetry; t.On() {
+		kv("traces", fmt.Sprintf("%s (%s, %g%% sampled)", t.OTLP.Endpoint, t.OTLP.Protocol, t.OTLP.Traces.SampleRate()*100))
+	}
 	fmt.Fprintln(a.Out, p.dim("\n  Ctrl-C stops it · in the background: promptgate install · all settings: promptgate setup"))
 	if out.live {
 		fmt.Fprintln(a.Out, "\nRequests (--quiet to hide):")

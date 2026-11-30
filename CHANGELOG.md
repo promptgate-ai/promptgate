@@ -31,6 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/control/v1/openapi.json`, and a reference of every field, generated
   from the API so it can't drift
   ([Management API](docs/management-api.md)).
+- OpenTelemetry traces: with `telemetry.otlp.endpoint` set, every
+  request — model, MCP, API Gateway — becomes a span sent over
+  OTLP/HTTP (protobuf or JSON, gzipped) to a collector or any OTLP
+  backend, with the GenAI conventions (`gen_ai.request.model`,
+  `gen_ai.usage.*`), cost, key, end user, fallback and guardrail
+  findings; 5xx are error spans. Sampling, headers from the
+  environment; batched, retried and dropped rather than slowing a
+  request. PromptGate's own encoder — no OpenTelemetry SDK — checked
+  against the OpenTelemetry Collector (`scripts/otlp-collector.sh`)
+  ([telemetry](docs/telemetry.md)).
 - MCP control tools describe their answers (`outputSchema`); a test
   checks every answer against it.
 - `promptgate logs show <id>`: one request with what the provider got

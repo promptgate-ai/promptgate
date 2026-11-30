@@ -1,0 +1,83 @@
+# Telemetry (OpenTelemetry)
+
+PromptGate sends a trace span for every request to an OpenTelemetry
+Collector — or straight to any backend that takes OTLP over HTTP:
+Grafana Tempo, Jaeger, Honeycomb, Datadog, Elastic, New Relic, Dynatrace.
+Spans carry the OpenTelemetry GenAI conventions, so LLM dashboards built
+for them show PromptGate's traffic without mapping.
+
+## What telemetry can do
+
+| feature | does | |
+|---|---|---|
+| a span per request | model requests, MCP calls and API Gateway calls, with duration, status and the request's facts | [attributes](#what-a-span-carries) |
+| GenAI conventions | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.*` | [attributes](#what-a-span-carries) |
+| PromptGate's own facts | cost, key, end user, endpoint, fallback, cache hit, guardrail findings (as a span event) | [attributes](#what-a-span-carries) |
+| errors | 5xx answers are error spans with the reason; 4xx carry `error.type` | [status](#status) |
+| sampling | trace a share of requests | `telemetry.otlp.traces.sample` |
+| protobuf or JSON | OTLP/HTTP with gzip; protobuf by default | `telemetry.otlp.protocol` |
+| headers | a backend's API key, from the environment | `telemetry.otlp.headers` |
+| off the request path | spans are built and sent in batches in the background, retried on 429/5xx; nothing waits for the collector | [delivery](#delivery) |
+
+Everything in one config:
+
+```yaml
+telemetry:
+  service_name: promptgate                  # service.name; default promptgate
+  otlp:
+    endpoint: http://otel-collector:4318    # OTLP/HTTP base URL; /v1/traces is appended
+    protocol: http/protobuf                 # or http/json
+    headers:
+      Authorization: "Bearer ${OTLP_TOKEN}" # never logged or shown
+    traces:
+      sample: 0.25                          # share of requests traced, 0 to 1; default 1
+```
+
+Telemetry is off until `telemetry.otlp.endpoint` is set. Changes apply
+on restart. The start banner shows where traces go.
+
+## What a span carries
+
+Every span is a server span named like the operation (`chat gpt-5`,
+`tools/call search`, `POST stripe`), from the request's start to its last
+byte, on a resource with `service.name`, `service.version` and
+`host.name`.
+
+| attribute | on | value |
+|---|---|---|
+| `gen_ai.operation.name` | model requests | `chat`, `embeddings`, `text_completion` |
+| `gen_ai.provider.name` | model requests | the provider PromptGate sent it to: `openai`, `anthropic`, … |
+| `gen_ai.request.model`, `gen_ai.response.model` | model requests | the model asked for, and the one that answered |
+| `gen_ai.usage.input_tokens`, `…output_tokens`, `…cache_read.input_tokens` | model requests | tokens as the provider counted them |
+| `http.route`, `http.response.status_code` | all | the API path and the answer's status |
+| `mcp.method.name`, `gen_ai.tool.name`, `promptgate.mcp.server` | MCP gateway | `tools/call`, the tool, the server |
+| `http.request.method`, `url.path`, `promptgate.api` | API Gateway | the call and the API |
+| `promptgate.cost_usd` | priced model requests | what it cost |
+| `promptgate.key`, `user.id` | when known | the `pg_` key's name, the [end user](users.md) as logged (hashed with `users.log: hashed`) |
+| `promptgate.endpoint`, `….version`, `promptgate.cache_hit` | AI Gateway endpoints | which endpoint, which version, answered from the cache |
+| `promptgate.fallback` | after a fallback | the attempts that failed first |
+| `promptgate.stream`, `promptgate.ttfb_ms` | model requests | streamed, time to the first byte |
+| `promptgate.guardrails` (+ span event) | when a guardrail found something | kinds and counts — never the matched text |
+| `error.type` | 4xx and 5xx | the status code |
+
+No span holds a prompt, an answer, a provider key or a `pg_` key.
+
+### Status
+
+As for HTTP servers in the OpenTelemetry conventions: a 5xx answer — a
+provider that failed, an unreachable upstream — is an error span with
+the reason as its message. A 4xx is the client's problem (a refused key,
+a guardrail block, a budget): the span stays unset and carries
+`error.type`.
+
+## Delivery
+
+Spans are queued (8,192 at most) and sent in batches of up to 512, at
+least every 2 seconds, gzipped. A collector answering 429, 502, 503 or
+504, or not answering at all, is retried five times with a growing pause
+(honouring `Retry-After`); other answers are not retried. When the queue
+is full, new spans are dropped rather than slowing requests down. On
+shutdown PromptGate sends what is queued, waiting at most 5 seconds.
+
+The encoding is PromptGate's own — no OpenTelemetry SDK — and is checked
+against the OpenTelemetry Collector in CI (`scripts/otlp-collector.sh`).

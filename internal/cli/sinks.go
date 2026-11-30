@@ -19,6 +19,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
+	"github.com/promptgate-ai/promptgate/internal/telemetry"
 	"github.com/promptgate-ai/promptgate/internal/webhook"
 )
 
@@ -65,6 +66,8 @@ type sinks struct {
 	// sealer encrypts and opens request content in the log; nil
 	// without a request log.
 	sealer store.Sealer
+	// tracer exports a span per request; nil without telemetry.otlp.
+	tracer *telemetry.Tracer
 }
 
 // openAnomalies prepares the endpoint anomaly checks; start runs them.
@@ -161,7 +164,13 @@ func (a *App) openSinks(configPath string, cfg *config.Config, current func() *s
 		s.closers = append(s.closers, s.metrics.Close)
 		collect = s.metrics.Observe
 	}
-	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect, ops.Watch(s.events))
+	var trace event.Observer
+	if cfg.Telemetry.On() {
+		s.tracer = telemetry.New(cfg.Telemetry, cost, log)
+		s.closers = append(s.closers, func() { s.tracer.Close(5 * time.Second) })
+		trace = s.tracer.Observe
+	}
+	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect, trace, ops.Watch(s.events))
 	return s, nil
 }
 

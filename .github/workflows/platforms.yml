@@ -124,3 +124,20 @@ jobs:
         env:
           PG_MCP_CONFORMANCE: '1'
         run: go test -count=1 -run TestConformance -v ./internal/mcp/gateway
+
+  # The OTLP encoding against a real OpenTelemetry Collector in Docker.
+  otlp-collector:
+    name: OTLP collector
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Collector
+        run: scripts/otlp-collector.sh
