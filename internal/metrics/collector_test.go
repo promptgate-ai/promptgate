@@ -131,10 +131,12 @@ func TestRecordsFallbacks(t *testing.T) {
 func TestSpendGauges(t *testing.T) {
 	tr := budget.New(time.UTC, func(event.Event) (float64, bool) { return 0, false })
 	defer tr.Close()
-	now := time.Now()
+	// Mid-month, so the next day is never a new month too.
+	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	tr.Seed(budget.ScopeKey, "ci", budget.Spend{DayUSD: 1.5, MonthUSD: 4, DayTokens: 10, MonthTokens: 40}, now)
 	tr.Seed(budget.ScopeTotal, "", budget.Spend{MonthUSD: 9}, now)
 	c := newCollector(t, Options{Budgets: tr})
+	c.now = func() time.Time { return now }
 	wantLines(t, text(t, c),
 		`promptgate_spend_usd{scope="key",name="ci",period="day"} 1.5`,
 		`promptgate_spend_usd{scope="key",name="ci",period="month"} 4`,
@@ -147,6 +149,7 @@ func TestSpendGauges(t *testing.T) {
 		t.Errorf("user spend without user_label:\n%s", got)
 	}
 	cu := newCollector(t, Options{Budgets: tr, UserLabel: true})
+	cu.now = c.now
 	wantLines(t, text(t, cu), `promptgate_spend_usd{scope="user",name="shop/alice",period="day"} 2`)
 	// The next day the daily gauge drops to zero.
 	c.now = func() time.Time { return now.Add(24 * time.Hour) }

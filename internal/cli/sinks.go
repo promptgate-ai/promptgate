@@ -62,6 +62,9 @@ type sinks struct {
 	events *ops.Bus
 	// webhooks is the running dispatcher, for metrics; nil without one.
 	webhooks atomic.Pointer[webhook.Dispatcher]
+	// sealer encrypts and opens request content in the log; nil
+	// without a request log.
+	sealer store.Sealer
 }
 
 // openAnomalies prepares the endpoint anomaly checks; start runs them.
@@ -100,7 +103,7 @@ func (s *sinks) close() {
 
 // openSinks wires the console printer and the request log. current is
 // read lazily by the cost function, so price changes apply on reload.
-func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, log *slog.Logger) (*sinks, error) {
+func (a *App) openSinks(configPath string, cfg *config.Config, current func() *snapshot.Snapshot, log *slog.Logger) (*sinks, error) {
 	s := &sinks{events: ops.New()}
 	s.closers = append(s.closers, s.events.Close) // closed last, after every publisher
 	cost := func(e event.Event) (float64, bool) { return costOf(current(), e) }
@@ -115,9 +118,13 @@ func (a *App) openSinks(cfg *config.Config, current func() *snapshot.Snapshot, l
 		return nil, err
 	}
 	if path != "" {
+		if s.sealer, err = a.logSealer(configPath); err != nil {
+			return nil, err
+		}
 		loc, _ := cfg.Budgets.Location() // validated on load
 		w, err := store.Open(path, store.Options{Retention: cfg.Logging.Retention.Std(),
-			StatsRetention: cfg.Logging.StatsRetention.Std(), Location: loc, Cost: cost, Log: log, Events: s.events})
+			StatsRetention: cfg.Logging.StatsRetention.Std(), Location: loc, Cost: cost, Log: log, Events: s.events,
+			Sealer: s.sealer})
 		if err != nil {
 			return nil, err
 		}

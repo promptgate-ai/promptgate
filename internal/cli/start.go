@@ -74,7 +74,7 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	var srv *server.Server
-	out, err := a.openSinks(l.cfg, func() *snapshot.Snapshot { return srv.Current() }, log)
+	out, err := a.openSinks(l.path, l.cfg, func() *snapshot.Snapshot { return srv.Current() }, log)
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
-		MCP: mcpPanel{gw}, OAuth: tokens, Audit: trail,
+		MCP: mcpPanel{gw}, OAuth: tokens, Audit: trail, Sealer: out.sealer,
 	})
 	if err != nil {
 		stopUI()

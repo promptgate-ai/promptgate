@@ -63,6 +63,8 @@ func (u *UI) playground(w http.ResponseWriter, r *http.Request, s *session) {
 		switch {
 		case errors.Is(err, store.ErrNoRow):
 			p.RawNote = fmt.Sprintf("There is no request %d.", id)
+		case errors.Is(err, store.ErrSealed):
+			p.RawNote = fmt.Sprintf("Request %d can't be replayed: %v.", id, err)
 		case err != nil:
 			u.fail(w, "replay", err)
 			return

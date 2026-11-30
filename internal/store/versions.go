@@ -63,7 +63,8 @@ func (r *Reader) History(ctx context.Context, endpoint string) ([]Version, error
 }
 
 // Get returns one logged request with its bodies (nil unless
-// logging.bodies was on).
+// logging.bodies was on). Bodies encrypted with a key r doesn't have
+// come back as nil with ErrSealed, the row still filled.
 func (r *Reader) Get(ctx context.Context, id int64) (Row, []byte, []byte, error) {
 	rows, err := r.Recent(ctx, Filter{Follow: true, AfterID: id - 1}, 1)
 	if err != nil {
@@ -73,6 +74,19 @@ func (r *Reader) Get(ctx context.Context, id int64) (Row, []byte, []byte, error)
 		return Row{}, nil, nil, ErrNoRow
 	}
 	var req, resp []byte
-	err = r.db.QueryRowContext(ctx, `SELECT request_body, response_body FROM requests WHERE id = ?`, id).Scan(&req, &resp)
-	return rows[0], req, resp, err
+	var format int
+	err = r.db.QueryRowContext(ctx, `SELECT request_body, response_body, sealed FROM requests WHERE id = ?`, id).
+		Scan(&req, &resp, &format)
+	if err != nil || format == bodyPlain {
+		return rows[0], req, resp, err
+	}
+	ms := rows[0].Time.UnixMilli()
+	if req, err = openBody(r.sealer, req, "request_body", ms); err != nil {
+		return rows[0], nil, nil, err
+	}
+	resp, err = openBody(r.sealer, resp, "response_body", ms)
+	if err != nil {
+		return rows[0], nil, nil, err
+	}
+	return rows[0], req, resp, nil
 }

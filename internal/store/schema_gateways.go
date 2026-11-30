@@ -3,8 +3,8 @@
 
 package store
 
-// gatewayMigrations are v13 onwards: the MCP gateway, the API Gateway
-// and OAuth connections.
+// gatewayMigrations are v13 onwards: the MCP gateway, the API Gateway,
+// OAuth connections, webhooks and the encrypted request content.
 var gatewayMigrations = []string{
 	// v13: MCP gateway requests. The log marks each row's surface; MCP
 	// minutes go to their own rollups (provider = server, model = tool),
@@ -115,4 +115,8 @@ var gatewayMigrations = []string{
 	);
 	CREATE INDEX webhook_due ON webhook_deliveries (state, hook, id);
 	CREATE INDEX webhook_created ON webhook_deliveries (created);`,
+
+	// v18: request and response bodies compressed and encrypted
+	// (secretbox); 0 marks rows stored as sent.
+	`ALTER TABLE requests ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;`,
 }

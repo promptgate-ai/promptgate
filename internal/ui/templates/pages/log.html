@@ -26,6 +26,7 @@
       {{template "tabs" dict "Group" "body" "Active" "request" "Tabs" (list (dict "Key" "request" "Label" "Sent to the provider") (dict "Key" "response" "Label" "Answer"))}}
       <div class="pad" data-panel="body:request">{{if .Request}}{{template "code-block" .Request}}{{else}}<div class="muted small">No request body.</div>{{end}}</div>
       <div class="pad" data-panel="body:response" hidden>{{if .Response}}{{template "code-block" .Response}}{{else}}<div class="muted small">No answer body.</div>{{end}}</div>
+      {{else if .Sealed}}{{template "empty" dict "Title" "Content can't be opened" "Text" "It was encrypted with a different secret key (secret.key or PROMPTGATE_SECRET_KEY changed). Times, tokens and cost above are unaffected."}}
       {{else}}
       {{if .Logging}}{{template "empty" dict "Title" "No bodies kept" "Text" "This request was logged before logging.bodies was turned on."}}
       {{else}}{{template "empty" dict "Title" "No bodies kept" "Text" "Set logging.bodies: true to keep what the provider got and answered, up to 1 MB each."}}{{end}}

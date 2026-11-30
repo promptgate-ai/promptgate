@@ -71,7 +71,7 @@ setting (`config set limits.providers.openai 50/s`) without opening it. Unknown 
 | `users.forward` | `off` | `hashed` or `plain` sets the provider's own user field (OpenAI `safety_identifier` / `user`, Anthropic `metadata.user_id`) — see [end users](users.md#passing-the-user-on-to-the-provider) |
 | `users.passthrough` | `optional` | user policy for requests with a provider key |
 | `logging.store` | `default` | SQLite request log; `default` = `promptgate.db` in the data directory, relative paths are relative to it, `off` disables logging |
-| `logging.bodies` | `false` | also store each request as the provider got it (after guardrails) and its answer, up to 1 MB each — needed by [`replay`](endpoint-evals.md#replay) |
+| `logging.bodies` | `false` | also store each request as the provider got it (after guardrails) and its answer, up to 1 MB each, compressed and [encrypted](#encrypted-request-content) — needed by [`replay`](endpoint-evals.md#replay) |
 | `logging.retention` | `7d` | how long individual request rows are kept |
 | `logging.stats_retention` | `90d` | how long per-minute aggregates are kept (`promptgate stats`, budget history); at least `31d` with monthly budgets |
 | `webhooks.<name>` | — | send [events](events.md) to a URL, signed per Standard Webhooks: `url`, `secret`, `events`, `headers`, `timeout`, `private`, `disabled` — see [webhooks](webhooks.md); needs the request log |
@@ -154,6 +154,32 @@ entries are dropped (never the request) and a warning is logged.
 Alongside the raw rows the writer keeps per-minute aggregates (counts,
 tokens, cost and latency histograms), which is what `promptgate stats`
 reads. Requests the client abandons are logged with status 499.
+
+### Encrypted request content
+
+With `logging.bodies: true` the log keeps what the provider got and what
+it answered — source code, customer data, internal documents. That
+content is always compressed and encrypted (AES-256-GCM) before it is
+written; there is no switch to store it in plain text. The key is a
+sub-key of PromptGate's secret key (`PROMPTGATE_SECRET_KEY`, or
+`secret.key` next to the config — the same key that seals
+[OAuth tokens](oauth.md) and signs the [audit trail](audit.md)), so a copy
+of `promptgate.db` alone — a backup, a synced folder, a file sent to
+support — reveals none of it. The web UI and `promptgate replay` decrypt
+it; the `sqlite3` tool shows only the metadata.
+
+Times, status, model, tokens, cost and the [end user](users.md) stay
+readable, so stats, budgets and charts run as fast as before. For the end
+user there is `users.log: hashed`. Compression and encryption happen
+after the answer reached the client, spread over all cores — about
+0.2 ms of CPU for 64 KB of code, which comes out 2–3× smaller.
+
+What it doesn't protect against: someone who can run programs as the
+same user as PromptGate can read the key too. Keep the disk encrypted
+(FileVault, BitLocker), and on shared servers set `PROMPTGATE_SECRET_KEY`
+from a secret store instead of keeping `secret.key` on disk. If the key
+changes, content written with the old one can't be opened any more —
+the rows themselves, with their numbers, stay.
 
 Costs come from a price table built into the binary (generated from
 LiteLLM's public price list, see `tools/genpricing`). The model the

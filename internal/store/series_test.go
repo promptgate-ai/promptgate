@@ -83,7 +83,7 @@ func TestDailyBackfillsFromRollups(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = w.db.Exec(`DROP TABLE daily; DROP TABLE mcp_rollups; DROP TABLE api_rollups; DROP TABLE oauth_tokens; DROP TABLE oauth_pending; ALTER TABLE requests DROP COLUMN surface;
-		DROP TABLE audit; DROP TABLE webhook_deliveries; CREATE TABLE ui_audit (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user TEXT NOT NULL,
+		DROP TABLE audit; DROP TABLE webhook_deliveries; ALTER TABLE requests DROP COLUMN sealed; CREATE TABLE ui_audit (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user TEXT NOT NULL,
 		action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT ''); PRAGMA user_version = 11`)
 	_ = w.Close()
 	w, err = Open(path, Options{}) // migrates again

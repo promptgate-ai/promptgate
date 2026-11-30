@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Request content in the log is encrypted. With `logging.bodies: true`,
+  every request as the provider got it and its answer are compressed
+  and sealed with AES-256-GCM before they are written, keyed from the
+  secret key — a copy of `promptgate.db` reveals none of it. The web UI
+  and `promptgate replay` decrypt it; numbers stay readable, so stats
+  and budgets are as fast as before. Request log schema v18
+  ([encrypted request content](docs/configuration.md#encrypted-request-content)).
+
 ### Changed
 
 - The BSL Additional Use Grant also names central configuration and

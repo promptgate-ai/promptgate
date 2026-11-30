@@ -6,7 +6,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -16,45 +15,6 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/ops"
 )
-
-// Options tunes the writer.
-type Options struct {
-	QueueSize  int           // events buffered before new ones are dropped
-	BatchSize  int           // rows per transaction
-	FlushEvery time.Duration // max delay before a partial batch is written
-	Retention  time.Duration // rows older than this are pruned (0 keeps all)
-	// StatsRetention is the same for the per-minute rollups (0 keeps all).
-	StatsRetention time.Duration
-	// Location sets where per-user days start (budgets.timezone); UTC
-	// when nil.
-	Location *time.Location
-	// Cost prices an event; ok is false when the model has no price.
-	Cost func(event.Event) (usd float64, ok bool)
-	Log  *slog.Logger
-	// Events hears of dropped entries; may be nil.
-	Events *ops.Bus
-}
-
-func (o *Options) defaults() {
-	if o.QueueSize <= 0 {
-		o.QueueSize = 65536
-	}
-	if o.BatchSize <= 0 {
-		o.BatchSize = 512
-	}
-	if o.FlushEvery <= 0 {
-		o.FlushEvery = 100 * time.Millisecond
-	}
-	if o.Location == nil {
-		o.Location = time.UTC
-	}
-	if o.Cost == nil {
-		o.Cost = func(event.Event) (float64, bool) { return 0, false }
-	}
-	if o.Log == nil {
-		o.Log = slog.New(slog.DiscardHandler)
-	}
-}
 
 // Writer is the single owner of the database's write side.
 type Writer struct {
@@ -71,6 +31,7 @@ type Writer struct {
 	apiAgg     *rollups // API Gateway minutes
 	users      userDays // per batch
 	days       *days    // per batch
+	sealing    *sealing // nil without a sealer
 	done       chan struct{}
 	once       sync.Once
 }
@@ -91,6 +52,9 @@ func Open(path string, opts Options) (*Writer, error) {
 		return nil, err
 	}
 	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups("rollups"), mcpAgg: newRollups("mcp_rollups"), apiAgg: newRollups("api_rollups"), users: userDays{}, days: newDays()}
+	if opts.Sealer != nil {
+		w.sealing = newSealing(opts.Sealer, opts.QueueSize, w.enqueue)
+	}
 	go w.loop()
 	return w, nil
 }
@@ -98,6 +62,18 @@ func Open(path string, opts Options) (*Writer, error) {
 // Observe enqueues an event; it never blocks. When the queue is full the
 // event is dropped and counted — request latency always wins.
 func (w *Writer) Observe(e event.Event) {
+	if w.sealing != nil && hasBodies(e) {
+		select {
+		case w.sealing.in <- e:
+		default:
+			w.dropped.Add(1)
+		}
+		return
+	}
+	w.enqueue(e)
+}
+
+func (w *Writer) enqueue(e event.Event) {
 	select {
 	case w.queue <- e:
 	default:
@@ -111,7 +87,12 @@ func (w *Writer) Written() int64 { return w.written.Load() }
 
 // Close flushes everything queued and closes the database.
 func (w *Writer) Close() error {
-	w.once.Do(func() { close(w.queue) })
+	w.once.Do(func() {
+		if w.sealing != nil {
+			w.sealing.close() // its goroutines still enqueue
+		}
+		close(w.queue)
+	})
 	<-w.done
 	return w.db.Close()
 }

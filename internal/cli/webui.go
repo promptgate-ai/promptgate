@@ -48,7 +48,8 @@ type uiEdit struct {
 	Reload func(context.Context) error
 	MCP    ui.MCPPanel
 	OAuth  *oauth.Manager
-	Audit  *audit.Log // set whenever the request log is on
+	Audit  *audit.Log   // set whenever the request log is on
+	Sealer store.Sealer // opens request content in the log
 }
 
 // checkConfig loads the config as it would be with files changed — the
@@ -89,6 +90,7 @@ func prepareUI(ctx context.Context, cfg *config.Config, storePath string, srv *s
 		w.close()
 		return nil, fmt.Errorf("web UI: %w", err)
 	}
+	w.requests.SetSealer(edit.Sealer)
 	if w.password, err = ui.EnsureAdmin(ctx, acc, edit.Audit); err != nil {
 		w.close()
 		return nil, fmt.Errorf("web UI: %w", err)

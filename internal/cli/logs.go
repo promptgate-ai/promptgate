@@ -27,6 +27,12 @@ var followInterval = 500 * time.Millisecond
 // openLog opens the request log of the effective config, which it also
 // returns.
 func (a *App) openLog() (*store.Reader, *config.Config, error) {
+	return a.openLogWith(false)
+}
+
+// openLogWith opens the log; keyed also opens encrypted request content
+// (replay), which needs the secret key.
+func (a *App) openLogWith(keyed bool) (*store.Reader, *config.Config, error) {
 	l, err := a.load()
 	if err != nil {
 		return nil, nil, err
@@ -39,7 +45,16 @@ func (a *App) openLog() (*store.Reader, *config.Config, error) {
 		return nil, nil, errors.New("the request log is disabled (logging.store: off)")
 	}
 	r, err := store.OpenReader(path)
-	return r, l.cfg, err
+	if err != nil || !keyed {
+		return r, l.cfg, err
+	}
+	sealer, err := a.logSealer(l.path)
+	if err != nil {
+		r.Close()
+		return nil, nil, err
+	}
+	r.SetSealer(sealer)
+	return r, l.cfg, nil
 }
 
 // loggedUser is how the log stores id: as is, or hashed with

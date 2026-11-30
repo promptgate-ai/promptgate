@@ -32,7 +32,7 @@ func newReplayCommand(app *App) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("request id must be a number, got %q", args[0])
 			}
-			r, cfg, err := app.openLog()
+			r, cfg, err := app.openLogWith(true)
 			if err != nil {
 				return err
 			}

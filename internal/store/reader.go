@@ -73,7 +73,14 @@ type Filter struct {
 }
 
 // Reader opens the log read-only; it never interferes with the writer.
-type Reader struct{ db *sql.DB }
+type Reader struct {
+	db     *sql.DB
+	sealer Sealer // opens encrypted bodies; nil reads rows only
+}
+
+// SetSealer gives r the key for encrypted bodies (Get); call it before
+// r is shared.
+func (r *Reader) SetSealer(s Sealer) { r.sealer = s }
 
 // OpenReader opens an existing log.
 func OpenReader(path string) (*Reader, error) {

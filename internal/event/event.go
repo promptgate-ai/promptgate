@@ -90,6 +90,9 @@ type Extra struct {
 	// request as the provider got it (after guardrails) and its answer
 	// as sent, each cut at MaxBody bytes.
 	RequestBody, ResponseBody []byte
+	// BodiesSealed is set by the request log once it has compressed and
+	// encrypted the bodies; they are then opaque.
+	BodiesSealed bool
 }
 
 // Ext returns e's Extra for writing, creating it on first use.

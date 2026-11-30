@@ -22,6 +22,7 @@ type logDetail struct {
 	Guard, Fallback    string
 	Request, Response  string
 	HasBodies, Logging bool // the row has bodies; logging.bodies is on now
+	Sealed             bool // the bodies are encrypted with another key
 }
 
 type link struct{ Label, Href string }
@@ -37,7 +38,8 @@ func (u *UI) logDetail(w http.ResponseWriter, r *http.Request, s *session) {
 		u.notFound(w, r, s)
 		return
 	}
-	if err != nil {
+	sealed := errors.Is(err, store.ErrSealed) // the row still shows
+	if err != nil && !sealed {
 		u.fail(w, "log entry", err)
 		return
 	}
@@ -45,7 +47,7 @@ func (u *UI) logDetail(w http.ResponseWriter, r *http.Request, s *session) {
 	loc, _ := snap.Config.Budgets.Location() // validated on load
 	v := viewRow(row, loc, u.now())
 	d := logDetail{Row: v, Guard: row.Guard, Fallback: row.Fallback, HasBodies: req != nil || resp != nil,
-		Logging: snap.Config.Logging.Bodies, Request: pretty(req), Response: pretty(resp)}
+		Logging: snap.Config.Logging.Bodies, Sealed: sealed, Request: pretty(req), Response: pretty(resp)}
 	yes := map[bool]string{true: "yes", false: "no"}
 	d.Facts = [][2]string{
 		{"Time", v.Date}, {"Route", row.Route}, {"Status", v.Status},

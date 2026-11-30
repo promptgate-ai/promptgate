@@ -53,8 +53,16 @@ func TestEndpointHistoryAndDiff(t *testing.T) {
 func TestReplay(t *testing.T) {
 	h := newHarness(t, nil)
 	addr, stop := gateway(t, h, "logging: { bodies: true }\n")
-	post(t, addr, `{"model":"mock-1","messages":[{"role":"user","content":"hi"}]}`)
+	post(t, addr, `{"model":"mock-1","messages":[{"role":"user","content":"hi ZEBRA-4471"}]}`)
 	stop()
+	// The request content is encrypted in the log; replay still reads it.
+	l, _ := h.app.load()
+	db, _ := h.app.logPath(l.cfg)
+	for _, f := range []string{db, db + "-wal"} {
+		if raw, err := os.ReadFile(f); err == nil && strings.Contains(string(raw), "ZEBRA-4471") {
+			t.Fatalf("%s holds the request content in plain text", f)
+		}
+	}
 	h.run("logs", "--json", "-n", "1")
 	var row jsonRow
 	if err := json.Unmarshal(h.out.Bytes(), &row); err != nil || row.ID == 0 {

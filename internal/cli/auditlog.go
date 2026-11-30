@@ -15,6 +15,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/secretbox"
+	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
 // secretDir is where the secret key file lives: next to the config.
@@ -43,6 +44,17 @@ func (a *App) boxLoader(configPath, what string) func() (*secretbox.Box, error) 
 		}
 		return box, nil
 	}
+}
+
+// logSealer is the key for request content in the log: a sub-key of
+// the secret key, so it is never the key of OAuth tokens or the audit
+// chain.
+func (a *App) logSealer(configPath string) (store.Sealer, error) {
+	box, err := a.boxLoader(configPath, "request log")()
+	if err != nil {
+		return nil, err
+	}
+	return secretbox.New(box.Derive("request log v1"))
 }
 
 // openAudit opens the audit trail in the request log at logPath.
