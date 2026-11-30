@@ -58,6 +58,13 @@ type Detector interface {
 	Detect(text string, emit func(Match))
 }
 
+// Suspector is a Detector of answers that can tell cheaply whether text
+// might turn into a finding once more of it arrives — so a stream is
+// held back only when that is worth it.
+type Suspector interface {
+	Suspect(text string) bool
+}
+
 // Transformer rewrites content before detectors read it, to save
 // tokens: it returns the new text and what each of its rules removed.
 // It runs on message content, not attachments, and must be
@@ -129,6 +136,10 @@ type Spec struct {
 	// Lists lets the `lists` setting fill settings from files and URLs;
 	// nil: the guard takes none.
 	Lists *ListSpec
+	// Answers marks a guard that reads what the model answers instead
+	// of the request (its Detector sees answer text and tool-call
+	// arguments; see Set.Answers).
+	Answers bool
 }
 
 var (

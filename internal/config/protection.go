@@ -53,17 +53,20 @@ var protectionGuards = map[Protection]string{
   pii: { action: redact }                # e-mail, phone, IBAN, card, SSN, IP → [[EMAIL_001]], restored in answers
   prompt_injection: {}                   # "ignore previous instructions" … in your prompts: 422
   token_saver: {}                        # trim tool output: escape codes, repeats, huge logs
+  commands: {}                           # model answers with download-and-run commands: 422
 `,
 	ProtectStrict: `  secrets: {}                            # API keys, tokens, private keys: 422
   pii: { action: mask }                  # e-mail, phone, IBAN, card, SSN, IP → [EMAIL] …
   prompt_injection: { roles: [user, tool] }   # also in web pages and files the agent reads: 422
   attachments: { unreadable: block }     # files the guardrails can't read
   token_saver: {}                        # trim tool output: escape codes, repeats, huge logs
+  commands: {}                           # model answers with download-and-run commands: 422
 `,
 	ProtectLog: `  secrets: { action: log }               # record findings, change nothing
   pii: { action: log }
   prompt_injection: { action: log }
   token_saver: { action: log }           # report what trimming would save
+  commands: { action: log }
 `,
 }
 
@@ -80,6 +83,7 @@ var PickGuards = []PickGuard{
 	{"prompt_injection", "takeover attempts in your prompts — 422", "  prompt_injection: {}                   # \"ignore previous instructions\" … in your prompts: 422\n", true},
 	{"token_saver", "trims tool output: escape codes, repeats, huge logs", "  token_saver: {}                        # trim tool output: escape codes, repeats, huge logs\n", true},
 	{"attachments", "refuse files the guardrails can't read", "  attachments: { unreadable: block }     # files the guardrails can't read\n", false},
+	{"commands", "refuse model answers that download and run code — 422", "  commands: {}                           # model answers with download-and-run commands: 422\n", true},
 }
 
 // GuardrailsYAMLFor renders the guardrails: block for guards picked one

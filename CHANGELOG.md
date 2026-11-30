@@ -48,6 +48,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slowing a request. PromptGate's own encoder — no OpenTelemetry SDK — checked
   against the OpenTelemetry Collector (`scripts/otlp-collector.sh`)
   ([telemetry](docs/telemetry.md)).
+- `commands` guard: reads what the model *answers* — text and tool
+  calls in OpenAI Chat, Responses (Codex), Completions and Anthropic
+  Messages (Claude Code), buffered and streamed — for commands that
+  download and run code, write a program to Temp and start it, encoded
+  or hidden PowerShell, reverse shells, Defender exclusions, autostart
+  entries and abused Windows tools, also obfuscated. `block` answers 422
+  in the client's format before the agent sees anything; a stream is
+  held only until its first 160 bytes are checked (1 KB when they hold a
+  word a command starts with, to its end once it calls a tool), so
+  ordinary answers flow almost at once. On in `recommended` and
+  `strict`; `allow` lets trusted installers through. Prompted by
+  poisoned GGUF models whose chat template made every reply start with
+  a PowerShell command ([agent safety](docs/agent-safety.md),
+  [commands in answers](docs/guard-commands.md)).
+- `promptgate model check <file.gguf>`: reads a GGUF file's header
+  without running it and reports data after the last tensor (where that
+  campaign hid a Windows stealer) and chat templates with commands, URLs
+  or base64; exit 1 when something is found.
 - MCP control tools describe their answers (`outputSchema`); a test
   checks every answer against it.
 - `promptgate logs show <id>`: one request with what the provider got

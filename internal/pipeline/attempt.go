@@ -25,7 +25,12 @@ import (
 func (h *Engine) forward(x *exchange) {
 	// Redacted values go back into the answer, whichever provider and
 	// format it comes from.
-	w := restore.NewWriter(x.w, x.vault)
+	client := http.ResponseWriter(x.w)
+	ag := x.answerGuardFor(x.w)
+	if ag != nil {
+		client = ag // outermost: it sees what the client would
+	}
+	w := restore.NewWriter(client, x.vault)
 	if x.sess != nil || x.cached != "" || x.snap.Config.Logging.Bodies {
 		// Below the restore writer: sessions and the cache keep the
 		// answer as the provider sent it, redacted values still redacted.
@@ -79,6 +84,7 @@ func (h *Engine) forward(x *exchange) {
 			if x.snap.Config.Logging.Bodies {
 				x.ev.Ext().RequestBody, x.ev.Ext().ResponseBody = event.Clip(t.Body), event.Clip(x.tee.buf.Bytes())
 			}
+			x.answered(ag)
 			x.checkOutput()
 			h.emit(x)
 			return

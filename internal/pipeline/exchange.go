@@ -43,6 +43,8 @@ type exchange struct {
 	canonErr error
 	// vault holds what guardrails redacted; answers get it back.
 	vault *guard.Vault
+	// answers are the guards that read the model's answer; nil: none.
+	answers *guard.AnswerCheck
 	// ep is the AI Gateway endpoint the request is for, if any; capture
 	// holds its answer while it is checked against the output_schema.
 	ep      *endpoint.Endpoint

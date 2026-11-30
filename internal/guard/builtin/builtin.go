@@ -49,6 +49,8 @@ func init() {
 	guard.Register(guard.Spec{Name: "pii_contextual", Order: orderPII + 1,
 		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newContextual})
+	guard.Register(guard.Spec{Name: "commands", Order: orderPolicy, Answers: true,
+		Actions: []guard.Action{guard.Block, guard.Log}, New: newCommands})
 	guard.Register(guard.Spec{Name: "pii", Order: orderPII,
 		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log}, New: newPII,
 		Lists: &guard.ListSpec{Into: []string{"allow"}}})

@@ -5,6 +5,8 @@
 package cli
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 
@@ -99,6 +101,7 @@ func NewRootCommand(app *App) *cobra.Command {
 		newAnomaliesCommand(app),
 		newListsCommand(app),
 		newLogsCommand(app),
+		newModelCommand(app),
 		newStatsCommand(app),
 		newBudgetsCommand(app),
 		newUpdateCommand(app),
@@ -147,8 +150,19 @@ func Execute(app *App, args []string) int {
 	root := NewRootCommand(app)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
+		var code exitCode
+		if errors.As(err, &code) {
+			return int(code) // the command already said why
+		}
 		_, _ = io.WriteString(app.Err, "promptgate: "+err.Error()+"\n")
 		return 1
 	}
 	return 0
 }
+
+// exitCode ends a command with that exit status and no further message,
+// for commands whose status carries meaning (model check: 1 found, 2
+// unreadable).
+type exitCode int
+
+func (c exitCode) Error() string { return fmt.Sprintf("exit status %d", int(c)) }

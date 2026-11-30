@@ -97,7 +97,7 @@ func TestWizardEnvKeyAndDefaults(t *testing.T) {
 	if cfg.DefaultProvider != "openai" || cfg.Providers["openai"].APIKey != "sk-env" || cfg.Server.Listen != config.DefaultListen {
 		t.Errorf("config = %+v", cfg.Providers["openai"])
 	}
-	if g := guardActions(cfg); g != "pii:redact prompt_injection:- secrets:mask token_saver:-" {
+	if g := guardActions(cfg); g != "commands:- pii:redact prompt_injection:- secrets:mask token_saver:-" {
 		t.Errorf("recommended guardrails = %s", g)
 	}
 	if b, ok := cfg.Budgets.Keys["*"]; !ok || b.DailyUSD != 20 {
@@ -120,7 +120,7 @@ func TestWizardSkipsKeyWithoutServerKey(t *testing.T) {
 		!strings.Contains(h.out.String(), `Created key "default"`) {
 		t.Fatalf("ollama: code=%d\n%s", code, h.out)
 	}
-	if cfg := loadWritten(t, h); guardActions(cfg) != "pii:log prompt_injection:log secrets:log token_saver:log" || len(cfg.Budgets.Keys) != 0 {
+	if cfg := loadWritten(t, h); guardActions(cfg) != "commands:log pii:log prompt_injection:log secrets:log token_saver:log" || len(cfg.Budgets.Keys) != 0 {
 		t.Errorf("log level / budget 0: %s %+v", guardActions(cfg), cfg.Budgets.Keys)
 	}
 }

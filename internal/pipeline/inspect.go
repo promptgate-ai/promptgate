@@ -34,6 +34,7 @@ func inspect(h *Engine, x *exchange) *rejection {
 	if set == nil {
 		return nil
 	}
+	x.answers = set.Answers()
 	req := &guard.Request{Key: x.ev.Key, Alias: alias, Time: x.start, IP: clientip.From(x.r, x.snap.TrustedProxies),
 		Ctx: x.r.Context(), LLM: guardLLM{h.fwd, x.snap.Providers}}
 	res, err := set.Inspect(x.body, req)

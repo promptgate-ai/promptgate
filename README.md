@@ -33,7 +33,7 @@ promptgate mcp setup claude-code --write                     # MCP: tools throug
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [operations](docs/operations.md) · [metrics](docs/metrics.md) · [telemetry](docs/telemetry.md) · [events](docs/events.md) · [webhooks](docs/webhooks.md) · [audit trail](docs/audit.md) · [Management API](docs/management-api.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [agent safety](docs/agent-safety.md) · [operations](docs/operations.md) · [metrics](docs/metrics.md) · [telemetry](docs/telemetry.md) · [events](docs/events.md) · [webhooks](docs/webhooks.md) · [audit trail](docs/audit.md) · [Management API](docs/management-api.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -79,6 +79,13 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   ([guardrails](docs/guardrails.md)).
   Keys can be limited to networks and office hours
   ([access rules](docs/guard-access.md)).
+- **Agent safety** — coding agents run what a model writes. The
+  `commands` guard reads every answer — text and tool calls, streamed
+  or not — and refuses one with a command that downloads and runs code,
+  hides PowerShell or sets up autostart, before the agent sees it: the
+  attack of poisoned models whose chat template starts every reply with
+  a malware unpacker. `promptgate model check` finds such models before
+  you run them ([agent safety](docs/agent-safety.md)).
 - **Token saver** — trims agent tool results (escape codes, repeated
   output, oversized logs) before they are billed, without breaking
   prompt caching ([token saver](docs/guard-token-saver.md)).

@@ -20,6 +20,7 @@ find, or just record it.
 | `pii_contextual` | names, postal addresses, dates of birth and kinds you describe — found by a model you choose | `mask`, user content | [details](guard-pii-contextual.md) |
 | `token_saver` | trims tool results — escape codes, whitespace, repeated output, optional size cap | `apply`, tool results | [details](guard-token-saver.md) |
 | `attachments` | reads files in requests (text, docx, xlsx, pptx, pdf) for every guard above, or refuses them | `log`, all roles | [below](#attachments) |
+| `commands` | reads the model's **answer** for commands that download and run code — what a poisoned model slips in for a coding agent ([agent safety](agent-safety.md)) | `block`, answers | [details](guard-commands.md) |
 
 For all of them:
 
@@ -79,9 +80,9 @@ can then tune guard by guard:
 
 | level | secrets | personal data | prompt injection | also |
 |---|---|---|---|---|
-| `recommended` | mask | redact (restored in answers) | block, in your prompts | token saver |
-| `strict` | block | mask | block, in tool results too | token saver, unreadable files refused |
-| `log` | log | log | log | token saver as a dry run |
+| `recommended` | mask | redact (restored in answers) | block, in your prompts | token saver; commands in answers blocked |
+| `strict` | block | mask | block, in tool results too | token saver, unreadable files refused, commands in answers blocked |
+| `log` | log | log | log | token saver and commands as a dry run |
 | `off` | — | — | — | |
 
 `recommended` masks secrets instead of refusing the request. A coding

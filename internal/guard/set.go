@@ -19,17 +19,18 @@ type SizeChecker interface {
 
 // Guard is one configured guard.
 type Guard struct {
-	Name   string
-	Action Action
-	order  int
-	det    Detector
-	pre    Prechecker
-	size   SizeChecker
-	roles  map[string]bool // content roles the detector reads
-	tr     Transformer
-	prep   Preparer
-	status int           // block status; 0: the default
-	attach *attachPolicy // the attachments rule
+	Name    string
+	Action  Action
+	order   int
+	det     Detector
+	pre     Prechecker
+	size    SizeChecker
+	roles   map[string]bool // content roles the detector reads
+	tr      Transformer
+	prep    Preparer
+	status  int           // block status; 0: the default
+	attach  *attachPolicy // the attachments rule
+	answers bool          // reads answers, not requests
 }
 
 // Set is the guards that apply to one scope, in order. A nil Set
@@ -43,6 +44,8 @@ type Set struct {
 	attach      *attachPolicy // nil: attachments are skipped
 	attachGuard Guard         // reports attachment findings
 	attachRoles map[string]bool
+
+	answers []Guard // guards that read the model's answer
 }
 
 // Build configures the guards named in rules.
@@ -67,6 +70,10 @@ func Build(rules config.GuardRules) (*Set, error) {
 			}
 			continue
 		}
+		if on && g.answers {
+			s.answers = append(s.answers, g)
+			continue
+		}
 		if on {
 			s.guards = append(s.guards, g)
 			s.content = s.content || g.det != nil || g.size != nil || g.tr != nil || g.prep != nil
@@ -87,7 +94,7 @@ func Build(rules config.GuardRules) (*Set, error) {
 	if s.attach != nil {
 		s.content = true
 	}
-	if len(s.guards) == 0 && s.attach == nil {
+	if len(s.guards) == 0 && s.attach == nil && len(s.answers) == 0 {
 		return nil, nil
 	}
 	return s, nil
@@ -131,7 +138,7 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	if err != nil {
 		return Guard{}, false, err
 	}
-	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, status: spec.Status}
+	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, status: spec.Status, answers: spec.Answers}
 	if ap, ok := impl.(*attachPolicy); ok {
 		g.attach = ap
 		return g, on, nil
