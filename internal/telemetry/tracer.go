@@ -53,9 +53,14 @@ func New(cfg config.Telemetry, cost func(event.Event) (float64, bool), log *slog
 	return t
 }
 
-// Observe queues a finished request for its span; it never blocks.
+// Observe queues a finished request for its spans; it never blocks. A
+// request with a trace context follows the sampling decision made when
+// it started (the caller's, or sample); one without is sampled here.
 func (t *Tracer) Observe(e event.Event) {
-	if t.sample < 1 && rand.Float64() >= t.sample {
+	switch {
+	case e.Trace != nil && !e.Trace.Sampled:
+		return
+	case e.Trace == nil && t.sample < 1 && rand.Float64() >= t.sample:
 		return
 	}
 	select {
@@ -86,7 +91,11 @@ func (t *Tracer) Close(timeout time.Duration) {
 func (t *Tracer) loop() {
 	defer close(t.done)
 	for e := range t.events {
-		t.exp.Span(t.span(e))
+		s := t.span(e)
+		t.exp.Span(s)
+		for _, a := range e.Extras().Attempts {
+			t.exp.Span(attemptSpan(s, a))
+		}
 	}
 }
 

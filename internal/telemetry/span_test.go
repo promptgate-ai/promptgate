@@ -13,6 +13,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/otlp"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 func attrs(s otlp.Span) map[string]string {
@@ -77,5 +78,36 @@ func TestSampling(t *testing.T) {
 	tr.Close(10 * time.Millisecond)
 	if st := tr.Stats(); st.Sent+st.Failed+st.Dropped != 0 {
 		t.Errorf("sample 0 exported something: %+v", st)
+	}
+}
+
+// TestSpansFollowTheTrace: the request's span takes the ids of its trace
+// context, and every provider call is a client span below it.
+func TestSpansFollowTheTrace(t *testing.T) {
+	tr := &Tracer{cost: func(event.Event) (float64, bool) { return 0, false }}
+	tc := &tracectx.Context{Trace: [16]byte{9}, Span: [8]byte{1}, Parent: [8]byte{7}, Sampled: true, State: "a=b"}
+	at := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	e := event.Event{Time: at, Duration: 3 * time.Second, Route: "/v1/chat/completions", Model: "smart", Status: 200, Trace: tc,
+		Extra: &event.Extra{Attempts: []event.Attempt{
+			{Span: [8]byte{2}, Provider: "anthropic", Model: "claude", Start: at, Duration: time.Second, Status: 529, Failure: "529"},
+			{Span: [8]byte{3}, Provider: "openai", Model: "gpt-4o", Start: at.Add(time.Second), Duration: 2 * time.Second, Status: 200}}}}
+	s := tr.span(e)
+	if s.Trace != otlp.TraceID(tc.Trace) || s.ID != otlp.SpanID(tc.Span) || s.Parent != otlp.SpanID(tc.Parent) || s.TraceState != "a=b" {
+		t.Fatalf("server span %+v", s)
+	}
+	failed, served := attemptSpan(s, e.Extra.Attempts[0]), attemptSpan(s, e.Extra.Attempts[1])
+	if failed.Parent != s.ID || failed.Trace != s.Trace || failed.Kind != otlp.KindClient || failed.Status != otlp.StatusError ||
+		failed.Name != "chat claude" || attrs(failed)["error.type"] != "529" || !failed.End.Equal(at.Add(time.Second)) {
+		t.Errorf("failed attempt %+v", failed)
+	}
+	if served.Status != otlp.StatusUnset || attrs(served)["gen_ai.provider.name"] != "openai" || served.ID != otlp.SpanID([8]byte{3}) {
+		t.Errorf("served attempt %+v", served)
+	}
+
+	// Not sampled at the start: nothing is queued.
+	q := &Tracer{events: make(chan event.Event, 1), sample: 1}
+	q.Observe(event.Event{Trace: &tracectx.Context{Sampled: false}})
+	if len(q.events) != 0 {
+		t.Error("an unsampled trace was queued")
 	}
 }

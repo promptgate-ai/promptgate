@@ -53,6 +53,9 @@ type Target struct {
 	// headers of the client's SDK (anthropic-*, openai-*) are not
 	// forwarded, and OnResponse is not called.
 	Rewrite func(status int, h http.Header, w http.ResponseWriter) io.WriteCloser
+	// Traceparent and Tracestate, when set, replace the client's: the
+	// upstream call is a span of PromptGate's trace.
+	Traceparent, Tracestate string
 }
 
 // Result describes a forwarded exchange, for logging and metrics.
@@ -106,6 +109,13 @@ func (f *Forwarder) Forward(w http.ResponseWriter, r *http.Request, t Target) (R
 		}
 	}
 	setAuth(out.Header, t.Auth, t.APIKey)
+	if t.Traceparent != "" {
+		out.Header.Set("traceparent", t.Traceparent)
+		out.Header.Del("tracestate")
+		if t.Tracestate != "" {
+			out.Header.Set("tracestate", t.Tracestate)
+		}
+	}
 	out.ContentLength = int64(len(t.Body))
 
 	res, err := f.pool.Client(u.Scheme + "://" + u.Host).Do(out)

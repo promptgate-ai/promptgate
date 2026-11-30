@@ -18,6 +18,9 @@ import (
 func (t *Tracer) span(e event.Event) otlp.Span {
 	tid, sid := newIDs()
 	s := otlp.Span{Trace: tid, ID: sid, Kind: otlp.KindServer, Start: e.Time, End: e.Time.Add(e.Duration)}
+	if c := e.Trace; c != nil {
+		s.Trace, s.ID, s.Parent, s.TraceState = c.Trace, c.Span, c.Parent, c.State
+	}
 	add := func(a ...otlp.Attr) { s.Attrs = append(s.Attrs, a...) }
 	switch e.Surface {
 	case event.SurfaceMCP:
@@ -115,4 +118,25 @@ func errorType(e event.Event) string {
 		return strconv.Itoa(e.Status)
 	}
 	return "_OTHER"
+}
+
+// attemptSpan is the client span of one call to a provider, a child of
+// the request's span. A call that didn't serve — a status a fallback
+// replaced, no answer at all — is an error span, as client spans are.
+func attemptSpan(parent otlp.Span, a event.Attempt) otlp.Span {
+	s := otlp.Span{Trace: parent.Trace, ID: a.Span, Parent: parent.ID, TraceState: parent.TraceState,
+		Kind: otlp.KindClient, Start: a.Start, End: a.Start.Add(a.Duration), Name: strings.TrimSpace("chat " + a.Model),
+		Attrs: []otlp.Attr{otlp.Str("gen_ai.provider.name", a.Provider), otlp.Str("gen_ai.request.model", a.Model)}}
+	if a.Status != 0 {
+		s.Attrs = append(s.Attrs, otlp.Int("http.response.status_code", int64(a.Status)))
+	}
+	switch {
+	case a.Failure != "":
+		s.Attrs = append(s.Attrs, otlp.Str("error.type", a.Failure))
+		s.Status, s.Message = otlp.StatusError, a.Provider+" "+a.Failure
+	case a.Status >= 400:
+		s.Attrs = append(s.Attrs, otlp.Str("error.type", strconv.Itoa(a.Status)))
+		s.Status = otlp.StatusError
+	}
+	return s
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/event"
 	"github.com/promptgate-ai/promptgate/internal/jsonsniff"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 // call is what the request log learns about one request on its way.
@@ -36,6 +37,11 @@ func (g *Gateway) record(rq *req, m *mcp.Message, c *call, resp *mcp.Message, st
 		Surface: event.SurfaceMCP, Status: c.status, Duration: time.Since(start), Guard: c.guard, Saved: c.saved, DrySaved: c.drySaved}
 	if e.Model == "" {
 		e.Model = m.Method
+	}
+	if rq.trace != nil { // its own span: a legacy batch shares the POST's context
+		tc := *rq.trace
+		tc.Span = tracectx.NewSpanID()
+		e.Trace = &tc
 	}
 	if resp.Kind() == mcp.KindError {
 		e.Err = errors.New(resp.Error.Message)

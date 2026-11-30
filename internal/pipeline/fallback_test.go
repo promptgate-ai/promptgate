@@ -41,6 +41,7 @@ func newChain(t *testing.T, mutate func(*config.Config), opts ...Option) *chain 
 			b, _ := io.ReadAll(r.Body)
 			c.mu.Lock()
 			c.got[name], c.status[name+"#hits"] = string(b), c.status[name+"#hits"]+1
+			c.got[name+"#traceparent"] = r.Header.Get("traceparent")
 			code := c.status[name]
 			c.mu.Unlock()
 			if code == 0 {

@@ -15,6 +15,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/mcp"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 // req is one agent request as the gateway handles it.
@@ -28,6 +29,8 @@ type req struct {
 	era                     mcp.Era
 	sess                    *session // legacy only
 	notify                  func(*mcp.Message)
+	// trace is the POST's place in a trace; nil while telemetry is off.
+	trace *tracectx.Context
 }
 
 // post handles one POST body: a message or a legacy batch.

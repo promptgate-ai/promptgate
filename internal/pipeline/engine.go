@@ -16,6 +16,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/session"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 // StatusClientClosed marks requests the client abandoned before the
@@ -71,6 +72,9 @@ func (h *Engine) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	start := time.Now()
 	x := &exchange{w: w, r: r, rt: rt, snap: h.current(), start: start,
 		ev: event.Event{Time: start, Route: rt.logPath}}
+	if t := x.snap.Config.Telemetry; t.On() {
+		x.ev.Trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
+	}
 	x.cands, x.taken = x.candBuf[:0], x.takenBuf[:0]
 	for _, st := range h.stages {
 		if rej := st(h, x); rej != nil {

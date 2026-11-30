@@ -11,10 +11,12 @@ for them show PromptGate's traffic without mapping.
 | feature | does | |
 |---|---|---|
 | a span per request | model requests, MCP calls and API Gateway calls, with duration, status and the request's facts | [attributes](#what-a-span-carries) |
+| one trace end to end | joins the caller's trace (W3C `traceparent`) and passes it on to providers and APIs | [trace context](#trace-context) |
+| a span per provider call | every attempt, the ones a fallback replaced too, with why it didn't serve | [trace context](#trace-context) |
 | GenAI conventions | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.*` | [attributes](#what-a-span-carries) |
 | PromptGate's own facts | cost, key, end user, endpoint, fallback, cache hit, guardrail findings (as a span event) | [attributes](#what-a-span-carries) |
 | errors | 5xx answers are error spans with the reason; 4xx carry `error.type` | [status](#status) |
-| sampling | trace a share of requests | `telemetry.otlp.traces.sample` |
+| sampling | trace a share of requests; a caller's decision wins | `telemetry.otlp.traces.sample` |
 | protobuf or JSON | OTLP/HTTP with gzip; protobuf by default | `telemetry.otlp.protocol` |
 | headers | a backend's API key, from the environment | `telemetry.otlp.headers` |
 | off the request path | spans are built and sent in batches in the background, retried on 429/5xx; nothing waits for the collector | [delivery](#delivery) |
@@ -38,10 +40,12 @@ on restart. The start banner shows where traces go.
 
 ## What a span carries
 
-Every span is a server span named like the operation (`chat gpt-5`,
-`tools/call search`, `POST stripe`), from the request's start to its last
-byte, on a resource with `service.name`, `service.version` and
-`host.name`.
+The request's span is a server span named like the operation (`chat
+gpt-5`, `tools/call search`, `POST stripe`), from the request's start to
+its last byte, on a resource with `service.name`, `service.version` and
+`host.name`. Provider calls below it are client spans with
+`gen_ai.provider.name`, `gen_ai.request.model`,
+`http.response.status_code` and, when they didn't serve, `error.type`.
 
 | attribute | on | value |
 |---|---|---|
@@ -61,6 +65,30 @@ byte, on a resource with `service.name`, `service.version` and
 | `error.type` | 4xx and 5xx | the status code |
 
 No span holds a prompt, an answer, a provider key or a `pg_` key.
+
+## Trace context
+
+A request that comes with a W3C `traceparent` header becomes part of the
+caller's trace: PromptGate's span is a child of the caller's, and the
+caller's sampling decision wins over `traces.sample` (a sampled caller is
+always traced, an unsampled one never). Without the header a new trace
+starts.
+
+Every call to a provider is a client span below the request's span, and
+the provider gets its own `traceparent` (and the caller's `tracestate`),
+so a provider or proxy that traces too lands in the same trace. With a
+[fallback](routing.md), each attempt is its own span: the one that
+failed is an error span with `error.type` (`529`, `unreachable`), the
+one that answered isn't.
+
+| surface | joins the caller's trace | passes it on |
+|---|---|---|
+| model requests (agent proxy, AI Gateway) | yes | to the provider, one span per attempt |
+| API Gateway | yes | to the API, with PromptGate's span as parent |
+| MCP gateway | yes | not yet — local servers have no headers, and one POST may carry several messages |
+
+With telemetry off, PromptGate adds nothing: a client's `traceparent`
+reaches providers as it was sent.
 
 ### Status
 

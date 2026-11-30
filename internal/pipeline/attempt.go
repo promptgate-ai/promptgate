@@ -59,7 +59,9 @@ func (h *Engine) forward(x *exchange) {
 		offset := time.Since(x.start)
 		contacted = true
 		t.Retry = retry
+		span := x.traceAttempt(&t)
 		res, err := h.fwd.Forward(w, x.r, t)
+		x.recordAttempt(span, c, offset, res, err)
 		if rw, ok := w.(*restore.Writer); ok && res.Status != 0 && !errors.Is(err, proxy.ErrRetryable) {
 			err = errors.Join(err, rw.Close())
 		}

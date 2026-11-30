@@ -27,6 +27,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 // Options wire the gateway to the live config and the servers.
@@ -104,8 +105,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, nil, mcp.Errorf(mcp.CodeParseError, "parse error"), http.StatusBadRequest)
 		return
 	}
-	g.post(w, r, &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies),
-		cred: credential(r), remote: r.RemoteAddr, forwarded: r.Header.Get("X-Forwarded-For")}, body)
+	rq := &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies),
+		cred: credential(r), remote: r.RemoteAddr, forwarded: r.Header.Get("X-Forwarded-For")}
+	if t := snap.Config.Telemetry; t.On() {
+		rq.trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
+	}
+	g.post(w, r, rq, body)
 }
 
 // credential reads a pg_ key. MCP has no provider keys to pass through,

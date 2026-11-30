@@ -87,6 +87,13 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, c *call, targe
 		}
 		header.Set("Authorization", tok.Header())
 	}
+	if c.trace != nil { // the API's work belongs to PromptGate's span
+		header.Set("traceparent", c.trace.Header(c.trace.Span))
+		header.Del("tracestate")
+		if c.trace.State != "" {
+			header.Set("tracestate", c.trace.State)
+		}
+	}
 	client := g.clients.get(api, c.snap.Config.Security.SSRF, u)
 	send := func() (*http.Response, error) {
 		if replay != nil {

@@ -47,7 +47,15 @@ func TestTracesEndToEnd(t *testing.T) {
 	h := newHarness(t, map[string]string{"OTLP_TOKEN": "otel-token"})
 	addr, stop := gateway(t, h, "telemetry:\n  otlp:\n    endpoint: "+collector.URL+"\n    protocol: http/json\n"+
 		"    headers: { Authorization: \"Bearer ${OTLP_TOKEN}\" }\n")
-	post(t, addr, `{"model":"mock-1","messages":[{"role":"user","content":"hi"}]}`)
+	req, _ := http.NewRequest("POST", "http://"+addr+"/v1/chat/completions",
+		strings.NewReader(`{"model":"mock-1","messages":[{"role":"user","content":"hi"}]}`))
+	req.Header.Set("Authorization", "Bearer sk-client")
+	req.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+	if res, err := http.DefaultClient.Do(req); err != nil {
+		t.Fatal(err)
+	} else {
+		res.Body.Close()
+	}
 	post(t, addr, `{"model":"groq:nope","messages":[{"role":"user","content":"hi"}]}`)
 	if out := h.app.Out.(*syncBuffer).String(); !strings.Contains(out, "traces            "+collector.URL+" (http/json, 100% sampled)") {
 		t.Errorf("banner:\n%s", out)
@@ -55,13 +63,29 @@ func TestTracesEndToEnd(t *testing.T) {
 	stop() // flushes the exporter
 	mu.Lock()
 	defer mu.Unlock()
-	if len(spans) != 2 {
+	var server, client []map[string]any
+	for _, s := range spans {
+		if s["kind"] == 2.0 {
+			server = append(server, s)
+		} else {
+			client = append(client, s)
+		}
+	}
+	if len(server) != 2 || len(client) != 2 {
 		t.Fatalf("spans: %v", spans)
 	}
 	attrs := func(s map[string]any) string { b, _ := json.Marshal(s["attributes"]); return string(b) }
-	first := spans[0]
-	if first["name"] != "chat mock-1" || first["kind"] != 2.0 || len(first["traceId"].(string)) != 32 {
+	first := server[0]
+	if first["name"] != "chat mock-1" || first["traceId"] != "4bf92f3577b34da6a3ce929d0e0e4736" || first["parentSpanId"] != "00f067aa0ba902b7" {
 		t.Errorf("span: %v", first)
+	}
+	// The provider call is a client span below the request's.
+	var below bool
+	for _, c := range client {
+		below = below || c["parentSpanId"] == first["spanId"] && c["traceId"] == first["traceId"] && c["kind"] == 3.0
+	}
+	if !below {
+		t.Errorf("no client span below %v: %v", first["spanId"], client)
 	}
 	for _, want := range []string{`"key":"gen_ai.operation.name","value":{"stringValue":"chat"}`,
 		`"key":"gen_ai.request.model","value":{"stringValue":"mock-1"}`, `"key":"gen_ai.provider.name","value":{"stringValue":"openai"}`,

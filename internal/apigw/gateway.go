@@ -28,6 +28,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/ops"
 	"github.com/promptgate-ai/promptgate/internal/ratelimit"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 )
 
 // HeaderRequestID names every API Gateway answer.
@@ -90,6 +91,8 @@ type call struct {
 	// directions, and what the token saver removed.
 	guard           string
 	saved, drySaved int64
+	// trace is the call's place in a trace; nil while telemetry is off.
+	trace *tracectx.Context
 }
 
 // ServeHTTP answers <mount>/<api>/<path>.
@@ -102,6 +105,9 @@ func (g *Gateway) ServeAs(rw http.ResponseWriter, r *http.Request, as *auth.Key)
 func (g *Gateway) serve(rw http.ResponseWriter, r *http.Request, as *auth.Key) {
 	snap := g.opts.Snapshot()
 	c := &call{snap: snap, id: newRequestID(), start: time.Now()}
+	if t := snap.Config.Telemetry; t.On() {
+		c.trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
+	}
 	w := &recorder{ResponseWriter: rw}
 	defer g.record(c, w, r) // also when a cut-off answer panics
 	w.Header().Set(HeaderRequestID, c.id)

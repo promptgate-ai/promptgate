@@ -8,6 +8,7 @@ package event
 import (
 	"time"
 
+	"github.com/promptgate-ai/promptgate/internal/tracectx"
 	"github.com/promptgate-ai/promptgate/internal/usage"
 )
 
@@ -50,6 +51,20 @@ type Event struct {
 	// Tap holds the response's token usage. It is read lazily by sinks,
 	// off the request goroutine; nil when nothing was forwarded.
 	Tap *usage.Tap
+	// Trace is the request's place in a trace; nil while telemetry is
+	// off (its calls to providers are Extra.Attempts).
+	Trace *tracectx.Context
+}
+
+// Attempt is one call to an upstream: the one that answered, or one a
+// fallback replaced.
+type Attempt struct {
+	Span            [8]byte
+	Provider, Model string
+	Start           time.Time
+	Duration        time.Duration
+	Status          int    // 0 when it never answered
+	Failure         string // why it didn't serve: "529", "unreachable"; empty for the answer
 }
 
 // Surface tells model traffic from MCP and API Gateway traffic.
@@ -93,6 +108,9 @@ type Extra struct {
 	// BodiesSealed is set by the request log once it has compressed and
 	// encrypted the bodies; they are then opaque.
 	BodiesSealed bool
+	// Attempts are the calls to providers, for their child spans; kept
+	// only while the request is traced.
+	Attempts []Attempt
 }
 
 // Ext returns e's Extra for writing, creating it on first use.

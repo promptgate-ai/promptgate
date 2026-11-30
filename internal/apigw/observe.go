@@ -49,7 +49,7 @@ func (g *Gateway) record(c *call, w *recorder, r *http.Request) {
 	}
 	e := event.Event{Time: c.start, Route: c.rest, Model: r.Method, Surface: event.SurfaceAPI,
 		Status: w.status, Bytes: w.bytes, TTFB: c.ttfb, Duration: time.Since(c.start), Err: c.err,
-		Guard: c.guard, Saved: c.saved, DrySaved: c.drySaved}
+		Guard: c.guard, Saved: c.saved, DrySaved: c.drySaved, Trace: c.trace}
 	if c.api.URL != "" {
 		e.Provider = c.name
 	} else if c.name != "" {

@@ -36,9 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OTLP/HTTP (protobuf or JSON, gzipped) to a collector or any OTLP
   backend, with the GenAI conventions (`gen_ai.request.model`,
   `gen_ai.usage.*`), cost, key, end user, fallback and guardrail
-  findings; 5xx are error spans. Sampling, headers from the
-  environment; batched, retried and dropped rather than slowing a
-  request. PromptGate's own encoder — no OpenTelemetry SDK — checked
+  findings; 5xx are error spans. A request with a W3C `traceparent`
+  joins the caller's trace, and every provider call — each fallback
+  attempt too — is a client span whose `traceparent` the provider gets;
+  the API Gateway passes the trace on to its APIs. Sampling, headers
+  from the environment; batched, retried and dropped rather than
+  slowing a request. PromptGate's own encoder — no OpenTelemetry SDK — checked
   against the OpenTelemetry Collector (`scripts/otlp-collector.sh`)
   ([telemetry](docs/telemetry.md)).
 - MCP control tools describe their answers (`outputSchema`); a test
