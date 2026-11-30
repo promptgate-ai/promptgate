@@ -29,7 +29,7 @@ func TestAPITools(t *testing.T) {
 		strings.Contains(out, "billing-secret") || !strings.Contains(out, `"mount":"/api"`) {
 		t.Errorf("apis: %s", out)
 	}
-	if out, _ := e.call("oauth_connections", `{}`); !strings.Contains(out, `"Name":"gh"`) || strings.Contains(out, "gh-client-secret") {
+	if out, _ := e.call("oauth_connections", `{}`); !strings.Contains(out, `"name":"gh"`) || strings.Contains(out, "gh-client-secret") {
 		t.Errorf("oauth_connections: %s", out)
 	}
 	if out, isErr := e.call("api_set", `{"name":"new","url":"https://new.example.com","methods":["GET"],"retries":2,"forward":["accept"]}`); isErr ||

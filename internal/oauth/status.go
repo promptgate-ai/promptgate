@@ -24,13 +24,15 @@ const (
 
 // Status is what a person sees of one connection — never a token.
 type Status struct {
-	Name, Preset, Grant string
-	State               string
-	Scope               string
-	ExpiresAt           time.Time // zero: unknown or no token
-	ObtainedAt          time.Time
-	Error               string // why a reconnect is needed
-	Orphan              bool   // a stored token whose connection left the config
+	Name       string    `json:"name"`
+	Preset     string    `json:"preset,omitzero"`
+	Grant      string    `json:"grant"`
+	State      string    `json:"state"`
+	Scope      string    `json:"scope,omitzero"`
+	ExpiresAt  time.Time `json:"expires_at,omitzero"` // zero: unknown or no token
+	ObtainedAt time.Time `json:"obtained_at,omitzero"`
+	Error      string    `json:"error,omitzero"`  // why a reconnect is needed
+	Orphan     bool      `json:"orphan,omitzero"` // a stored token whose connection left the config
 }
 
 // Statuses lists every configured connection, and stored tokens whose

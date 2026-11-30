@@ -148,7 +148,7 @@ func apiDelete(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 		return nil, err
 	}
 	if _, ok := c.o.Snapshot().Config.APIs[a.Name]; !ok {
-		return nil, fmt.Errorf("no API named %q", a.Name)
+		return nil, notFound{fmt.Errorf("no API named %q", a.Name)}
 	}
 	err := c.editConfig(ctx, who, c.o.ConfigPath, func(d *configedit.Doc) error {
 		d.Delete("apis", a.Name)

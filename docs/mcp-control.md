@@ -25,7 +25,7 @@ keys:
 | `promptgate__oauth_connections` | read | [OAuth connections](oauth.md): state, expiry, why a reconnect is needed — never tokens |
 | `promptgate__key_create` | write | a new key (optionally limited to providers, endpoints, MCP servers, APIs), returned once |
 | `promptgate__key_rotate` | write | a new secret for a key, returned once |
-| `promptgate__key_disable`, `…_enable` | write | revoke or restore a key |
+| `promptgate__key_disable`, `…_enable` | write | revoke or restore a key — a key can't revoke itself |
 | `promptgate__endpoint_disable`, `…_enable` | write | switch an endpoint off or on |
 | `promptgate__endpoint_update` | write | model, description, system prompt or template |
 | `promptgate__limit_set`, `…_remove` | write | a rate limit in any scope |

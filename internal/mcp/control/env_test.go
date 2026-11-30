@@ -17,6 +17,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/jsonschema"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -100,6 +101,15 @@ func (e *env) call(name, args string) (string, bool) {
 	var content []map[string]string
 	_ = json.Unmarshal(b, &content)
 	isErr, _ := res["isError"].(bool)
+	if !isErr { // every answer matches the schema the API and MCP publish
+		s, err := jsonschema.Compile([]byte(outputs[name]))
+		if err != nil {
+			e.t.Fatalf("%s output schema: %v", name, err)
+		}
+		if err := s.Validate([]byte(content[0]["text"])); err != nil {
+			e.t.Errorf("%s answered outside its output schema: %v\n%s", name, err, content[0]["text"])
+		}
+	}
 	return content[0]["text"], isErr
 }
 

@@ -47,6 +47,17 @@ type Options struct {
 type Caller struct {
 	Key string // pg_ key name
 	IP  string
+	// Via names the way in for the audit trail: "mcp" (default) or
+	// "api" (the Management API).
+	Via string
+}
+
+// actor is the caller as the audit trail names it: mcp:<key>.
+func (w Caller) actor() string {
+	if w.Via == "" {
+		return "mcp:" + w.Key
+	}
+	return w.Via + ":" + w.Key
 }
 
 // Control serves the tools. It is safe for concurrent use.
@@ -86,9 +97,12 @@ func (c *Control) Tools(write bool) []jsontext.Value {
 	out := make([]jsontext.Value, 0, len(names))
 	for _, n := range names {
 		t := all[n]
-		def, _ := json.Marshal(map[string]any{"name": n, "description": t.desc, "inputSchema": jsontext.Value(t.schema),
-			"annotations": map[string]bool{"readOnlyHint": !t.write, "destructiveHint": t.write, "openWorldHint": false}},
-			json.Deterministic(true))
+		d := map[string]any{"name": n, "description": t.desc, "inputSchema": jsontext.Value(t.schema),
+			"annotations": map[string]bool{"readOnlyHint": !t.write, "destructiveHint": t.write, "openWorldHint": false}}
+		if out, ok := outputs[n]; ok {
+			d["outputSchema"] = jsontext.Value(out)
+		}
+		def, _ := json.Marshal(d, json.Deterministic(true))
 		out = append(out, def)
 	}
 	return out

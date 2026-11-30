@@ -69,7 +69,7 @@ func TestManagementAPIReads(t *testing.T) {
 		{"sk-provider-key", "GET", "/control/v1/stats", 401, "unauthorized"},
 		{plain["agent"], "GET", "/control/v1/stats", 403, "forbidden"},
 		{plain["viewer"], "GET", "/control/v1/nothing", 404, "not_found"},
-		{plain["viewer"], "GET", "/control/v1/key-create", 404, "not_found"}, // a write tool isn't a resource
+		{plain["viewer"], "GET", "/control/v1/key-create", 405, "method_not_allowed"}, // an action, not a resource
 		{plain["viewer"], "GET", "/control/v2/stats", 404, "not_found"},
 		{plain["viewer"], "POST", "/control/v1/stats", 405, "method_not_allowed"},
 		{plain["viewer"], "GET", "/control/v1/stats?since=soon", 400, "invalid_request"},
@@ -83,7 +83,7 @@ func TestManagementAPIReads(t *testing.T) {
 	}
 
 	status, idx := get(plain["viewer"], "GET", "/control/v1")
-	if body, _ := json.Marshal(idx); status != 200 || !strings.Contains(string(body), `"path":"/control/v1/oauth-connections"`) ||
+	if body, _ := json.Marshal(idx["resources"]); status != 200 || !strings.Contains(string(body), `"path":"/control/v1/oauth-connections"`) ||
 		strings.Contains(string(body), "key-create") {
 		t.Errorf("index: %d %s", status, body)
 	}

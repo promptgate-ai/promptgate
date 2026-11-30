@@ -30,6 +30,29 @@ type unavailable struct{ error }
 
 func (unavailable) Is(target error) bool { return target == ErrUnavailable }
 
+// ErrNotFound marks a change to something that doesn't exist (a key, an
+// endpoint, a limit); ErrConflict one that collides with the current
+// state — a name already taken, or files changed meanwhile.
+var (
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
+	// ErrSaved: the change is saved, but something after it failed —
+	// the audit trail, or loading it.
+	ErrSaved = errors.New("saved with a problem")
+)
+
+type notFound struct{ error }
+
+func (notFound) Is(target error) bool { return target == ErrNotFound }
+
+type conflict struct{ error }
+
+func (conflict) Is(target error) bool { return target == ErrConflict }
+
+type saved struct{ error }
+
+func (saved) Is(target error) bool { return target == ErrSaved }
+
 // ReadTools names the tools that only read, sorted: the resources of the
 // Management API.
 func ReadTools() []string {
@@ -57,6 +80,36 @@ func (c *Control) Read(ctx context.Context, who Caller, name string, q url.Value
 	args, err := queryArgs(t.schema, q)
 	if err != nil {
 		return nil, err
+	}
+	return t.run(ctx, c, who, args)
+}
+
+// WriteTools names the tools that change something, sorted: the
+// actions of the Management API.
+func WriteTools() []string {
+	var names []string
+	for n, t := range all {
+		if t.write {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// Act runs a write tool with a JSON object of arguments: the Management
+// API's POST. The caller must be allowed to write; unknown tools and
+// read tools are errUnknown.
+func (c *Control) Act(ctx context.Context, who Caller, name string, args jsontext.Value) (any, error) {
+	t, ok := all[name]
+	if !ok || !t.write {
+		return nil, errUnknown
+	}
+	if err := c.available(t); err != nil {
+		return nil, unavailable{err}
+	}
+	if len(args) == 0 {
+		args = jsontext.Value("{}")
 	}
 	return t.run(ctx, c, who, args)
 }
@@ -90,4 +143,23 @@ func queryArgs(schema string, q url.Values) (jsontext.Value, error) {
 		}
 	}
 	return json.Marshal(args, json.Deterministic(true))
+}
+
+// Def describes a tool for the Management API's OpenAPI document.
+type Def struct {
+	Name, Description string
+	Write             bool
+	Schema            jsontext.Value // the arguments, JSON Schema
+	Output            jsontext.Value // the result, JSON Schema
+}
+
+// Defs lists every tool, sorted by name.
+func Defs() []Def {
+	out := make([]Def, 0, len(all))
+	for _, n := range append(ReadTools(), WriteTools()...) {
+		t := all[n]
+		out = append(out, Def{n, t.desc, t.write, jsontext.Value(t.schema), jsontext.Value(outputs[n])})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }

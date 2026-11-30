@@ -1,9 +1,12 @@
 # Management API
 
-PromptGate's own state over plain HTTP and JSON — for scripts, CI jobs
-and dashboards that don't speak MCP. It serves the same tools as the
-[MCP control tools](mcp-control.md), with the same rule: only a `pg_` key
-with `control: read` (or `write`) gets in.
+PromptGate's own state and changes over plain HTTP and JSON — for
+scripts, CI jobs and dashboards that don't speak MCP. It serves the same
+tools as the [MCP control tools](mcp-control.md), with the same rule: a
+`pg_` key with `control: read` reads, one with `control: write` also
+changes. Every field of every answer: [resources](management-api-resources.md)
+and [actions](management-api-actions.md), generated from the API itself;
+as OpenAPI 3.1 at `GET /control/v1/openapi.json`.
 
 ## What the Management API can do
 
@@ -20,9 +23,17 @@ with `control: read` (or `write`) gets in.
 | `apis` | the [API Gateway](api-gateway.md)'s APIs — never header values | — |
 | `oauth-connections` | [OAuth connections](oauth.md): state, expiry, why a reconnect is needed — never tokens | — |
 
-Every new read tool of the control plane shows up here too; `GET
-/control/v1` lists what this version has. Writing through the API
-(create a key, set a limit) comes next, with an OpenAPI description.
+| **actions** (`POST`, `control: write`) | | |
+| `key-create`, `key-rotate` | a new key, or a new secret for one — returned once | `name`, restrictions |
+| `key-disable`, `key-enable` | revoke or restore a key (a key can't revoke itself) | `name` |
+| `endpoint-disable`, `…-enable`, `…-update` | switch an endpoint off or on, change its model or prompt | `name`, fields |
+| `limit-set`, `limit-remove` | a rate limit in any scope | `scope`, `name`, `requests`, `burst` |
+| `budget-set` | budget caps; 0 removes one | `scope`, `name`, amounts |
+| `api-set`, `api-delete` | an [API Gateway](api-gateway.md) API | `name`, fields |
+| `GET /control/v1/openapi.json` | the whole API as OpenAPI 3.1 | — |
+
+Every tool of the control plane is here too, read tools as resources and
+write tools as actions; `GET /control/v1` lists what this version has.
 
 Everything in one config:
 
@@ -34,6 +45,9 @@ keys:
   - name: dashboard
     hash: sha256:…
     control: read                    # none (default) | read | write
+  - name: deploy-bot
+    hash: sha256:…
+    control: write                   # also the actions
 ```
 
 ## Calling it
@@ -49,6 +63,34 @@ curl -s -H "Authorization: Bearer $PG_KEY" "http://127.0.0.1:7878/control/v1/log
 Answers are JSON objects, never cached (`Cache-Control: no-store`). A
 parameter the resource doesn't know, or one given twice, is refused
 rather than ignored — a typo never returns unfiltered data.
+
+### Changes
+
+An action takes a JSON object of arguments and answers with the result:
+
+```bash
+promptgate keys create deploy-bot --control write   # a key that may change things
+export PG_WRITE_KEY=pg_…
+curl -s -X POST -H "Authorization: Bearer $PG_WRITE_KEY" -H "Content-Type: application/json" \
+  -d '{"scope":"keys","name":"ci","requests":"120/m"}' http://127.0.0.1:7878/control/v1/limit-set
+```
+
+A change goes through the same checked path as the web UI: the new file
+is validated as the gateway would load it, written with a backup,
+applied within seconds, and recorded in the [audit trail](audit.md) as
+`api:<key>`. A change that would make the config invalid is refused
+(`422`) and nothing is written.
+
+Every `GET` sends an `ETag`: the version of the configuration files
+(config, keys file, endpoint files). Send it back as `If-Match` and the
+change is refused with `412` if anyone — the web UI, the CLI, another
+script — changed them since you looked:
+
+```bash
+etag=$(curl -sI -H "Authorization: Bearer $PG_WRITE_KEY" http://127.0.0.1:7878/control/v1/keys | grep -i '^etag' | cut -d' ' -f2 | tr -d '\r')
+curl -s -X POST -H "Authorization: Bearer $PG_WRITE_KEY" -H "If-Match: $etag" -H "Content-Type: application/json" \
+  -d '{"name":"old-laptop"}' http://127.0.0.1:7878/control/v1/key-disable
+```
 
 ### Pages
 
@@ -72,10 +114,15 @@ One shape for every error:
 |---|---|---|
 | 400 | `invalid_request` | a parameter is unknown, repeated or has the wrong form |
 | 401 | `unauthorized` | no `pg_` key, or an unknown one (provider keys never open the API) |
-| 403 | `forbidden` | the key has no `control` access |
-| 404 | `not_found` | no such resource (write tools aren't resources) |
-| 405 | `method_not_allowed` | anything but `GET` / `HEAD` |
+| 403 | `forbidden` | the key has no `control` access, or only `read` for an action |
+| 404 | `not_found` | no such resource or action, or the key, endpoint, limit or API to change doesn't exist |
+| 405 | `method_not_allowed` | a resource with `POST`, an action with `GET`, anything else |
 | 409 | `unavailable` | the resource reads the request log and `logging.store` is `off` |
+| 409 | `conflict` | the name is taken, or the files changed while the action ran |
+| 412 | `precondition_failed` | `If-Match` named an older version of the configuration |
+| 415 | `invalid_request` | the arguments aren't `application/json` |
+| 422 | `rejected` | the change was refused: the config would be invalid, nothing to change, a key revoking itself |
+| 500 | `saved_with_problem` | saved, but the audit trail or loading it failed — the message says which |
 | 500 | `internal` | the gateway couldn't answer |
 
 ## Security
@@ -84,8 +131,9 @@ One shape for every error:
   that has `control` access; keys without it get `403`, so creating keys
   for apps never opens it.
 - `control: read` can't change anything. Give dashboards `read`; keep
-  `write` for the few automations that need it.
+  `write` for the few automations that need it. A key can't revoke
+  itself, so an automation can't lock itself out by mistake.
 - Nothing it returns contains a secret: provider keys, `pg_` keys, key
   hashes, header values and OAuth tokens are never in an answer.
-- Reads aren't written to the request log or the audit trail; changes
-  will be, like every change from the web UI and the CLI.
+- Reads aren't written to the request log or the audit trail; every
+  change is, as `api:<key>`, like changes from the web UI and the CLI.

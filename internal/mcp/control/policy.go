@@ -58,7 +58,7 @@ func init() {
 func (c *Control) locate(name string) (path string, at []string, err error) {
 	cfg := c.o.Snapshot().Config
 	if _, ok := cfg.Endpoints[name]; !ok {
-		return "", nil, fmt.Errorf("no endpoint named %q", name)
+		return "", nil, notFound{fmt.Errorf("no endpoint named %q", name)}
 	}
 	dir := cfg.EndpointsPath(c.o.ConfigPath)
 	for _, ext := range []string{".yaml", ".yml"} {
@@ -176,7 +176,7 @@ func limitRemove(ctx context.Context, c *Control, who Caller, args jsontext.Valu
 	}
 	err := c.editConfig(ctx, who, c.o.ConfigPath, func(d *configedit.Doc) error {
 		if !d.Delete("limits", a.Scope, a.Name) {
-			return fmt.Errorf("no limit limits.%s.%s", a.Scope, a.Name)
+			return notFound{fmt.Errorf("no limit limits.%s.%s", a.Scope, a.Name)}
 		}
 		prune(d, "limits", a.Scope)
 		return nil

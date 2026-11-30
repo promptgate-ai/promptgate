@@ -10,6 +10,7 @@ them write to the same trail:
 | `ui:<user>` | the [web UI](ui.md): sign-ins, failed sign-ins, sign-outs, passwords, users, and every save (config file, endpoints, keys, APIs, MCP servers, OAuth connections, policies, prices, eval runs) |
 | `cli` | the command line: `config set/unset`, `keys create/revoke/enable/delete`, `ui users add/remove`, `ui passwd`, `oauth connect/refresh/disconnect/prune`, `mcp import --write`, and the key `mcp setup` creates |
 | `mcp:<key>` | an agent using PromptGate's [own MCP tools](mcp-control.md) |
+| `api:<key>` | a script or service using the [Management API](management-api.md) |
 | `gateway` | the gateway itself: the first admin at the first start, and retention |
 
 `promptgate setup` isn't recorded: it creates the config the trail

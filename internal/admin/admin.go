@@ -9,10 +9,14 @@
 package admin
 
 import (
+	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
@@ -55,34 +59,109 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "forbidden", "key "+key.Name+" has no control access — set control: read or write on it")
 		return
 	}
-	resource, ok := route(r.URL.Path, snap.Config.Surfaces.Management.Mount)
+	mount := snap.Config.Surfaces.Management.Mount
+	name, ok := route(r.URL.Path, mount)
 	if !ok {
-		fail(w, http.StatusNotFound, "not_found", "no such resource — GET "+snap.Config.Surfaces.Management.Mount+"/"+Version+" lists them")
+		fail(w, http.StatusNotFound, "not_found", "no such resource — GET "+mount+"/"+Version+" lists them")
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		fail(w, http.StatusMethodNotAllowed, "method_not_allowed", r.Method+" is not supported here")
-		return
-	}
-	if resource == "" {
-		write(w, http.StatusOK, index(snap.Config.Surfaces.Management.Mount))
-		return
-	}
-	who := control.Caller{Key: key.Name, IP: clientip.From(r, snap.TrustedProxies).String()}
-	v, err := h.o.Control.Read(r.Context(), who, strings.ReplaceAll(resource, "-", "_"), r.URL.Query())
+	who := control.Caller{Key: key.Name, IP: clientip.From(r, snap.TrustedProxies).String(), Via: "api"}
+	tool := strings.ReplaceAll(name, "-", "_")
 	switch {
+	case name == "" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		write(w, http.StatusOK, index(mount))
+	case name == "openapi.json" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		write(w, http.StatusOK, OpenAPI(mount))
+	case (r.Method == http.MethodGet || r.Method == http.MethodHead) && slices.Contains(control.WriteTools(), tool):
+		w.Header().Set("Allow", "POST")
+		fail(w, http.StatusMethodNotAllowed, "method_not_allowed", name+" is an action: POST it with a JSON object of arguments")
+	case r.Method == http.MethodGet || r.Method == http.MethodHead:
+		h.etag(w)
+		v, err := h.o.Control.Read(r.Context(), who, tool, r.URL.Query())
+		h.answer(w, name, v, err)
+	case r.Method == http.MethodPost && slices.Contains(control.WriteTools(), tool):
+		if !key.Control.Writes() {
+			fail(w, http.StatusForbidden, "forbidden", "key "+key.Name+" has control: read — changes need control: write")
+			return
+		}
+		h.act(w, r, who, name, tool)
+	case r.Method == http.MethodPost:
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, http.StatusMethodNotAllowed, "method_not_allowed", name+" is read with GET; the actions are listed at GET "+mount+"/"+Version)
+	default:
+		w.Header().Set("Allow", "GET, HEAD, POST")
+		fail(w, http.StatusMethodNotAllowed, "method_not_allowed", r.Method+" is not supported here")
+	}
+}
+
+// maxBody caps an action's JSON arguments.
+const maxBody = 1 << 20
+
+// act runs a write tool. If-Match, when sent, must name the current
+// version of the files (the ETag of any GET); otherwise someone changed
+// them since the caller looked, and nothing is written.
+func (h *Handler) act(w http.ResponseWriter, r *http.Request, who control.Caller, name, tool string) {
+	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "application/json") {
+		fail(w, http.StatusUnsupportedMediaType, "invalid_request", "send the arguments as application/json")
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		fail(w, http.StatusRequestEntityTooLarge, "invalid_request", "arguments larger than 1 MB")
+		return
+	}
+	if len(bytes.TrimSpace(body)) > 0 && !jsontext.Value(body).IsValid() {
+		fail(w, http.StatusBadRequest, "invalid_request", "the body is not valid JSON")
+		return
+	}
+	if want := r.Header.Get("If-Match"); want != "" {
+		v, err := h.o.Control.Version()
+		if err != nil {
+			h.answer(w, name, nil, err)
+			return
+		}
+		if strings.Trim(want, `"`) != v && want != "*" {
+			w.Header().Set("ETag", `"`+v+`"`)
+			fail(w, http.StatusPreconditionFailed, "precondition_failed", "the configuration changed since that version — read it again, then retry")
+			return
+		}
+	}
+	v, err := h.o.Control.Act(r.Context(), who, tool, bytes.TrimSpace(body))
+	if err == nil || errors.Is(err, control.ErrSaved) {
+		h.etag(w)
+	}
+	h.answer(w, name, v, err)
+}
+
+// etag sends the version of the configuration files.
+func (h *Handler) etag(w http.ResponseWriter) {
+	if v, err := h.o.Control.Version(); err == nil {
+		w.Header().Set("ETag", `"`+v+`"`)
+	}
+}
+
+// answer writes a tool's result, or its error in the API's shape.
+func (h *Handler) answer(w http.ResponseWriter, name string, v any, err error) {
+	switch {
+	case err == nil:
+		write(w, http.StatusOK, v)
 	case control.IsUnknown(err):
-		fail(w, http.StatusNotFound, "not_found", "no resource "+resource)
+		fail(w, http.StatusNotFound, "not_found", "no resource "+name)
 	case errors.Is(err, control.ErrArgs):
 		fail(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, control.ErrUnavailable):
 		fail(w, http.StatusConflict, "unavailable", err.Error())
-	case err != nil:
-		h.o.Log.Error("management API", "resource", resource, "err", err)
-		fail(w, http.StatusInternalServerError, "internal", "the gateway couldn't answer: "+err.Error())
+	case errors.Is(err, control.ErrNotFound):
+		fail(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, control.ErrConflict):
+		fail(w, http.StatusConflict, "conflict", err.Error())
+	case errors.Is(err, control.ErrSaved):
+		h.o.Log.Error("management API", "action", name, "err", err)
+		fail(w, http.StatusInternalServerError, "saved_with_problem", err.Error())
 	default:
-		write(w, http.StatusOK, v)
+		// The tool refused the change: an invalid config, nothing to
+		// change, a key revoking itself.
+		fail(w, http.StatusUnprocessableEntity, "rejected", err.Error())
 	}
 }
 
@@ -99,14 +178,18 @@ func route(path, mount string) (string, bool) {
 	return rest, true
 }
 
-// index lists the resources with their paths.
+// index lists the resources (GET) and actions (POST) with their paths.
 func index(mount string) map[string]any {
-	var res []map[string]string
-	for _, name := range control.ReadTools() {
-		p := strings.ReplaceAll(name, "_", "-")
-		res = append(res, map[string]string{"name": p, "path": mount + "/" + Version + "/" + p})
+	list := func(names []string) []map[string]string {
+		var out []map[string]string
+		for _, name := range names {
+			p := strings.ReplaceAll(name, "_", "-")
+			out = append(out, map[string]string{"name": p, "path": mount + "/" + Version + "/" + p})
+		}
+		return out
 	}
-	return map[string]any{"version": Version, "resources": res}
+	return map[string]any{"version": Version, "resources": list(control.ReadTools()), "actions": list(control.WriteTools()),
+		"openapi": mount + "/" + Version + "/openapi.json"}
 }
 
 // credential reads a pg_ key; provider keys never open this API.

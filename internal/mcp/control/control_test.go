@@ -118,3 +118,18 @@ func TestReadTools(t *testing.T) {
 		t.Errorf("keys: %s", out)
 	}
 }
+
+// TestEveryToolDescribesItsOutput: the Management API's OpenAPI document
+// and MCP's outputSchema need one per tool.
+func TestEveryToolDescribesItsOutput(t *testing.T) {
+	for name := range all {
+		if _, ok := outputs[name]; !ok {
+			t.Errorf("%s has no output schema", name)
+		}
+	}
+	for name := range outputs {
+		if _, ok := all[name]; !ok {
+			t.Errorf("output schema for %s, which isn't a tool", name)
+		}
+	}
+}

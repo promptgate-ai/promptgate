@@ -53,7 +53,7 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 		return nil, errors.New("name is required")
 	}
 	if slices.ContainsFunc(c.o.Snapshot().Config.Keys, func(k config.Key) bool { return k.Name == a.Name }) {
-		return nil, fmt.Errorf("a key named %q already exists", a.Name)
+		return nil, conflict{fmt.Errorf("a key named %q already exists", a.Name)}
 	}
 	file, keys, err := c.keysFile()
 	if err != nil {
@@ -84,6 +84,9 @@ func keyAction(action string) func(context.Context, *Control, Caller, jsontext.V
 		if err := decode(args, &a); err != nil {
 			return nil, err
 		}
+		if action == "key_disable" && a.Name == who.Key {
+			return nil, fmt.Errorf("key %q can't revoke itself — use another key with control: write, the web UI or the CLI", a.Name)
+		}
 		file, keys, err := c.keysFile()
 		if err != nil {
 			return nil, err
@@ -93,7 +96,7 @@ func keyAction(action string) func(context.Context, *Control, Caller, jsontext.V
 			if slices.ContainsFunc(c.o.Snapshot().Config.Keys, func(k config.Key) bool { return k.Name == a.Name }) {
 				return nil, fmt.Errorf("key %q is defined in the config file itself; change it there", a.Name)
 			}
-			return nil, fmt.Errorf("no key named %q", a.Name)
+			return nil, notFound{fmt.Errorf("no key named %q", a.Name)}
 		}
 		out := map[string]any{"name": a.Name}
 		switch action {
@@ -155,13 +158,14 @@ func (c *Control) editConfig(ctx context.Context, who Caller, path string, chang
 }
 
 // save writes a file like the web UI does — validated, backed up,
-// reloaded — and records the change in the audit trail as mcp:<key>.
+// reloaded — and records the change in the audit trail as mcp:<key>
+// (api:<key> from the Management API).
 func (c *Control) save(ctx context.Context, who Caller, path, base string, raw []byte, action, detail string) error {
 	res, err := c.writer(ctx).Save(path, base, raw)
 	var invalid *configedit.InvalidError
 	switch {
 	case errors.Is(err, configedit.ErrConflict):
-		return errors.New("the file changed meanwhile; read it again and retry")
+		return conflict{errors.New("the file changed meanwhile; read it again and retry")}
 	case errors.As(err, &invalid):
 		return fmt.Errorf("refused — the config would be invalid: %v", invalid)
 	case err != nil:
@@ -170,12 +174,12 @@ func (c *Control) save(ctx context.Context, who Caller, path, base string, raw [
 		return nil
 	}
 	removed, added := textdiff.Count(res.Diff)
-	if err := c.o.Audit(ctx, audit.Entry{Time: c.o.Now(), Actor: "mcp:" + who.Key, Action: action, IP: who.IP,
+	if err := c.o.Audit(ctx, audit.Entry{Time: c.o.Now(), Actor: who.actor(), Action: action, IP: who.IP,
 		Detail: fmt.Sprintf("%s in %s: -%d +%d lines", detail, filepath.Base(path), removed, added)}); err != nil {
-		return fmt.Errorf("saved, but the audit trail failed: %v", err)
+		return saved{fmt.Errorf("saved, but the audit trail failed: %v", err)}
 	}
 	if res.ApplyErr != nil {
-		return fmt.Errorf("saved, but the gateway could not load it and keeps the previous config: %v", res.ApplyErr)
+		return saved{fmt.Errorf("saved, but the gateway could not load it and keeps the previous config: %v", res.ApplyErr)}
 	}
 	return nil
 }
