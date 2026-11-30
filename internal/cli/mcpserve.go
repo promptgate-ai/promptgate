@@ -50,14 +50,14 @@ func serverExtras(cfg *config.Config, tokens *oauth.Manager) servers.Extras {
 // servers in line with the config on every reload. The
 // returned stop ends the sessions and the servers — local programs
 // included — once the gateway has drained.
-func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (gw *mcpgateway.Gateway, stop func(), err error) {
+func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (gw *mcpgateway.Gateway, tools *control.Control, stop func(), err error) {
 	ctl := control.Options{Snapshot: srv.Current, ConfigPath: m.configPath, LogPath: m.logPath, Check: m.check, Reload: m.reload}
 	if m.audit != nil {
 		// Changes through PromptGate's own tools go into the same audit
 		// trail as the web UI's.
 		ctl.Audit = m.audit.Record
 	}
-	tools := control.New(ctl)
+	tools = control.New(ctl)
 	// The Management API serves the same tools over plain HTTP.
 	srv.Mount(snap.Config.Surfaces.Management.Mount, admin.New(admin.Options{Snapshot: srv.Current, Control: tools, Log: log}))
 	set := servers.New(srv.Pool(), log)
@@ -78,7 +78,7 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 	if len(snap.Config.MCP.Servers) > 0 && snap.Keys.Len() == 0 {
 		log.Warn("the MCP gateway only accepts pg_ keys and none exists — create one with: promptgate keys create <name>")
 	}
-	return gw, func() {
+	return gw, tools, func() {
 		gw.Close()
 		set.Close()
 	}, nil

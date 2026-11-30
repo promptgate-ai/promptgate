@@ -23,6 +23,9 @@ keys:
 | `promptgate__keys` | read | keys with their restrictions — never secrets or hashes |
 | `promptgate__apis` | read | the [API Gateway](api-gateway.md)'s APIs: URL, methods, OAuth connection, header names — never header values |
 | `promptgate__oauth_connections` | read | [OAuth connections](oauth.md): state, expiry, why a reconnect is needed — never tokens |
+| `promptgate__webhooks` | read | [webhooks](webhooks.md): URL without credentials, events, state, queue, deliveries in 24 h |
+| `promptgate__webhook_deliveries` | read | deliveries, newest first, by webhook and state, paged; `id` shows one with its event |
+| `promptgate__audit` | read | the [audit trail](audit.md), by actor, action (`key.*`) and time, paged |
 | `promptgate__key_create` | write | a new key (optionally limited to providers, endpoints, MCP servers, APIs), returned once |
 | `promptgate__key_rotate` | write | a new secret for a key, returned once |
 | `promptgate__key_disable`, `…_enable` | write | revoke or restore a key — a key can't revoke itself |
@@ -30,6 +33,8 @@ keys:
 | `promptgate__endpoint_update` | write | model, description, system prompt or template |
 | `promptgate__limit_set`, `…_remove` | write | a rate limit in any scope |
 | `promptgate__budget_set` | write | budget caps; 0 removes one |
+| `promptgate__webhook_test` | write | send a signed `webhook.test` event now and return the receiver's answer |
+| `promptgate__webhook_redeliver` | write | queue deliveries again: by id, or every failed one of a webhook |
 | `promptgate__api_set`, `promptgate__api_delete` | write | create, change or remove an API — without credentials: `headers.set`, `oauth` and `private` are for people, and an API that carries credentials or is private keeps its URL |
 
 Every change takes the web UI's path: the new file is checked as the

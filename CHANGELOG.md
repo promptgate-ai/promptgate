@@ -74,6 +74,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without running it and reports data after the last tensor (where that
   campaign hid a Windows stealer) and chat templates with commands, URLs
   or base64; exit 1 when something is found.
+- Control tools for webhooks and the audit trail — `webhooks`,
+  `webhook_deliveries` (paged, one with its event), `audit` (by actor,
+  action, time, paged), `webhook_test`, `webhook_redeliver` (audited) —
+  in MCP and the Management API (`/control/v1/audit` …).
+- Web UI: a Webhooks page (Observability) — state, queue and 24-hour
+  numbers per webhook, send a test, redeliver what failed, every
+  delivery with its event and the receiver's answer — running the
+  control tools, audited as `ui:<user>`; the Settings page shows where
+  telemetry goes and what each signal sent, dropped and gave up.
 - MCP control tools describe their answers (`outputSchema`); a test
   checks every answer against it.
 - `promptgate logs show <id>`: one request with what the provider got

@@ -11,6 +11,7 @@ import (
 	"runtime"
 
 	"github.com/promptgate-ai/promptgate/internal/configedit"
+	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/notices"
 	"github.com/promptgate-ai/promptgate/internal/password"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -20,11 +21,14 @@ import (
 // settingsPage is the settings overview, the users list included.
 type settingsPage struct {
 	Facts, Paths [][2]string
-	Users        []userRow
-	Me           string
-	NewUser      string // a user just added or reset
-	NewPassword  string // shown once
-	Error        string
+	// Telemetry is where OTLP telemetry goes and what each signal did;
+	// nil while telemetry is off.
+	Telemetry   [][2]string
+	Users       []userRow
+	Me          string
+	NewUser     string // a user just added or reset
+	NewPassword string // shown once
+	Error       string
 }
 
 type userRow struct {
@@ -61,6 +65,7 @@ func (u *UI) settingsData(r *http.Request, s *session) (*settingsPage, error) {
 			{"Backups of changed files", configedit.BackupDir(filepath.Dir(u.opts.ConfigPath))},
 			{"Request log", u.opts.LogPath},
 		}}
+	p.Telemetry = u.telemetryFacts()
 	users, err := u.opts.Accounts.Users(r.Context())
 	if err != nil {
 		return nil, err
@@ -161,4 +166,38 @@ func (u *UI) userAction(w http.ResponseWriter, r *http.Request, s *session) {
 	}
 	p.NewUser, p.NewPassword = name, pw
 	u.render(w, r, s, status, "settings", page{Title: "Settings", Active: "settings", Data: p})
+}
+
+// telemetryFacts describes the OTLP export: where it goes and, per
+// signal, on or off and what was sent, dropped and given up.
+func (u *UI) telemetryFacts() [][2]string {
+	t := u.opts.Snapshot().Config.Telemetry
+	if !t.On() {
+		return nil
+	}
+	counts := map[string]metrics.OTLPCounts{}
+	if u.opts.Telemetry != nil {
+		counts = u.opts.Telemetry()
+	}
+	state := func(on bool, signal, what string) string {
+		if !on {
+			return "off"
+		}
+		c := counts[signal]
+		s := fmt.Sprintf("%s · %s sent", what, count(c.Sent))
+		if c.Dropped > 0 {
+			s += fmt.Sprintf(" · %s dropped", count(c.Dropped))
+		}
+		if c.Failed > 0 {
+			s += fmt.Sprintf(" · %s failed", count(c.Failed))
+		}
+		return s
+	}
+	return [][2]string{
+		{"Collector", t.OTLP.Endpoint + " (" + t.OTLP.Protocol + ")"},
+		{"Service name", t.ServiceName},
+		{"Traces", state(t.Traced(), "spans", fmt.Sprintf("%g%% sampled", t.OTLP.Traces.SampleRate()*100))},
+		{"Metrics", state(t.MetricsOn(), "metrics", "every "+t.OTLP.Metrics.Interval.String())},
+		{"Logs", state(t.LogsOn(), "logs", "every request")},
+	}
 }

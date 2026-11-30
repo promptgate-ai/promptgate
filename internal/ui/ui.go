@@ -20,6 +20,8 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/mcp/control"
+	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/oauth"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
 	"github.com/promptgate-ai/promptgate/internal/store"
@@ -47,6 +49,13 @@ type Options struct {
 	MCP MCPPanel
 	// LogPath is the request log's file, for the settings page.
 	LogPath string
+	// Control runs the control tools the webhooks page shows and acts
+	// with — the implementation MCP and the Management API share; nil
+	// hides the page's data.
+	Control *control.Control
+	// Telemetry reports the OTLP exporter per signal (settings page);
+	// nil without telemetry.
+	Telemetry func() map[string]metrics.OTLPCounts
 	// Started is when the gateway started.
 	Started time.Time
 	// SessionTTL ends an idle sign-in (default 12h).
@@ -160,6 +169,9 @@ func New(opts Options) (*UI, error) {
 	mux.Handle("GET /logs", u.authed(u.logs))
 	mux.Handle("GET /cost", u.authed(u.cost))
 	mux.Handle("GET /cost.csv", u.authed(u.costCSV))
+	mux.Handle("GET /webhooks", u.authed(u.webhooks))
+	mux.Handle("GET /webhooks/deliveries/{id}", u.authed(u.webhookDelivery))
+	mux.Handle("POST /webhooks/{name}/{action}", u.authed(u.webhookAction))
 	mux.Handle("GET /endpoints", u.authed(u.endpoints))
 	mux.Handle("GET /endpoints/new", u.authed(u.endpointEdit))
 	mux.Handle("POST /endpoints/new", u.authed(u.endpointSave))

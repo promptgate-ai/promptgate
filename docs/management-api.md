@@ -22,6 +22,9 @@ as OpenAPI 3.1 at `GET /control/v1/openapi.json`.
 | `keys` | keys with their restrictions — never secrets or hashes | — |
 | `apis` | the [API Gateway](api-gateway.md)'s APIs — never header values | — |
 | `oauth-connections` | [OAuth connections](oauth.md): state, expiry, why a reconnect is needed — never tokens | — |
+| `webhooks` | [webhooks](webhooks.md): state, queue, deliveries in the last 24 h — URLs without credentials | — |
+| `webhook-deliveries` | deliveries, newest first, in pages; one with its event | `webhook`, `state`, `limit`, `before`, `id` |
+| `audit` | the [audit trail](audit.md), newest first, in pages | `since`, `actor`, `action` (`key.*`), `limit`, `before` |
 
 | **actions** (`POST`, `control: write`) | | |
 | `key-create`, `key-rotate` | a new key, or a new secret for one — returned once | `name`, restrictions |
@@ -30,6 +33,8 @@ as OpenAPI 3.1 at `GET /control/v1/openapi.json`.
 | `limit-set`, `limit-remove` | a rate limit in any scope | `scope`, `name`, `requests`, `burst` |
 | `budget-set` | budget caps; 0 removes one | `scope`, `name`, amounts |
 | `api-set`, `api-delete` | an [API Gateway](api-gateway.md) API | `name`, fields |
+| `webhook-test` | a signed test event to a webhook now, with the answer | `name` |
+| `webhook-redeliver` | deliveries queued again | `ids`, or `failed_of` |
 | `GET /control/v1/openapi.json` | the whole API as OpenAPI 3.1 | — |
 
 Every tool of the control plane is here too, read tools as resources and
@@ -94,9 +99,9 @@ curl -s -X POST -H "Authorization: Bearer $PG_WRITE_KEY" -H "If-Match: $etag" -H
 
 ### Pages
 
-`logs` returns at most `limit` requests (20 by default, 100 at most).
-When there may be more, the answer carries `next_before`; pass it as
-`before` for the next page:
+`logs`, `webhook-deliveries` and `audit` return at most `limit` rows
+(20, 50 and 50 by default, 100 at most). When there may be more, the
+answer carries `next_before`; pass it as `before` for the next page:
 
 ```bash
 curl -s -H "Authorization: Bearer $PG_KEY" "http://127.0.0.1:7878/control/v1/logs?limit=100&before=48211"

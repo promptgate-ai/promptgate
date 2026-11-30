@@ -92,6 +92,11 @@ func TestManagementAPIWrites(t *testing.T) {
 	if status, _, _ := do("admin", "POST", "key-disable", `{"name":"ci"}`, "If-Match", hdr.Get("ETag")); status != 200 {
 		t.Errorf("current If-Match: %d", status)
 	}
+	// The audit trail through the API: the changes just made, as api:admin.
+	if status, body, _ := do("viewer", "GET", "audit?action=key.*&limit=5", ""); status != 200 ||
+		!strings.Contains(body, `"action":"key.created"`) || !strings.Contains(body, `"actor":"api:admin"`) {
+		t.Errorf("audit: %d %s", status, body)
+	}
 	status, body, _ = do("viewer", "GET", "openapi.json", "")
 	var doc struct {
 		OpenAPI string                    `json:"openapi"`

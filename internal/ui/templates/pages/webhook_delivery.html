@@ -1,0 +1,31 @@
+{{/* One webhook delivery. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "header-actions"}}{{if ne .Page.Data.State "pending"}}<form method="post" action="{{link "/webhooks/delivery/redeliver"}}">{{template "csrf" .}}<input type="hidden" name="id" value="{{.Page.Data.ID}}"><button class="btn">Send again</button></form>{{end}}<a class="btn" href="{{link "/webhooks"}}">All webhooks</a>{{end}}
+
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Webhooks" "Title" $p.Title "Desc" (printf "%s · %s to %s" .When .EventType .Webhook) "Page" $p}}
+<div class="page-body stack">
+  <div class="row wrap"><span class="chip {{if eq .State "delivered"}}ok{{else if eq .State "failed"}}err{{else}}warn{{end}}">{{.State}}</span></div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">Delivery</h2></div>
+    <dl class="facts">
+      <dt>Event</dt><dd class="mono">{{.EventType}} · {{.EventID}}</dd>
+      <dt>Webhook</dt><dd class="mono">{{.Webhook}}</dd>
+      <dt>Attempts</dt><dd class="mono">{{.Attempts}}</dd>
+      {{if eq .State "pending"}}<dt>Next attempt</dt><dd class="mono">{{.NextAt.Format "2006-01-02 15:04:05"}}</dd>{{end}}
+      {{if not .Done.IsZero}}<dt>Finished</dt><dd class="mono">{{.Done.Format "2006-01-02 15:04:05"}}</dd>{{end}}
+      <dt>Last answer</dt><dd class="mono">{{if .LastStatus}}HTTP {{.LastStatus}} in {{.DurationMS}} ms{{else}}—{{end}}{{with .LastError}} · {{.}}{{end}}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">Event as signed and sent</h2></div>
+    <div class="pad">{{template "code-block" .Payload}}</div>
+  </div>
+  {{with .Response}}<div class="card">
+    <div class="card-head"><h2 class="card-title">The receiver's answer</h2></div>
+    <div class="pad">{{template "code-block" .}}</div>
+  </div>{{end}}
+</div>
+{{- end}}
+{{end}}

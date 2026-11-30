@@ -185,6 +185,10 @@ promptgate webhooks redeliver --failed ops-alerts   # or: redeliver 1842 1843
   out before the webhook's newer events; the running gateway picks
   them up within seconds. Each call is recorded in the
   [audit trail](audit.md) as `webhook.redelivered`.
+- The same in the [web UI](ui-pages.md#webhooks) (Observability →
+  Webhooks), in the [Management API](management-api.md)
+  (`/control/v1/webhooks`, `webhook-deliveries`, `webhook-test`,
+  `webhook-redeliver`) and as [MCP control tools](mcp-control.md).
 - [Metrics](metrics.md): `promptgate_webhook_deliveries_total{webhook,result}`
   and `promptgate_webhook_pending{webhook}` — alert on a queue that
   keeps growing.

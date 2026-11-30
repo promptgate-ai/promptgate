@@ -253,6 +253,21 @@ known price: they count as $0 in costs and budgets until a price is set.
 **Set a price** writes an override under `pricing:` (a missing cache
 price falls back to the input price); an override can be removed again.
 
+## Webhooks
+
+Under Observability: every [webhook](webhooks.md) with its URL (without
+credentials or query), the events it takes, its state — **ok**,
+**idle** before its first delivery, **failing** with the last error,
+**disabled** — the deliveries waiting, and those delivered and given up
+in the last 24 hours. **Send test** posts a signed `webhook.test` event
+now and shows the receiver's answer; **Redeliver failed** queues every
+delivery the webhook gave up again. Below, the deliveries — newest
+first, filtered by webhook and state, 50 per page; one opens with the
+event as signed and sent, the receiver's answer and **Send again**. The
+page runs the same control tools as the [MCP control
+plane](mcp-control.md) and the [Management API](management-api.md);
+every redelivery is in the audit trail as `ui:<user>`.
+
 ## Audit trail
 
 Sign-ins, failed sign-ins, sign-outs, password and user changes, and
@@ -269,7 +284,9 @@ download the selection with every field. See [audit trail](audit.md).
 
 The gateway's version and build, platform, address, uptime and price
 table; where it keeps its files — config, keys, endpoints, evals,
-backups of changed files, request log; the licenses of what the binary
+backups of changed files, request log; [telemetry](telemetry.md) —
+the collector, and for traces, metrics and logs whether they're on and
+how many items were sent, dropped and given up; the licenses of what the binary
 contains; and the **users of this UI**: add one (a random password,
 shown once, to change at the first sign-in), reset another's password,
 remove a user. You can't reset or remove yourself here (use Change

@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/promptgate-ai/promptgate/internal/audit"
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/metrics"
 	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
@@ -138,5 +140,26 @@ func TestPricing(t *testing.T) {
 	h.do("POST", "/settings/pricing", c, rm)
 	if got, _ := os.ReadFile(path); strings.Contains(string(got), "pricing") || !strings.Contains(string(got), "# prices") {
 		t.Errorf("removed:\n%s", got)
+	}
+}
+
+// TestSettingsShowTelemetry: off, then where it goes and what was sent.
+func TestSettingsShowTelemetry(t *testing.T) {
+	h := newHarness(t, "")
+	c := h.signIn("admin", testPassword)
+	if _, body := h.do("GET", "/settings", c, nil); !strings.Contains(body, "telemetry.otlp.endpoint") {
+		t.Error("off: no hint")
+	}
+	cfg := config.Default()
+	cfg.Telemetry.OTLP.Endpoint = "http://otel:4318"
+	h.setConfig(cfg)
+	h.u.opts.Telemetry = func() map[string]metrics.OTLPCounts {
+		return map[string]metrics.OTLPCounts{"spans": {Sent: 1200, Dropped: 3}, "metrics": {Sent: 40}}
+	}
+	_, body := h.do("GET", "/settings", c, nil)
+	for _, want := range []string{"http://otel:4318 (http/protobuf)", "100% sampled · 1,200 sent · 3 dropped", "every 1m0s · 40 sent", ">off<"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
+		}
 	}
 }

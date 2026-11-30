@@ -55,10 +55,11 @@ func toolNames(t *testing.T, c *Control, write bool) []string {
 func TestToolsByLevel(t *testing.T) {
 	e := newEnv(t, baseConfig, logged("openai", "gpt-4.1", "inline", 200))
 	read := toolNames(t, e.c, false)
-	if !slices.Equal(read, []string{"anomalies", "apis", "budgets", "config", "endpoints", "keys", "logs", "oauth_connections", "stats"}) {
+	if !slices.Equal(read, []string{"anomalies", "apis", "audit", "budgets", "config", "endpoints", "keys", "logs", "oauth_connections", "stats",
+		"webhook_deliveries", "webhooks"}) {
 		t.Errorf("read tools = %v", read)
 	}
-	if all := toolNames(t, e.c, true); !slices.Contains(all, "key_create") || !slices.Contains(all, "limit_set") || len(all) != 21 {
+	if all := toolNames(t, e.c, true); !slices.Contains(all, "key_create") || !slices.Contains(all, "limit_set") || len(all) != 26 {
 		t.Errorf("write tools = %v", all)
 	}
 	if _, err := e.c.Call(context.Background(), Caller{}, false, "key_create", nil); !IsUnknown(err) {

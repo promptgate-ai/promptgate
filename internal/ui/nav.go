@@ -31,6 +31,7 @@ var nav = []navSection{
 	{Label: "Observability", Items: []navItem{
 		{Key: "logs", Label: "Logs", Icon: "logs", Path: "/logs"},
 		{Key: "cost", Label: "Cost", Icon: "cost", Path: "/cost"},
+		{Key: "webhooks", Label: "Webhooks", Icon: "bell", Path: "/webhooks"},
 	}},
 	{Label: "Security", Items: []navItem{
 		{Key: "keys", Label: "Keys", Icon: "tokens", Path: "/keys"},

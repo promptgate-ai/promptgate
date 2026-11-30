@@ -194,3 +194,34 @@ Generated from the tools the API serves (`go run ./tools/genapiref`). Keys, page
 | `name` | string | always |
 | `requests` | string | always |
 | `scope` | string | always |
+
+## webhook-redeliver
+
+`POST /control/v1/webhook-redeliver` — Queue finished deliveries again, attempts reset: the ids given, or every failed one of a webhook.
+
+| argument | type | |
+|---|---|---|
+| `failed_of` | string | a webhook: all its failed deliveries |
+| `ids` | list of integers |  |
+
+| answer | type | |
+|---|---|---|
+| `queued` | integer | always |
+
+## webhook-test
+
+`POST /control/v1/webhook-test` — Send a signed webhook.test event to a webhook now, outside the queue, and return its answer.
+
+| argument | type | |
+|---|---|---|
+| `name` | string | required |
+
+| answer | type | |
+|---|---|---|
+| `delivered` | boolean | always |
+| `error` | string | always |
+| `event_id` | string | always |
+| `name` | string | always |
+| `response` | string | always |
+| `status` | integer | always |
+| `took_ms` | integer | always |

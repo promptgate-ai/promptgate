@@ -17,6 +17,9 @@
     <div class="card"><div class="card-head"><h2 class="card-title grow">Files</h2></div>
       <dl class="facts">{{range .Paths}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}</dl></div>
   </div>
+  <div class="card"><div class="card-head"><h2 class="card-title grow">Telemetry</h2><span class="micro">OpenTelemetry over OTLP/HTTP</span></div>
+    {{if .Telemetry}}<dl class="facts">{{range .Telemetry}}<dt>{{index . 0}}</dt><dd class="mono">{{index . 1}}</dd>{{end}}</dl>
+    {{else}}<div class="pad muted small">Off — set <code>telemetry.otlp.endpoint</code> to send traces, metrics and logs to a collector.</div>{{end}}</div>
   <div class="card">
     <div class="card-head"><h2 class="card-title grow">Users of this UI</h2><span class="micro">no roles: every user can do everything</span></div>
     <div class="table-wrap"><table class="table">

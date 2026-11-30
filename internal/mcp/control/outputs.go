@@ -37,6 +37,16 @@ func obj(props ...string) string {
 
 func list(item string) string { return `{"type":"array","items":` + item + `}` }
 
+// A webhook delivery, and one with the event it carries.
+var (
+	deliveryFields = []string{"!id", inte, "!webhook", str, "!event_id", str, "!event_type", str,
+		"!state", `{"enum":["pending","delivered","failed"]}`, "!attempts", inte, "!created", when,
+		"!last_status", inte, "!last_error", str, "!duration_ms", inte, "next_attempt", when, "done", when}
+	deliverySchema     = obj(deliveryFields...)
+	deliveryFullSchema = obj(append(deliveryFields, "!payload", `{"type":"string","description":"the event as signed and sent"}`,
+		"!response", `{"type":"string","description":"the receiver's answer, its first 2 KB"}`)...)
+)
+
 // outputs describe what each tool returns: the Management API's response
 // schemas and the MCP tools' outputSchema. A test checks every tool has
 // one and that the answers match.
@@ -64,6 +74,17 @@ var outputs = map[string]string{
 		"forward", strs, "block", strs, "sets_headers", strs, "private", boo, "disabled", boo))),
 	"oauth_connections": obj("!connections", list(obj("!name", str, "preset", str, "!grant", str, "!state", str,
 		"scope", str, "expires_at", when, "obtained_at", when, "error", str, "orphan", boo))),
+
+	"webhooks": obj("!webhooks", list(obj("!name", str, "!url", str, "!events", strs,
+		"!state", `{"enum":["ok","idle","failing","disabled"]}`, "failing_since", when, "last_error", str,
+		"!pending", inte, "!delivered_24h", inte, "!failed_24h", inte, "last_delivered", when))),
+	"webhook_deliveries": obj("deliveries", list(deliverySchema), "delivery", deliveryFullSchema,
+		"next_before", `{"type":"integer","description":"pass as before for the next page; absent on the last"}`),
+	"audit": obj("!entries", list(obj("!seq", inte, "!time", when, "!actor", str, "!action", str, "!detail", str, "!ip", str)),
+		"next_before", `{"type":"integer","description":"pass as before for the next page; absent on the last"}`),
+	"webhook_test": obj("!name", str, "!delivered", boo, "!status", inte, "!error", str, "!response", str,
+		"!event_id", str, "!took_ms", inte),
+	"webhook_redeliver": obj("!queued", inte),
 
 	"key_create":       obj("!name", str, "!key", `{"type":"string","description":"the pg_ key, shown once"}`, "!note", str),
 	"key_rotate":       obj("!name", str, "!key", `{"type":"string","description":"the new pg_ key, shown once"}`, "!note", str),

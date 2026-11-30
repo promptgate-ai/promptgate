@@ -125,7 +125,7 @@ func (a *App) serve(ctx context.Context) error {
 		return err
 	}
 	defer stopAudit()
-	gw, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, events: out.events, configPath: l.path, logPath: out.logPath, tokens: tokens, audit: trail,
+	gw, tools, stopMCP, err := mountMCP(srv, snap, log, mcpMount{observe: out.observe, events: out.events, configPath: l.path, logPath: out.logPath, tokens: tokens, audit: trail,
 		check:  func(files config.Overlay) error { return a.checkConfig(l.path, files) },
 		reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) }})
 	if err != nil {
@@ -143,7 +143,7 @@ func (a *App) serve(ctx context.Context) error {
 	uiCtx, stopUI := context.WithCancel(ctx)
 	web, err := prepareUI(uiCtx, l.cfg, out.logPath, srv, ln.Addr().String(), log, uiEdit{
 		Path: l.path, Check: func(files config.Overlay) error { return a.checkConfig(l.path, files) }, Reload: func(ctx context.Context) error { return reloadNow(ctx, reloads) },
-		MCP: mcpPanel{gw}, OAuth: tokens, Audit: trail, Sealer: out.sealer,
+		MCP: mcpPanel{gw}, OAuth: tokens, Audit: trail, Sealer: out.sealer, Control: tools, Telemetry: out.otlpCounts,
 	})
 	if err != nil {
 		stopUI()

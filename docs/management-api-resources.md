@@ -43,6 +43,29 @@ Generated from the tools the API serves (`go run ./tools/genapiref`). Keys, page
 | `apis[].url` | string | always |
 | `mount` | string | always |
 
+## audit
+
+`GET /control/v1/audit` — The audit trail, newest first: every change and sign-in, who made it and from where.
+
+| parameter | type | |
+|---|---|---|
+| `action` | string | an action like key.created, or a prefix: key.* |
+| `actor` | string | ui:<user>, cli, mcp:<key>, api:<key>, gateway |
+| `before` | integer | next_before of the previous page |
+| `limit` | integer (1–100) |  |
+| `since` | string | e.g. 24h, 7d |
+
+| answer | type | |
+|---|---|---|
+| `entries` | list of objects | always |
+| `entries[].action` | string | always |
+| `entries[].actor` | string | always |
+| `entries[].detail` | string | always |
+| `entries[].ip` | string | always |
+| `entries[].seq` | integer | always |
+| `entries[].time` | time (RFC 3339) | always |
+| `next_before` | integer | when set · pass as before for the next page; absent on the last |
+
 ## budgets
 
 `GET /control/v1/budgets` — Spend against every configured budget, today and this month.
@@ -190,3 +213,65 @@ Generated from the tools the API serves (`go run ./tools/genapiref`). Keys, page
 | `rows[].p95_ms` | number | always |
 | `rows[].requests` | integer | always |
 | `since` | time (RFC 3339) | always |
+
+## webhook-deliveries
+
+`GET /control/v1/webhook-deliveries` — Webhook deliveries, newest first: state, attempts, last answer. With id: one delivery with the event it carries.
+
+| parameter | type | |
+|---|---|---|
+| `before` | integer | only older deliveries: next_before of the previous page |
+| `id` | integer | one delivery, with its payload |
+| `limit` | integer (1–100) |  |
+| `state` | `pending`, `delivered`, `failed` |  |
+| `webhook` | string |  |
+
+| answer | type | |
+|---|---|---|
+| `deliveries` | list of objects | when set |
+| `deliveries[].attempts` | integer | always |
+| `deliveries[].created` | time (RFC 3339) | always |
+| `deliveries[].done` | time (RFC 3339) | when set |
+| `deliveries[].duration_ms` | integer | always |
+| `deliveries[].event_id` | string | always |
+| `deliveries[].event_type` | string | always |
+| `deliveries[].id` | integer | always |
+| `deliveries[].last_error` | string | always |
+| `deliveries[].last_status` | integer | always |
+| `deliveries[].next_attempt` | time (RFC 3339) | when set |
+| `deliveries[].state` | `pending`, `delivered`, `failed` | always |
+| `deliveries[].webhook` | string | always |
+| `delivery` | object | when set |
+| `delivery.attempts` | integer | always |
+| `delivery.created` | time (RFC 3339) | always |
+| `delivery.done` | time (RFC 3339) | when set |
+| `delivery.duration_ms` | integer | always |
+| `delivery.event_id` | string | always |
+| `delivery.event_type` | string | always |
+| `delivery.id` | integer | always |
+| `delivery.last_error` | string | always |
+| `delivery.last_status` | integer | always |
+| `delivery.next_attempt` | time (RFC 3339) | when set |
+| `delivery.payload` | string | always · the event as signed and sent |
+| `delivery.response` | string | always · the receiver's answer, its first 2 KB |
+| `delivery.state` | `pending`, `delivered`, `failed` | always |
+| `delivery.webhook` | string | always |
+| `next_before` | integer | when set · pass as before for the next page; absent on the last |
+
+## webhooks
+
+`GET /control/v1/webhooks` — The webhooks: URL (credentials removed), events, state (ok, idle, failing, disabled), queue and deliveries in the last 24 hours.
+
+| answer | type | |
+|---|---|---|
+| `webhooks` | list of objects | always |
+| `webhooks[].delivered_24h` | integer | always |
+| `webhooks[].events` | list of strings | always |
+| `webhooks[].failed_24h` | integer | always |
+| `webhooks[].failing_since` | time (RFC 3339) | when set |
+| `webhooks[].last_delivered` | time (RFC 3339) | when set |
+| `webhooks[].last_error` | string | when set |
+| `webhooks[].name` | string | always |
+| `webhooks[].pending` | integer | always |
+| `webhooks[].state` | `ok`, `idle`, `failing`, `disabled` | always |
+| `webhooks[].url` | string | always |

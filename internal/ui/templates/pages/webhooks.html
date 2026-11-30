@@ -1,0 +1,62 @@
+{{/* Webhooks and their deliveries. Copyright © 2026 Akyros Labs LLC. SPDX-License-Identifier: BUSL-1.1 */}}
+{{define "content"}}
+{{- $p := .}}
+{{- with .Data}}
+{{template "page-header" dict "Eyebrow" "Observability" "Title" "Webhooks" "Desc" "Events sent to your URLs, signed per Standard Webhooks and retried for two days. Test a receiver, see every delivery, send failed ones again." "Page" $p}}
+<div class="page-body stack">
+  {{with .Notice}}<div class="alert ok">{{.}}</div>{{end}}
+  {{with .Error}}<div class="alert err">{{.}}</div>{{end}}
+  <div class="card">
+    {{if .Webhooks}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Webhook</th><th>State</th><th>Queue</th><th>Last 24 h</th><th>Last delivery</th><th></th></tr></thead>
+      <tbody>
+      {{range .Webhooks}}
+      <tr>
+        <td><span class="mono">{{.Name}}</span><div class="muted small truncate">{{.URL}}</div>
+          <div class="muted small">{{range $i, $e := .Events}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}</div></td>
+        <td><span class="chip {{if eq .State "ok"}}ok{{else if eq .State "failing"}}err{{else if eq .State "idle"}}{{else}}warn{{end}}">{{.State}}</span>
+          {{with .LastError}}<div class="muted small truncate" title="{{.}}">{{.}}</div>{{end}}</td>
+        <td class="mono">{{.Pending}}</td>
+        <td class="small">{{.Delivered24h}} delivered{{if .Failed24h}} <span class="chip err">{{.Failed24h}} failed</span>{{end}}</td>
+        <td class="small">{{.Last}}</td>
+        <td class="row end">
+          {{if ne .State "disabled"}}<form method="post" action="{{link "/webhooks/"}}{{.Name}}/test">{{template "csrf" $p}}<button class="btn sm">Send test</button></form>{{end}}
+          {{if .Failed24h}}<form method="post" action="{{link "/webhooks/"}}{{.Name}}/redeliver" data-confirm="Send the failed deliveries of {{.Name}} again?" data-confirm-body="Every delivery this webhook gave up is queued again, attempts reset." data-confirm-ok="Send again">{{template "csrf" $p}}<button class="btn sm">Redeliver failed</button></form>{{end}}
+        </td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else if .NoControl}}
+    {{template "empty" dict "Title" "Not available" "Text" "This page needs the gateway's control tools; start the web UI with promptgate start."}}
+    {{else}}
+    {{template "empty" dict "Title" "No webhooks yet" "Text" "Add one under webhooks: in the config — url, secret and the events to send. PromptGate picks it up within seconds."}}
+    {{end}}
+  </div>
+  {{if .Webhooks}}
+  <form method="get" action="{{link "/webhooks"}}" class="card pad filters">
+    <label class="field"><span class="field-label">Webhook</span><select name="webhook"><option value="">all</option>{{$h := .Hook}}{{range .Webhooks}}<option{{if eq .Name $h}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label class="field"><span class="field-label">State</span><select name="state"><option value="">all</option>{{$s := .State}}{{range (list "pending" "delivered" "failed")}}<option{{if eq . $s}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <div class="filter-actions"><button class="btn primary">Filter</button><a class="btn ghost" href="{{link "/webhooks"}}">Reset</a></div>
+  </form>
+  <div class="card">
+    {{if .Deliveries}}<div class="table-wrap"><table class="table">
+      <thead><tr><th>#</th><th>Created</th><th>Webhook</th><th>Event</th><th>State</th><th>Attempts</th><th>Last answer</th></tr></thead>
+      <tbody>{{range .Deliveries}}<tr>
+        <td class="mono small"><a href="{{link "/webhooks/deliveries/"}}{{.ID}}">{{.ID}}</a></td>
+        <td class="small nowrap">{{.When}}</td>
+        <td class="mono">{{.Webhook}}</td>
+        <td><code>{{.EventType}}</code></td>
+        <td><span class="chip {{if eq .State "delivered"}}ok{{else if eq .State "failed"}}err{{else}}warn{{end}}">{{.State}}</span></td>
+        <td class="mono">{{.Attempts}}</td>
+        <td class="small">{{if .LastError}}{{.LastError}}{{else if .LastStatus}}HTTP {{.LastStatus}} · {{.DurationMS}} ms{{else}}—{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table></div>
+    {{else}}{{template "empty" dict "Title" "No deliveries" "Text" "None match — deliveries are kept 30 days after they finish."}}{{end}}
+  </div>
+  {{with .Older}}<div><a class="btn" href="{{.}}">Older deliveries {{icon "arrow-right" 13}}</a></div>{{end}}
+  {{end}}
+</div>
+{{- end}}
+{{end}}
