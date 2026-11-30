@@ -165,8 +165,18 @@ sub-key of PromptGate's secret key (`PROMPTGATE_SECRET_KEY`, or
 `secret.key` next to the config — the same key that seals
 [OAuth tokens](oauth.md) and signs the [audit trail](audit.md)), so a copy
 of `promptgate.db` alone — a backup, a synced folder, a file sent to
-support — reveals none of it. The web UI and `promptgate replay` decrypt
-it; the `sqlite3` tool shows only the metadata.
+support — reveals none of it. The web UI, `promptgate logs show <id>`
+and `promptgate replay` decrypt it; the `sqlite3` tool shows only the
+metadata.
+
+Content stored before encryption (PromptGate before v0.10) is encrypted
+in the background on the first start, in small batches between requests;
+SQLite then overwrites the pages that held it and empties its journal, so
+no plain text is left in the file. The database and its `-wal` / `-shm`
+files are readable by their owner only (0600, also files an older version
+left 0644); PromptGate warns when others can list the directory, but
+doesn't change a directory it may share with other things. On Windows the
+files keep the user profile's permissions.
 
 Times, status, model, tokens, cost and the [end user](users.md) stay
 readable, so stats, budgets and charts run as fast as before. For the end

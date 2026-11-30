@@ -114,6 +114,7 @@ func newLogsCommand(app *App) *cobra.Command {
 	fl.StringVar(&f.Status, "status", "", "filter by status code or class, e.g. 429 or 5xx")
 	fl.BoolVarP(&follow, "follow", "f", false, "keep printing new requests")
 	fl.BoolVar(&asJSON, "json", false, "one JSON object per line")
+	cmd.AddCommand(newLogsShowCommand(app))
 	return cmd
 }
 
@@ -178,12 +179,16 @@ type jsonRow struct {
 	Surface    string    `json:"surface"`
 }
 
+func jsonOf(r store.Row) jsonRow {
+	return jsonRow{r.ID, r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.CacheHit, r.Stream, r.Status,
+		ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard, r.Surface}
+}
+
 func printRows(out io.Writer, rows []store.Row, asJSON bool) error {
 	if asJSON {
 		enc := json.NewEncoder(out)
 		for _, r := range rows {
-			if err := enc.Encode(jsonRow{r.ID, r.Time, r.Route, r.Provider, r.Model, r.Key, r.User, r.Endpoint, r.EndpointVersion, r.Rule, r.Session, r.CacheHit, r.Stream, r.Status,
-				ms(r.TTFB), ms(r.Duration), r.Bytes, r.Input, r.Output, r.Cache, r.Cost, r.Error, r.Fallback, r.Guard, r.Surface}); err != nil {
+			if err := enc.Encode(jsonOf(r)); err != nil {
 				return err
 			}
 		}

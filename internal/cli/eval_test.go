@@ -79,6 +79,22 @@ func TestReplay(t *testing.T) {
 	if code := h.run("replay", id, "--model", "groq:other", "--json", "--provider-key", "gsk_client"); code != 0 || !strings.Contains(h.out.String(), `"provider":"groq"`) {
 		t.Errorf("replay --model: %s %s", h.out, h.err)
 	}
+	// logs show decrypts the same content.
+	if code := h.run("logs", "show", id); code != 0 || !strings.Contains(h.out.String(), "Sent to the provider:") ||
+		!strings.Contains(h.out.String(), "ZEBRA-4471") || !strings.Contains(h.out.String(), "Answer:") {
+		t.Errorf("logs show: %d %s %s", code, h.out, h.err)
+	}
+	var shown jsonDetail
+	if h.run("logs", "show", id, "--json"); json.Unmarshal(h.out.Bytes(), &shown) != nil || shown.Content != "shown" ||
+		!strings.Contains(shown.Request, "ZEBRA-4471") || shown.ID != row.ID {
+		t.Errorf("logs show --json: %s", h.out)
+	}
+	// Another secret key: the row, not the content.
+	_ = os.WriteFile(filepath.Join(filepath.Dir(h.configPath()), "secret.key"), []byte("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"), 0o600)
+	if code := h.run("logs", "show", id); code != 0 || strings.Contains(h.out.String(), "ZEBRA-4471") ||
+		!strings.Contains(h.out.String(), "different secret key") {
+		t.Errorf("logs show with another key: %d %s %s", code, h.out, h.err)
+	}
 	if code := h.run("replay", "999"); code != 1 || !strings.Contains(h.err.String(), "no logged request") {
 		t.Errorf("unknown id: %s", h.err)
 	}

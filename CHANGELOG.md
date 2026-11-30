@@ -14,8 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sealed with AES-256-GCM before they are written, keyed from the
   secret key — a copy of `promptgate.db` reveals none of it. The web UI
   and `promptgate replay` decrypt it; numbers stay readable, so stats
-  and budgets are as fast as before. Request log schema v18
+  and budgets are as fast as before. Content stored before is encrypted
+  in the background on the first start, and the pages that held it are
+  overwritten. Request log schema v18
   ([encrypted request content](docs/configuration.md#encrypted-request-content)).
+- `promptgate logs show <id>`: one request with what the provider got
+  and answered, decrypted; `--json` for scripts.
+
+### Changed
+
+- The request log and its `-wal` / `-shm` files are readable by their
+  owner only (0600); SQLite created them 0644 before, and files from
+  older versions are tightened on start. A request log directory others
+  can list is reported in the log.
 
 ### Changed
 

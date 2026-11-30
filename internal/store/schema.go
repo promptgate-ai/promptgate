@@ -213,14 +213,18 @@ const dsnPragmas = "_pragma=busy_timeout(5000)&_pragma=temp_store(MEMORY)"
 // every transaction take the write lock at BEGIN, where busy_timeout
 // waits for it; a deferred transaction that read first fails at once
 // with SQLITE_BUSY when another process (CLI, UI, webhook queue) wrote
-// meanwhile.
-const writePragmas = "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
+// meanwhile. secure_delete(FAST) zeroes deleted content where that costs
+// no extra I/O: pruned rows leave less behind.
+const writePragmas = "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=secure_delete(FAST)&_txlock=immediate"
 
 func open(path string, readOnly bool) (*sql.DB, error) {
 	dsn := "file:" + path + "?" + dsnPragmas
 	if readOnly {
 		dsn += "&mode=ro"
 	} else {
+		if err := private(path); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
 		dsn += writePragmas
 	}
 	db, err := sql.Open("sqlite", dsn)

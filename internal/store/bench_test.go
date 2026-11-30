@@ -5,12 +5,16 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/event"
+	"github.com/promptgate-ai/promptgate/internal/secretbox"
 )
 
 // BenchmarkWriterThroughput measures sustained rows/s through the queue,
@@ -114,4 +118,49 @@ func BenchmarkSeriesThirtyDays(b *testing.B) {
 			b.Fatalf("%d points, %+v, %v", len(pts), pts[1], err)
 		}
 	}
+}
+
+// BenchmarkWriterBodies: rows/s and file size with logging.bodies on —
+// stored as sent, and compressed + sealed. 16 KB requests and 4 KB
+// answers of varied code-like JSON.
+func BenchmarkWriterBodies(b *testing.B) {
+	req, resp := codeJSON(16<<10, 1), codeJSON(4<<10, 2)
+	key := make([]byte, 32)
+	sealer, _ := secretbox.New(key)
+	for name, s := range map[string]Sealer{"plain": nil, "sealed": sealer} {
+		b.Run(name, func(b *testing.B) {
+			path := filepath.Join(b.TempDir(), "bench.db")
+			w, err := Open(path, Options{QueueSize: 1 << 20, Sealer: s})
+			if err != nil {
+				b.Fatal(err)
+			}
+			start := time.Now()
+			for range b.N {
+				e := ev("openai", "gpt-4o-mini", 200, time.Millisecond, 12, 20)
+				e.Extra = &event.Extra{RequestBody: req, ResponseBody: resp}
+				w.Observe(e)
+			}
+			if err := w.Close(); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportMetric(float64(w.Written())/time.Since(start).Seconds(), "rows/s")
+			b.ReportMetric(float64(w.Dropped()), "dropped")
+			if st, err := os.Stat(path); err == nil {
+				b.ReportMetric(float64(st.Size())/float64(b.N), "B/row")
+			}
+		})
+	}
+}
+
+// codeJSON is a chat request of about n bytes whose content varies like
+// source code does.
+func codeJSON(n, seed int) []byte {
+	var sb strings.Builder
+	sb.WriteString(`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"`)
+	for i := seed; sb.Len() < n; i++ {
+		fmt.Fprintf(&sb, `func handler%d(w http.ResponseWriter, r *http.Request) {\n\tid%d := r.PathValue(\"id\") // %x\n\tif n := len(id%d); n > %d { http.Error(w, \"too long: \" + strconv.Itoa(n), %d) }\n}\n`,
+			i*7919%100003, i, i*2654435761, i, i%97, 400+i%30)
+	}
+	sb.WriteString(`"}]}`)
+	return []byte(sb.String())
 }

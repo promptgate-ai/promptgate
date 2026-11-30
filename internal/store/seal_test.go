@@ -129,3 +129,40 @@ func BenchmarkSealBody(b *testing.B) {
 		sealBody(s, body, "request_body", 1)
 	}
 }
+
+// TestOlderBodiesSealed: a log written without a key is sealed in the
+// background once a key is there; no plain text is left in the file.
+func TestOlderBodiesSealed(t *testing.T) {
+	var events []event.Event
+	for range 150 { // more than one batch
+		events = append(events, withBodies(ev("openai", "m", 200, time.Millisecond, 1, 1), secretBody, `{"answer":"ACME-7731 ok"}`))
+	}
+	events = append(events, ev("openai", "m", 200, time.Millisecond, 1, 1))
+	path := fill(t, Options{}, events...)
+	key := box(t)
+	w, err := Open(path, Options{Sealer: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-w.resealed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("older bodies not sealed in time")
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{path, path + "-wal"} {
+		if raw, err := os.ReadFile(f); err == nil && bytes.Contains(raw, []byte("ACME-7731")) {
+			t.Fatalf("%s still holds plain request content", f)
+		}
+	}
+	r := reader(t, path)
+	r.SetSealer(key)
+	var plain int
+	_ = r.db.QueryRow(`SELECT count(*) FROM requests WHERE sealed = 0 AND request_body IS NOT NULL`).Scan(&plain)
+	_, req, resp, err := r.Get(context.Background(), 150)
+	if plain != 0 || err != nil || string(req) != secretBody || !strings.Contains(string(resp), "ACME-7731") {
+		t.Errorf("plain rows %d; row 150: %v %q %q", plain, err, req, resp)
+	}
+}

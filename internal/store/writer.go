@@ -32,6 +32,10 @@ type Writer struct {
 	users      userDays // per batch
 	days       *days    // per batch
 	sealing    *sealing // nil without a sealer
+	// stopReseal ends the background sealing of older bodies, resealed
+	// is closed once it has stopped.
+	stopReseal context.CancelFunc
+	resealed   chan struct{}
 	done       chan struct{}
 	once       sync.Once
 }
@@ -47,6 +51,7 @@ func Open(path string, opts Options) (*Writer, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // exactly one writer connection
+	warnShared(path, opts.Log)
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, err
@@ -54,6 +59,10 @@ func Open(path string, opts Options) (*Writer, error) {
 	w := &Writer{db: db, opts: opts, queue: make(chan event.Event, opts.QueueSize), done: make(chan struct{}), agg: newRollups("rollups"), mcpAgg: newRollups("mcp_rollups"), apiAgg: newRollups("api_rollups"), users: userDays{}, days: newDays()}
 	if opts.Sealer != nil {
 		w.sealing = newSealing(opts.Sealer, opts.QueueSize, w.enqueue)
+		var ctx context.Context
+		ctx, w.stopReseal = context.WithCancel(context.Background())
+		w.resealed = make(chan struct{})
+		go w.resealOld(ctx)
 	}
 	go w.loop()
 	return w, nil
@@ -89,6 +98,8 @@ func (w *Writer) Written() int64 { return w.written.Load() }
 func (w *Writer) Close() error {
 	w.once.Do(func() {
 		if w.sealing != nil {
+			w.stopReseal()
+			<-w.resealed
 			w.sealing.close() // its goroutines still enqueue
 		}
 		close(w.queue)
