@@ -4,7 +4,7 @@
 package telemetry
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/promptgate-ai/promptgate/internal/event"
@@ -22,15 +22,28 @@ func record(e event.Event, sp otlp.Span, traced bool) otlp.LogRecord {
 	case e.Status >= 400:
 		sev = otlp.SeverityWarn
 	}
-	body := fmt.Sprintf("%s %d", e.Route, e.Status)
-	if target := strings.Trim(e.Provider+"/"+e.Model, "/"); target != "" {
-		body += " " + target
+	var body strings.Builder
+	body.Grow(len(e.Route) + len(e.Provider) + len(e.Model) + 24)
+	body.WriteString(e.Route)
+	body.WriteByte(' ')
+	var num [20]byte // numbers through a stack buffer: Itoa would allocate
+	body.Write(strconv.AppendInt(num[:0], int64(e.Status), 10))
+	if e.Provider != "" || e.Model != "" { // provider/model, either alone
+		body.WriteByte(' ')
+		body.WriteString(e.Provider)
+		if e.Provider != "" && e.Model != "" {
+			body.WriteByte('/')
+		}
+		body.WriteString(e.Model)
 	}
-	body += fmt.Sprintf(" %dms", e.Duration.Milliseconds())
+	body.WriteByte(' ')
+	body.Write(strconv.AppendInt(num[:0], e.Duration.Milliseconds(), 10))
+	body.WriteString("ms")
 	if e.Err != nil {
-		body += " — " + e.Err.Error()
+		body.WriteString(" — ")
+		body.WriteString(e.Err.Error())
 	}
-	r := otlp.LogRecord{Time: e.Time, Severity: sev, Body: body, Event: "promptgate.request", Attrs: sp.Attrs}
+	r := otlp.LogRecord{Time: e.Time, Severity: sev, Body: body.String(), Event: "promptgate.request", Attrs: sp.Attrs}
 	if traced {
 		r.Trace, r.Span = sp.Trace, sp.ID
 	}

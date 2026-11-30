@@ -31,7 +31,7 @@ func TestCollector(t *testing.T) {
 		e.Span(Span{Trace: tid, ID: SpanID{1, 1, 1, 1, 1, 1, 1, 1}, Name: "chat gpt-5", Kind: KindServer,
 			Start: start, End: start.Add(1500 * time.Millisecond), Status: StatusError, Message: "provider answered 529",
 			Attrs: []Attr{Str("gen_ai.request.model", "gpt-5"), Int("gen_ai.usage.input_tokens", 1234567890123),
-				Float("promptgate.cost_usd", 0.0125), Bool("promptgate.stream", true), Attr{"promptgate.fallbacks", []string{"a", "b"}},
+				Float("promptgate.cost_usd", 0.0125), Bool("promptgate.stream", true), List("promptgate.fallbacks", []string{"a", "b"}),
 				Str("empty", "")},
 			Events: []SpanEvent{{Time: start.Add(time.Millisecond), Name: "guardrail", Attrs: []Attr{Str("guard", "pii")}}}})
 		e.Span(Span{Trace: tid, ID: SpanID{2, 2, 2, 2, 2, 2, 2, 2}, Parent: SpanID{1, 1, 1, 1, 1, 1, 1, 1},

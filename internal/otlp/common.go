@@ -4,24 +4,58 @@
 package otlp
 
 import (
-	"fmt"
+	"math"
 	"strconv"
 )
 
-// Attr is one attribute. Value is a string, bool, int, int64, float64
-// or []string; anything else is written as its text.
+// Attr is one attribute: a string, bool, int, float or string list,
+// held without boxing so building a span doesn't allocate per value.
 type Attr struct {
-	Key   string
-	Value any
+	Key  string
+	str  string
+	num  uint64    // int64, float64 bits or bool
+	list *[]string // a pointer keeps Attr small; lists are rare
+	kind kind
 }
 
-// Str, Int, Float and Bool build attributes.
-func Str(k, v string) Attr       { return Attr{k, v} }
-func Int(k string, v int64) Attr { return Attr{k, v} }
-func Float(k string, v float64) Attr {
-	return Attr{k, v}
+type kind uint8
+
+const (
+	kindStr kind = iota
+	kindBool
+	kindInt
+	kindFloat
+	kindList
+)
+
+// Str, Int, Float, Bool and List build attributes.
+func Str(k, v string) Attr           { return Attr{Key: k, str: v} }
+func Int(k string, v int64) Attr     { return Attr{Key: k, num: uint64(v), kind: kindInt} }
+func Float(k string, v float64) Attr { return Attr{Key: k, num: math.Float64bits(v), kind: kindFloat} }
+func Bool(k string, v bool) Attr {
+	a := Attr{Key: k, kind: kindBool}
+	if v {
+		a.num = 1
+	}
+	return a
 }
-func Bool(k string, v bool) Attr { return Attr{k, v} }
+func List(k string, v []string) Attr { return Attr{Key: k, list: &v, kind: kindList} }
+
+// Value is the attribute's value as a string, bool, int64, float64 or
+// []string.
+func (a Attr) Value() any {
+	switch a.kind {
+	case kindBool:
+		return a.num == 1
+	case kindInt:
+		return int64(a.num)
+	case kindFloat:
+		return math.Float64frombits(a.num)
+	case kindList:
+		return *a.list
+	}
+	return a.str
+}
 
 // Resource describes the process sending telemetry: service.name and
 // friends.
@@ -36,42 +70,42 @@ type Scope struct{ Name, Version string }
 // resource.proto: Resource{attributes=1}.
 
 func (p *pb) attrs(field int, as []Attr) {
-	for _, a := range as {
+	for i := range as {
 		p.message(field, func(p *pb) {
-			p.string(1, a.Key)
-			p.message(2, func(p *pb) { p.anyValue(a.Value) })
+			p.string(1, as[i].Key)
+			p.message(2, func(p *pb) { p.anyValue(&as[i]) })
 		})
 	}
 }
 
-func (p *pb) anyValue(v any) {
-	switch x := v.(type) {
-	case string:
-		// An empty string is still a value: write the tag even then.
-		p.tag(1, wireBytes)
-		p.varint(uint64(len(x)))
-		p.b = append(p.b, x...)
-	case bool:
+func (p *pb) anyValue(a *Attr) {
+	switch a.kind {
+	case kindBool:
 		p.tag(2, wireVarint)
-		p.varint(map[bool]uint64{false: 0, true: 1}[x])
-	case int:
+		p.varint(a.num)
+	case kindInt:
 		p.tag(3, wireVarint)
-		p.varint(uint64(int64(x)))
-	case int64:
-		p.tag(3, wireVarint)
-		p.varint(uint64(x))
-	case float64:
+		p.varint(a.num)
+	case kindFloat:
 		p.tag(4, wire64)
-		p.b = appendFloat(p.b, x)
-	case []string:
+		p.b = appendFloat(p.b, math.Float64frombits(a.num))
+	case kindList:
 		p.message(5, func(p *pb) {
-			for _, s := range x {
-				p.message(1, func(p *pb) { p.anyValue(s) })
+			for _, s := range *a.list {
+				p.message(1, func(p *pb) { p.stringValue(s) })
 			}
 		})
 	default:
-		p.anyValue(fmt.Sprint(x))
+		p.stringValue(a.str)
 	}
+}
+
+// stringValue is AnyValue.string_value. An empty string is still a
+// value: the tag is written even then.
+func (p *pb) stringValue(s string) {
+	p.tag(1, wireBytes)
+	p.varint(uint64(len(s)))
+	p.b = append(p.b, s...)
 }
 
 func (p *pb) resource(field int, r Resource) {
@@ -91,31 +125,27 @@ func (p *pb) scope(field int, s Scope) {
 func jsonAttrs(as []Attr) []any {
 	out := make([]any, 0, len(as))
 	for _, a := range as {
-		out = append(out, map[string]any{"key": a.Key, "value": jsonValue(a.Value)})
+		out = append(out, map[string]any{"key": a.Key, "value": jsonValue(a)})
 	}
 	return out
 }
 
-func jsonValue(v any) map[string]any {
-	switch x := v.(type) {
-	case string:
-		return map[string]any{"stringValue": x}
-	case bool:
-		return map[string]any{"boolValue": x}
-	case int:
-		return map[string]any{"intValue": strconv.Itoa(x)}
-	case int64:
-		return map[string]any{"intValue": strconv.FormatInt(x, 10)}
-	case float64:
-		return map[string]any{"doubleValue": x}
-	case []string:
-		vals := make([]any, 0, len(x))
-		for _, s := range x {
-			vals = append(vals, jsonValue(s))
+func jsonValue(a Attr) map[string]any {
+	switch a.kind {
+	case kindBool:
+		return map[string]any{"boolValue": a.num == 1}
+	case kindInt:
+		return map[string]any{"intValue": strconv.FormatInt(int64(a.num), 10)}
+	case kindFloat:
+		return map[string]any{"doubleValue": math.Float64frombits(a.num)}
+	case kindList:
+		vals := make([]any, 0, len(*a.list))
+		for _, s := range *a.list {
+			vals = append(vals, jsonValue(Attr{str: s}))
 		}
 		return map[string]any{"arrayValue": map[string]any{"values": vals}}
 	}
-	return jsonValue(fmt.Sprint(v))
+	return map[string]any{"stringValue": a.str}
 }
 
 func jsonResource(r Resource) map[string]any { return map[string]any{"attributes": jsonAttrs(r.Attrs)} }

@@ -91,3 +91,23 @@ func BenchmarkSink(b *testing.B) {
 		b.Fatalf("dropped: %+v", st)
 	}
 }
+
+// TestAllocs keeps what a request costs in allocations from creeping
+// back: the trace context on the request path, and its span, attempt
+// span and log record on the sink's goroutine (21 before v0.10.1).
+func TestAllocs(t *testing.T) {
+	h := http.Header{}
+	if n := testing.AllocsPerRun(100, func() { _ = tracectx.Start(h, 1) }); n > 1 {
+		t.Errorf("tracectx.Start: %v allocations, want 1", n)
+	}
+	s := &Sink{cost: func(event.Event) (float64, bool) { return 0.01, true }}
+	e := benchEvent()
+	n := testing.AllocsPerRun(100, func() {
+		sp := s.span(e)
+		_ = attemptSpan(sp, e.Extra.Attempts[0])
+		_ = record(e, sp, true)
+	})
+	if n > 5 {
+		t.Errorf("span, attempt and record: %v allocations, want at most 5", n)
+	}
+}

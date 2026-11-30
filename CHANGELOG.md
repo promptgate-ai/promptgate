@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- OpenTelemetry: a traced request allocates 5 times instead of 21
+  (1 instead of 3 on the request path), with about the same number of
+  bytes, so the garbage collector has less to do with telemetry on
+  ([numbers](bench/results/2026-11-30-go-v0.10-telemetry.md#fewer-allocations)).
+
 ## [0.10.0] - 2026-11-30
 
 Operations from the outside, and a guard on what models answer. The

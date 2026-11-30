@@ -57,7 +57,7 @@ func (p *pb) logRecord(l *LogRecord) {
 	p.fixed64(1, nanos(l.Time))
 	p.uint(2, uint64(l.Severity))
 	p.string(3, severityText(l.Severity))
-	p.message(5, func(p *pb) { p.anyValue(l.Body) })
+	p.message(5, func(p *pb) { p.stringValue(l.Body) })
 	p.attrs(6, l.Attrs)
 	if !l.Trace.IsZero() {
 		p.bytes(9, l.Trace[:])
@@ -73,7 +73,7 @@ func EncodeLogsJSON(r Resource, s Scope, recs []LogRecord) ([]byte, error) {
 	for _, l := range recs {
 		t := strconv.FormatUint(nanos(l.Time), 10)
 		m := map[string]any{"timeUnixNano": t, "observedTimeUnixNano": t, "severityNumber": int(l.Severity),
-			"severityText": severityText(l.Severity), "body": jsonValue(l.Body), "attributes": jsonAttrs(l.Attrs)}
+			"severityText": severityText(l.Severity), "body": jsonValue(Attr{str: l.Body}), "attributes": jsonAttrs(l.Attrs)}
 		if l.Event != "" {
 			m["eventName"] = l.Event
 		}

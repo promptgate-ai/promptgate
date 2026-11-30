@@ -23,7 +23,7 @@ func TestToOTLP(t *testing.T) {
 			Series: []metrics.Series{{Counts: []uint64{1, 2}, Sum: 3.2, Count: 3}}},
 	})
 	if len(ms) != 3 || ms[0].Kind != otlp.Counter || ms[0].Description != "Requests." || ms[0].Points[0].Value != 4 ||
-		ms[0].Points[0].Attrs[0] != otlp.Str("provider", "openai") || !ms[0].Start.Equal(since) || !ms[0].Time.Equal(now) ||
+		ms[0].Points[0].Attrs[0].Key != "provider" || ms[0].Points[0].Attrs[0].Value() != "openai" || !ms[0].Start.Equal(since) || !ms[0].Time.Equal(now) ||
 		ms[1].Kind != otlp.Gauge || ms[2].Kind != otlp.Histogram || ms[2].Unit != "s" || ms[2].Bounds[0] != 0.5 ||
 		ms[2].Points[0].Count != 3 || ms[2].Points[0].Counts[1] != 2 {
 		t.Errorf("%+v", ms)

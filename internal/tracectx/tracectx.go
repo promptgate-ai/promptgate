@@ -28,9 +28,10 @@ type Context struct {
 // otherwise a new trace starts, sampled with probability sample.
 func Start(h http.Header, sample float64) *Context {
 	c := &Context{Span: NewSpanID()}
-	if tid, parent, flags, ok := parse(h.Get("traceparent")); ok {
+	// Canonical names: Get needn't allocate to fold them.
+	if tid, parent, flags, ok := parse(h.Get("Traceparent")); ok {
 		c.Trace, c.Parent, c.Sampled = tid, parent, flags&1 == 1
-		if s := h.Get("tracestate"); len(s) <= 512 {
+		if s := h.Get("Tracestate"); len(s) <= 512 {
 			c.State = s
 		}
 		return c
@@ -69,8 +70,14 @@ func (c *Context) Header(span [8]byte) string {
 // parse reads a version-00 traceparent: 00-<32 hex>-<16 hex>-<2 hex>.
 // Later versions are read by their first four fields, as the spec asks.
 func parse(v string) (tid [16]byte, parent [8]byte, flags byte, ok bool) {
-	parts := strings.Split(strings.TrimSpace(v), "-")
-	if len(parts) < 4 || len(parts[0]) != 2 || parts[0] == "ff" || parts[0] == "00" && len(parts) != 4 {
+	// The first four fields, and whether more follow — without the
+	// slice Split would allocate on every request.
+	var parts [4]string
+	n, rest, more := 0, strings.TrimSpace(v), true
+	for ; n < len(parts) && more; n++ {
+		parts[n], rest, more = strings.Cut(rest, "-")
+	}
+	if n < 4 || len(parts[0]) != 2 || parts[0] == "ff" || parts[0] == "00" && more {
 		return tid, parent, 0, false
 	}
 	if !lowerHex(parts[0]) || !lowerHex(parts[1]) || !lowerHex(parts[2]) || !lowerHex(parts[3]) ||

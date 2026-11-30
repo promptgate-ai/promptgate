@@ -21,7 +21,7 @@ var start = time.Date(2026, 11, 30, 12, 0, 0, 123456789, time.UTC)
 func sample() []Span {
 	return []Span{{Trace: TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, ID: SpanID{1, 1, 1, 1, 1, 1, 1, 1},
 		Name: "chat gpt-5", Kind: KindServer, Start: start, End: start.Add(1500 * time.Millisecond), Status: StatusError,
-		Message: "529", Attrs: []Attr{Str("m", "gpt-5"), Int("n", 300), Float("c", 0.5), Bool("s", true), Attr{"l", []string{"a"}}},
+		Message: "529", Attrs: []Attr{Str("m", "gpt-5"), Int("n", 300), Float("c", 0.5), Bool("s", true), List("l", []string{"a"})},
 		Events: []SpanEvent{{Time: start, Name: "g"}}}}
 }
 

@@ -19,7 +19,7 @@ import (
 func attrs(s otlp.Span) map[string]string {
 	m := map[string]string{}
 	for _, a := range s.Attrs {
-		m[a.Key] = fmt.Sprint(a.Value)
+		m[a.Key] = fmt.Sprint(a.Value())
 	}
 	return m
 }

@@ -18,7 +18,8 @@ import (
 // promptgate.*.
 func (t *Sink) span(e event.Event) otlp.Span {
 	tid, sid := newIDs()
-	s := otlp.Span{Trace: tid, ID: sid, Kind: otlp.KindServer, Start: e.Time, End: e.Time.Add(e.Duration)}
+	s := otlp.Span{Trace: tid, ID: sid, Kind: otlp.KindServer, Start: e.Time, End: e.Time.Add(e.Duration),
+		Attrs: make([]otlp.Attr, 0, 16)} // a model request's usual count: one allocation
 	if c := e.Trace; c != nil {
 		s.Trace, s.ID, s.Parent, s.TraceState = c.Trace, c.Span, c.Parent, c.State
 	}
@@ -127,7 +128,7 @@ func errorType(e event.Event) string {
 func attemptSpan(parent otlp.Span, a event.Attempt) otlp.Span {
 	s := otlp.Span{Trace: parent.Trace, ID: a.Span, Parent: parent.ID, TraceState: parent.TraceState,
 		Kind: otlp.KindClient, Start: a.Start, End: a.Start.Add(a.Duration), Name: strings.TrimSpace("chat " + a.Model),
-		Attrs: []otlp.Attr{otlp.Str("gen_ai.provider.name", a.Provider), otlp.Str("gen_ai.request.model", a.Model)}}
+		Attrs: append(make([]otlp.Attr, 0, 4), otlp.Str("gen_ai.provider.name", a.Provider), otlp.Str("gen_ai.request.model", a.Model))}
 	if a.Status != 0 {
 		s.Attrs = append(s.Attrs, otlp.Int("http.response.status_code", int64(a.Status)))
 	}
