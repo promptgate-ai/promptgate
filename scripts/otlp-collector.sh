@@ -4,7 +4,8 @@
 #
 # Checks PromptGate's OTLP encoding against a real OpenTelemetry
 # Collector: starts the collector in Docker with a file exporter, runs
-# internal/otlp's TestCollector (protobuf and JSON), stops it again.
+# internal/otlp's TestCollector* (traces, metrics and logs; protobuf and
+# JSON), stops it again.
 #
 #   scripts/otlp-collector.sh            # collector image as pinned below
 #   OTELCOL_IMAGE=… scripts/otlp-collector.sh
@@ -32,6 +33,12 @@ service:
     traces:
       receivers: [otlp]
       exporters: [file]
+    metrics:
+      receivers: [otlp]
+      exporters: [file]
+    logs:
+      receivers: [otlp]
+      exporters: [file]
 YAML
 
 docker run -d --name "$NAME" -p "127.0.0.1:$PORT:4318" \
@@ -49,4 +56,4 @@ until curl -s -o /dev/null "http://127.0.0.1:$PORT/v1/traces" -X POST -H 'Conten
 done
 
 PROMPTGATE_OTLP_COLLECTOR="http://127.0.0.1:$PORT" PROMPTGATE_OTLP_OUT="$dir/out/telemetry.json" \
-  go test -count=1 -run TestCollector -v ./internal/otlp
+  go test -count=1 -run "TestCollector" -v ./internal/otlp

@@ -4,6 +4,7 @@
 package telemetry
 
 import (
+	"math/rand/v2"
 	"strconv"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 // conventions (gen_ai.*), MCP requests the MCP ones (mcp.*), API
 // Gateway calls the HTTP ones; PromptGate's own facts go under
 // promptgate.*.
-func (t *Tracer) span(e event.Event) otlp.Span {
+func (t *Sink) span(e event.Event) otlp.Span {
 	tid, sid := newIDs()
 	s := otlp.Span{Trace: tid, ID: sid, Kind: otlp.KindServer, Start: e.Time, End: e.Time.Add(e.Duration)}
 	if c := e.Trace; c != nil {
@@ -139,4 +140,18 @@ func attemptSpan(parent otlp.Span, a event.Attempt) otlp.Span {
 		s.Status = otlp.StatusError
 	}
 	return s
+}
+
+// newIDs makes a random trace and span id (W3C: random, not all zero),
+// for a request that has no trace context.
+func newIDs() (otlp.TraceID, otlp.SpanID) {
+	var tid otlp.TraceID
+	var sid otlp.SpanID
+	for tid.IsZero() || sid.IsZero() {
+		a, b, c := rand.Uint64(), rand.Uint64(), rand.Uint64()
+		for i := range 8 {
+			tid[i], tid[8+i], sid[i] = byte(a>>(8*i)), byte(b>>(8*i)), byte(c>>(8*i))
+		}
+	}
+	return tid, sid
 }

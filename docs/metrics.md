@@ -54,6 +54,7 @@ Metrics settings are read at start; a reload logs that a restart is needed.
 | `promptgate_events_dropped_total` | counter | `subscriber` | events a listener lost because its queue was full |
 | `promptgate_webhook_deliveries_total` | counter | `webhook`, `result` | [webhook](webhooks.md) attempts since start: `delivered`, `retried` (failed, tried again later), `given_up`, `dropped` (queue full) |
 | `promptgate_webhook_pending` | gauge | `webhook` | deliveries waiting in the webhook's queue |
+| `promptgate_otlp_items_total` | counter | `signal` (spans, logs, metrics), `result` (sent, dropped, failed) | what went to the [OTLP collector](telemetry.md) |
 | `promptgate_requests_in_flight` | gauge | — | requests being served right now |
 | `promptgate_spend_usd` | gauge | `scope`, `name`, `period` | spend in the current day / month (`period`), per `scope` `total`, `key`, `provider`, `endpoint` (and `user`, named `key/user`, only with `metrics.user_label`) — the counters [budgets](budgets.md) check against, in `budgets.timezone` |
 | `promptgate_anomaly` | gauge | `endpoint`, `signal` | 1 while the endpoint's latest five-minute window is an [anomaly](anomalies.md) for the signal |

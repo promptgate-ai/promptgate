@@ -6,6 +6,7 @@ package cli
 import (
 	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,10 +20,22 @@ import (
 func TestTracesEndToEnd(t *testing.T) {
 	var mu sync.Mutex
 	var spans []map[string]any
+	var logs, metrics []string
 	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		zr, err := gzip.NewReader(r.Body)
-		if err != nil || r.URL.Path != "/v1/traces" || r.Header.Get("Authorization") != "Bearer otel-token" {
+		if err != nil || r.Header.Get("Authorization") != "Bearer otel-token" {
 			t.Errorf("collector got %s %v %v", r.URL.Path, err, r.Header)
+			return
+		}
+		body, _ := io.ReadAll(zr)
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/v1/logs":
+			logs = append(logs, string(body))
+			return
+		case "/v1/metrics":
+			metrics = append(metrics, string(body))
 			return
 		}
 		var doc struct {
@@ -32,21 +45,19 @@ func TestTracesEndToEnd(t *testing.T) {
 				} `json:"scopeSpans"`
 			} `json:"resourceSpans"`
 		}
-		if err := json.NewDecoder(zr).Decode(&doc); err != nil {
+		if err := json.Unmarshal(body, &doc); err != nil {
 			t.Error(err)
 		}
-		mu.Lock()
 		for _, rs := range doc.ResourceSpans {
 			for _, ss := range rs.ScopeSpans {
 				spans = append(spans, ss.Spans...)
 			}
 		}
-		mu.Unlock()
 	}))
 	defer collector.Close()
 	h := newHarness(t, map[string]string{"OTLP_TOKEN": "otel-token"})
 	addr, stop := gateway(t, h, "telemetry:\n  otlp:\n    endpoint: "+collector.URL+"\n    protocol: http/json\n"+
-		"    headers: { Authorization: \"Bearer ${OTLP_TOKEN}\" }\n")
+		"    headers: { Authorization: \"Bearer ${OTLP_TOKEN}\" }\n    logs: { enabled: true }\n")
 	req, _ := http.NewRequest("POST", "http://"+addr+"/v1/chat/completions",
 		strings.NewReader(`{"model":"mock-1","messages":[{"role":"user","content":"hi"}]}`))
 	req.Header.Set("Authorization", "Bearer sk-client")
@@ -57,7 +68,7 @@ func TestTracesEndToEnd(t *testing.T) {
 		res.Body.Close()
 	}
 	post(t, addr, `{"model":"groq:nope","messages":[{"role":"user","content":"hi"}]}`)
-	if out := h.app.Out.(*syncBuffer).String(); !strings.Contains(out, "traces            "+collector.URL+" (http/json, 100% sampled)") {
+	if out := h.app.Out.(*syncBuffer).String(); !strings.Contains(out, "telemetry         "+collector.URL+" (http/json): traces 100%, metrics every 1m0s, logs") {
 		t.Errorf("banner:\n%s", out)
 	}
 	stop() // flushes the exporter
@@ -96,5 +107,15 @@ func TestTracesEndToEnd(t *testing.T) {
 	}
 	if strings.Contains(attrs(first), "sk-client") || strings.Contains(attrs(spans[1]), "sk-client") {
 		t.Error("a provider key in a span")
+	}
+	// Every request as a log record, linked to its span; the metrics
+	// pushed once more on stop.
+	all := strings.Join(logs, "\n")
+	if strings.Count(all, `"eventName":"promptgate.request"`) != 2 || !strings.Contains(all, `"traceId":"4bf92f3577b34da6a3ce929d0e0e4736"`) ||
+		!strings.Contains(all, `"spanId":"`+first["spanId"].(string)+`"`) || strings.Contains(all, "hi") && strings.Contains(all, `"content"`) {
+		t.Errorf("logs: %s", all)
+	}
+	if m := strings.Join(metrics, "\n"); !strings.Contains(m, `"name":"promptgate_requests_total"`) || !strings.Contains(m, `"isMonotonic":true`) {
+		t.Errorf("metrics: %.500s", m)
 	}
 }

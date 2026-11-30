@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/control/v1/openapi.json`, and a reference of every field, generated
   from the API so it can't drift
   ([Management API](docs/management-api.md)).
-- OpenTelemetry traces: with `telemetry.otlp.endpoint` set, every
+- OpenTelemetry: with `telemetry.otlp.endpoint` set, every
   request — model, MCP, API Gateway — becomes a span sent over
   OTLP/HTTP (protobuf or JSON, gzipped) to a collector or any OTLP
   backend, with the GenAI conventions (`gen_ai.request.model`,
@@ -39,7 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   findings; 5xx are error spans. A request with a W3C `traceparent`
   joins the caller's trace, and every provider call — each fallback
   attempt too — is a client span whose `traceparent` the provider gets;
-  the API Gateway passes the trace on to its APIs. Sampling, headers
+  the API Gateway passes the trace on to its APIs. The Prometheus
+  metrics are pushed as OTLP metrics (same names, no open port needed),
+  and with `logs.enabled` every request is a log record linked to its
+  span — the path into a SIEM or warehouse; each signal can be turned
+  off. `promptgate_otlp_items_total` counts the export. Sampling, headers
   from the environment; batched, retried and dropped rather than
   slowing a request. PromptGate's own encoder — no OpenTelemetry SDK — checked
   against the OpenTelemetry Collector (`scripts/otlp-collector.sh`)

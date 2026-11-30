@@ -200,11 +200,14 @@ func (a *App) startMetrics(ctx context.Context, m config.Metrics, srv *server.Se
 	if out.metrics == nil {
 		return "", nil
 	}
+	srv.Wrap(out.metrics.Track) // requests_in_flight, for OTLP metrics too
+	if !m.Enabled() {
+		return "", nil // collected for OTLP only: no port
+	}
 	ln, err := net.Listen("tcp", m.Listen)
 	if err != nil {
 		return "", fmt.Errorf("metrics.listen: %w", err)
 	}
-	srv.Wrap(out.metrics.Track)
 	if host, _, _ := net.SplitHostPort(m.Listen); !isLoopback(host) && m.Token == "" {
 		log.Warn("metrics are reachable beyond localhost without a token — set metrics.token", "listen", m.Listen)
 	}
@@ -272,7 +275,7 @@ func (a *App) printBanner(addr, metricsAddr string, web *webUI, snap *snapshot.S
 		kv("metrics", "http://"+metricsAddr)
 	}
 	if t := snap.Config.Telemetry; t.On() {
-		kv("traces", fmt.Sprintf("%s (%s, %g%% sampled)", t.OTLP.Endpoint, t.OTLP.Protocol, t.OTLP.Traces.SampleRate()*100))
+		kv("telemetry", t.OTLP.Endpoint+" ("+t.OTLP.Protocol+"): "+telemetrySignals(t))
 	}
 	fmt.Fprintln(a.Out, p.dim("\n  Ctrl-C stops it · in the background: promptgate install · all settings: promptgate setup"))
 	if out.live {

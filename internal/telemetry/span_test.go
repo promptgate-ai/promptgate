@@ -25,7 +25,7 @@ func attrs(s otlp.Span) map[string]string {
 }
 
 func TestSpanPerSurface(t *testing.T) {
-	tr := &Tracer{cost: func(event.Event) (float64, bool) { return 0.25, true }}
+	tr := &Sink{cost: func(event.Event) (float64, bool) { return 0.25, true }}
 	at := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	for _, c := range []struct {
 		e      event.Event
@@ -71,12 +71,12 @@ func TestSpanPerSurface(t *testing.T) {
 func TestSampling(t *testing.T) {
 	zero := 0.0
 	tr := New(config.Telemetry{ServiceName: "pg", OTLP: config.OTLP{Endpoint: "http://127.0.0.1:9", Protocol: "http/protobuf",
-		Traces: config.OTLPTraces{Sample: &zero}}}, nil, nil)
+		Traces: config.OTLPTraces{Sample: &zero}}}, Options{})
 	for range 100 {
 		tr.Observe(event.Event{Route: "/v1/messages"})
 	}
 	tr.Close(10 * time.Millisecond)
-	if st := tr.Stats(); st.Sent+st.Failed+st.Dropped != 0 {
+	if st := tr.Stats()["spans"]; st.Sent+st.Failed+st.Dropped != 0 {
 		t.Errorf("sample 0 exported something: %+v", st)
 	}
 }
@@ -84,7 +84,7 @@ func TestSampling(t *testing.T) {
 // TestSpansFollowTheTrace: the request's span takes the ids of its trace
 // context, and every provider call is a client span below it.
 func TestSpansFollowTheTrace(t *testing.T) {
-	tr := &Tracer{cost: func(event.Event) (float64, bool) { return 0, false }}
+	tr := &Sink{cost: func(event.Event) (float64, bool) { return 0, false }}
 	tc := &tracectx.Context{Trace: [16]byte{9}, Span: [8]byte{1}, Parent: [8]byte{7}, Sampled: true, State: "a=b"}
 	at := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	e := event.Event{Time: at, Duration: 3 * time.Second, Route: "/v1/chat/completions", Model: "smart", Status: 200, Trace: tc,
@@ -105,9 +105,9 @@ func TestSpansFollowTheTrace(t *testing.T) {
 	}
 
 	// Not sampled at the start: nothing is queued.
-	q := &Tracer{events: make(chan event.Event, 1), sample: 1}
+	q := &Sink{items: make(chan item, 1), traces: true, sample: 1}
 	q.Observe(event.Event{Trace: &tracectx.Context{Sampled: false}})
-	if len(q.events) != 0 {
+	if len(q.items) != 0 {
 		t.Error("an unsampled trace was queued")
 	}
 }

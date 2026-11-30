@@ -107,7 +107,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	rq := &req{key: key, snap: snap, ip: clientip.From(r, snap.TrustedProxies),
 		cred: credential(r), remote: r.RemoteAddr, forwarded: r.Header.Get("X-Forwarded-For")}
-	if t := snap.Config.Telemetry; t.On() {
+	if t := snap.Config.Telemetry; t.Traced() {
 		rq.trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
 	}
 	g.post(w, r, rq, body)

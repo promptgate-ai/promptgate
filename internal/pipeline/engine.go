@@ -72,7 +72,7 @@ func (h *Engine) serve(w http.ResponseWriter, r *http.Request, rt route) {
 	start := time.Now()
 	x := &exchange{w: w, r: r, rt: rt, snap: h.current(), start: start,
 		ev: event.Event{Time: start, Route: rt.logPath}}
-	if t := x.snap.Config.Telemetry; t.On() {
+	if t := x.snap.Config.Telemetry; t.Traced() {
 		x.ev.Trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
 	}
 	x.cands, x.taken = x.candBuf[:0], x.takenBuf[:0]

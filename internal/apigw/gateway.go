@@ -105,7 +105,7 @@ func (g *Gateway) ServeAs(rw http.ResponseWriter, r *http.Request, as *auth.Key)
 func (g *Gateway) serve(rw http.ResponseWriter, r *http.Request, as *auth.Key) {
 	snap := g.opts.Snapshot()
 	c := &call{snap: snap, id: newRequestID(), start: time.Now()}
-	if t := snap.Config.Telemetry; t.On() {
+	if t := snap.Config.Telemetry; t.Traced() {
 		c.trace = tracectx.Start(r.Header, t.OTLP.Traces.SampleRate())
 	}
 	w := &recorder{ResponseWriter: rw}

@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -28,7 +27,8 @@ const (
 // Options configure an exporter.
 type Options struct {
 	// Endpoint is the collector's base URL, e.g.
-	// http://otel-collector:4318; /v1/traces is appended.
+	// http://otel-collector:4318; /v1/traces, /v1/metrics and /v1/logs
+	// are appended.
 	Endpoint string
 	Protocol string            // Protobuf (default) or JSON
 	Headers  map[string]string // e.g. Authorization; never logged
@@ -37,8 +37,8 @@ type Options struct {
 	Client   *http.Client
 	Log      *slog.Logger
 
-	QueueSize  int           // spans buffered before new ones are dropped (8192)
-	BatchSize  int           // spans per request (512)
+	QueueSize  int           // spans (and log records) buffered before new ones are dropped (8192)
+	BatchSize  int           // spans (log records) per request (512)
 	FlushEvery time.Duration // max delay before a partial batch goes (2s)
 	// Retries is how many times a failed request is tried again (5),
 	// waiting Backoff, then twice as long each time (1s), or what
@@ -77,101 +77,96 @@ func (o *Options) defaults() {
 	o.Endpoint = strings.TrimSuffix(o.Endpoint, "/")
 }
 
-// Stats count what an exporter did: spans sent, dropped because the
-// queue was full, and given up on after the retries.
+// Stats count what an exporter did with one signal: items sent,
+// dropped because the queue was full, and given up on after the
+// retries.
 type Stats struct{ Sent, Dropped, Failed int64 }
 
-// Exporter sends spans in batches off the request path. Span never
-// blocks: when the queue is full, the span is counted and dropped.
+// Exporter sends spans and log records in batches off the request path,
+// and metrics when asked. Span and Log never block: when a queue is
+// full, the item is counted and dropped.
 type Exporter struct {
-	o                     Options
-	spans                 chan Span
-	sent, dropped, failed atomic.Int64
-	ctx                   context.Context // ends retries on Close
-	cancel                context.CancelFunc
-	done                  chan struct{}
-	once                  sync.Once
+	o      Options
+	spans  *batcher[Span]
+	logs   *batcher[LogRecord]
+	ctx    context.Context // ends retries on Close
+	cancel context.CancelFunc
+	once   sync.Once
 }
 
 // New starts an exporter; Close flushes and stops it.
 func New(o Options) *Exporter {
 	o.defaults()
-	e := &Exporter{o: o, spans: make(chan Span, o.QueueSize), done: make(chan struct{})}
+	e := &Exporter{o: o}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
-	go e.loop()
+	e.spans = newBatcher(o.QueueSize, o.BatchSize, o.FlushEvery, e.sendSpans)
+	e.logs = newBatcher(o.QueueSize, o.BatchSize, o.FlushEvery, e.sendLogs)
 	return e
 }
 
 // Span queues a finished span.
-func (e *Exporter) Span(s Span) {
-	select {
-	case e.spans <- s:
-	default:
-		e.dropped.Add(1)
-	}
-}
+func (e *Exporter) Span(s Span) { e.spans.add(s) }
 
-// Stats reports the counters.
-func (e *Exporter) Stats() Stats {
-	return Stats{e.sent.Load(), e.dropped.Load(), e.failed.Load()}
-}
+// Log queues a log record.
+func (e *Exporter) Log(r LogRecord) { e.logs.add(r) }
 
-// Close sends what is queued — one try each, no waiting for retries
-// beyond timeout — and stops.
+// Stats reports the span counters; LogStats the log record ones.
+func (e *Exporter) Stats() Stats    { return e.spans.stats() }
+func (e *Exporter) LogStats() Stats { return e.logs.stats() }
+
+// Close sends what is queued — waiting for retries at most timeout —
+// and stops.
 func (e *Exporter) Close(timeout time.Duration) {
 	e.once.Do(func() {
-		close(e.spans)
 		t := time.AfterFunc(timeout, e.cancel)
-		<-e.done
+		e.spans.close()
+		e.logs.close()
 		t.Stop()
 		e.cancel()
 	})
 }
 
-func (e *Exporter) loop() {
-	defer close(e.done)
-	batch := make([]Span, 0, e.o.BatchSize)
-	tick := time.NewTicker(e.o.FlushEvery)
-	defer tick.Stop()
-	flush := func() {
-		if len(batch) > 0 {
-			e.send(batch)
-			batch = batch[:0]
-		}
-	}
-	for {
-		select {
-		case s, ok := <-e.spans:
-			if !ok {
-				flush()
-				return
-			}
-			if batch = append(batch, s); len(batch) >= e.o.BatchSize {
-				flush()
-			}
-		case <-tick.C:
-			flush()
-		}
-	}
+func (e *Exporter) sendSpans(spans []Span) error {
+	return e.export("/v1/traces", "traces", len(spans),
+		func() []byte { return EncodeTraces(e.o.Resource, e.o.Scope, spans) },
+		func() ([]byte, error) { return EncodeTracesJSON(e.o.Resource, e.o.Scope, spans) })
 }
 
-func (e *Exporter) send(spans []Span) {
-	body, ctype := EncodeTraces(e.o.Resource, e.o.Scope, spans), "application/x-protobuf"
+func (e *Exporter) sendLogs(recs []LogRecord) error {
+	return e.export("/v1/logs", "logs", len(recs),
+		func() []byte { return EncodeLogs(e.o.Resource, e.o.Scope, recs) },
+		func() ([]byte, error) { return EncodeLogsJSON(e.o.Resource, e.o.Scope, recs) })
+}
+
+// Metrics sends one set of metric points now; it returns when the
+// collector took them or the retries are spent.
+func (e *Exporter) Metrics(ms []Metric) error {
+	if len(ms) == 0 {
+		return nil
+	}
+	return e.export("/v1/metrics", "metrics", len(ms),
+		func() []byte { return EncodeMetrics(e.o.Resource, e.o.Scope, ms) },
+		func() ([]byte, error) { return EncodeMetricsJSON(e.o.Resource, e.o.Scope, ms) })
+}
+
+// export encodes in the configured protocol and posts.
+func (e *Exporter) export(path, what string, n int, pbuf func() []byte, js func() ([]byte, error)) error {
+	body, ctype := []byte(nil), "application/x-protobuf"
 	if e.o.Protocol == JSON {
 		var err error
-		if body, err = EncodeTracesJSON(e.o.Resource, e.o.Scope, spans); err != nil {
-			e.failed.Add(int64(len(spans)))
-			e.o.Log.Error("OTLP: encoding traces failed", "err", err)
-			return
+		if body, err = js(); err != nil {
+			e.o.Log.Error("OTLP: encoding failed", "signal", what, "err", err)
+			return err
 		}
 		ctype = "application/json"
+	} else {
+		body = pbuf()
 	}
-	if err := e.post("/v1/traces", ctype, body); err != nil {
-		e.failed.Add(int64(len(spans)))
-		e.o.Log.Warn("OTLP: traces not delivered", "spans", len(spans), "err", err)
-		return
+	if err := e.post(path, ctype, body); err != nil {
+		e.o.Log.Warn("OTLP: not delivered", "signal", what, "items", n, "err", err)
+		return err
 	}
-	e.sent.Add(int64(len(spans)))
+	return nil
 }
 
 // post sends one gzipped request, retrying what the OTLP spec calls

@@ -78,7 +78,7 @@ setting (`config set limits.providers.openai 50/s`) without opening it. Unknown 
 | `webhooks.<name>` | — | send [events](events.md) to a URL, signed per Standard Webhooks: `url`, `secret`, `events`, `headers`, `timeout`, `private`, `disabled` — see [webhooks](webhooks.md); needs the request log |
 | `audit.retention` | `0` | delete [audit trail](audit.md) entries older than this, keeping the chain verifiable; `0` keeps them forever; at least `1d` |
 | `logging.console` | `auto` | one line per request on stdout: `auto` (only in a terminal — services stay quiet), `on`, `off`; env `PROMPTGATE_CONSOLE`, flag `--quiet` |
-| `telemetry.otlp.endpoint` | off | OTLP/HTTP collector for a trace span per request, e.g. `http://otel-collector:4318`; `protocol` (`http/protobuf`, `http/json`), `headers`, `traces.sample`; `telemetry.service_name` — see [telemetry](telemetry.md); restart to apply |
+| `telemetry.otlp.endpoint` | off | OTLP/HTTP collector for traces, metrics and logs, e.g. `http://otel-collector:4318`; `protocol` (`http/protobuf`, `http/json`), `headers`, `traces.enabled` / `sample`, `metrics.enabled` / `interval`, `logs.enabled`; `telemetry.service_name` — see [telemetry](telemetry.md); restart to apply |
 | `metrics.listen` | off | Prometheus endpoint on its own `host:port`; empty or `off` disables it; env `PROMPTGATE_METRICS_LISTEN`, flag `start --metrics` — see [metrics](metrics.md) |
 | `metrics.path` | `/metrics` | path the metrics are served on |
 | `metrics.token` | — | when set, scrapers must send `Authorization: Bearer <token>` |

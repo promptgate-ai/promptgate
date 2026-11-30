@@ -66,8 +66,10 @@ type sinks struct {
 	// sealer encrypts and opens request content in the log; nil
 	// without a request log.
 	sealer store.Sealer
-	// tracer exports a span per request; nil without telemetry.otlp.
-	tracer *telemetry.Tracer
+	// telemetry exports spans, logs and metrics over OTLP; nil without
+	// telemetry.otlp. Atomic: the metrics read its counters while it
+	// starts.
+	telemetry atomic.Pointer[telemetry.Sink]
 }
 
 // openAnomalies prepares the endpoint anomaly checks; start runs them.
@@ -80,6 +82,14 @@ func (s *sinks) openAnomalies(cfg *config.Config, path string, log *slog.Logger)
 	a := cfg.Anomalies
 	s.anomalies = &anomaly.Runner{Reader: r, Writer: s.writer, Log: log, Events: s.events,
 		Rules: anomaly.Rules{MinRequests: a.MinRequests, Sensitivity: a.Sensitivity, MinBaseline: anomaly.DefaultRules.MinBaseline}}
+	return nil
+}
+
+// otlpCounts reports the telemetry exporter's counters to the metrics.
+func (s *sinks) otlpCounts() map[string]metrics.OTLPCounts {
+	if t := s.telemetry.Load(); t != nil {
+		return t.Stats()
+	}
 	return nil
 }
 
@@ -154,9 +164,11 @@ func (a *App) openSinks(configPath string, cfg *config.Config, current func() *s
 	s.budgets.SetEvents(s.events)
 	s.closers = append(s.closers, s.budgets.Close)
 	var collect event.Observer
-	if m := cfg.Metrics; m.Enabled() {
+	// The collector also runs for OTLP metrics alone; start opens the
+	// Prometheus port only with metrics.listen.
+	if m := cfg.Metrics; m.Enabled() || cfg.Telemetry.MetricsOn() {
 		mo := metrics.Options{Buckets: m.Buckets, MaxSeries: m.MaxSeries, UserLabel: m.UserLabel,
-			Cost: cost, Budgets: s.budgets, Events: s.events.Stats, Webhooks: s.webhookCounts, Log: log}
+			Cost: cost, Budgets: s.budgets, Events: s.events.Stats, Webhooks: s.webhookCounts, OTLP: s.otlpCounts, Log: log}
 		if s.anomalies != nil {
 			mo.Anomalies = s.anomalies.Active
 		}
@@ -166,9 +178,15 @@ func (a *App) openSinks(configPath string, cfg *config.Config, current func() *s
 	}
 	var trace event.Observer
 	if cfg.Telemetry.On() {
-		s.tracer = telemetry.New(cfg.Telemetry, cost, log)
-		s.closers = append(s.closers, func() { s.tracer.Close(5 * time.Second) })
-		trace = s.tracer.Observe
+		o := telemetry.Options{Cost: cost, Log: log}
+		if s.metrics != nil {
+			o.Metrics = s.metrics.Snapshot
+		}
+		t := telemetry.New(cfg.Telemetry, o)
+		s.telemetry.Store(t)
+		// Closed before the collector: its last push reads the metrics.
+		s.closers = append(s.closers, func() { t.Close(5 * time.Second) })
+		trace = t.Observe
 	}
 	s.observe = event.Fanout(printer, writer, s.budgets.Observe, collect, trace, ops.Watch(s.events))
 	return s, nil

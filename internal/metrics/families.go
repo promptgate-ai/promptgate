@@ -19,7 +19,7 @@ type families struct {
 	inFlight, spendUSD, spendTokens, build, start, goroutines, heap, anomaly  *family
 	mcpRequests, mcpDuration, mcpUp                                           *family
 	apiRequests, apiDuration, ssrfBlocked                                     *family
-	events, eventsDropped, webhookDeliveries, webhookPending                  *family
+	events, eventsDropped, webhookDeliveries, webhookPending, otlpItems       *family
 }
 
 // register adds every family. With users, requests, tokens and cost get
@@ -72,6 +72,9 @@ func register(r *registry, buckets []float64, users bool) families {
 			kindCounter, nil, "webhook", "result"),
 		webhookPending: r.add("promptgate_webhook_pending", "Deliveries waiting in a webhook's queue.",
 			kindGauge, nil, "webhook"),
+		otlpItems: r.add("promptgate_otlp_items_total",
+			"Telemetry items for the OTLP collector since start, by signal (spans, logs, metrics) and result: sent, dropped (queue full), failed (given up).",
+			kindCounter, nil, "signal", "result"),
 		inFlight: r.add("promptgate_requests_in_flight", "Requests being served.",
 			kindGauge, nil),
 		spendUSD: r.add("promptgate_spend_usd", "Spend in USD in the current budget period (timezone of budgets.timezone).",
@@ -126,6 +129,13 @@ func (c *Collector) refreshGauges() {
 			r.set(m.webhookDeliveries, float64(w.GivenUp), name, "given_up")
 			r.set(m.webhookDeliveries, float64(w.Dropped), name, "dropped")
 			r.set(m.webhookPending, float64(w.Pending), name)
+		}
+	}
+	if c.otlp != nil {
+		for signal, s := range c.otlp() {
+			r.set(m.otlpItems, float64(s.Sent), signal, "sent")
+			r.set(m.otlpItems, float64(s.Dropped), signal, "dropped")
+			r.set(m.otlpItems, float64(s.Failed), signal, "failed")
 		}
 	}
 	if c.budgets == nil {

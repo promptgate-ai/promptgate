@@ -34,8 +34,13 @@ type Options struct {
 	Events func() (published, dropped map[string]uint64)
 	// Webhooks, when set, reports each webhook's deliveries.
 	Webhooks func() map[string]WebhookCounts
-	Log      *slog.Logger
+	// OTLP, when set, reports the telemetry exporter per signal.
+	OTLP func() map[string]OTLPCounts
+	Log  *slog.Logger
 }
+
+// OTLPCounts are one telemetry signal's items since start.
+type OTLPCounts struct{ Sent, Dropped, Failed int64 }
 
 // WebhookCounts are one webhook's deliveries since start and its queue.
 type WebhookCounts struct {
@@ -52,6 +57,7 @@ type Collector struct {
 	anomalies func() [][2]string
 	events    func() (published, dropped map[string]uint64)
 	webhooks  func() map[string]WebhookCounts
+	otlp      func() map[string]OTLPCounts
 	users     bool
 	queue     chan event.Event
 	flush     chan chan struct{}
@@ -73,7 +79,7 @@ func New(o Options) *Collector {
 		log.Warn("metric has too many label combinations; further ones are counted as _overflow",
 			"metric", name, "max_series", o.MaxSeries)
 	})
-	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets, anomalies: o.Anomalies, events: o.Events, webhooks: o.Webhooks, users: o.UserLabel,
+	c := &Collector{reg: reg, cost: o.Cost, budgets: o.Budgets, anomalies: o.Anomalies, events: o.Events, webhooks: o.Webhooks, otlp: o.OTLP, users: o.UserLabel,
 		queue: make(chan event.Event, 8192), flush: make(chan chan struct{}),
 		done: make(chan struct{}), start: time.Now(), now: time.Now, m: register(reg, o.Buckets, o.UserLabel)}
 	go c.loop()
