@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
@@ -36,7 +37,12 @@ type Options struct {
 }
 
 // Handler serves the API; mount it on surfaces.management.mount.
-type Handler struct{ o Options }
+type Handler struct {
+	o Options
+	// acting runs one action at a time, so If-Match's version check and
+	// the change it guards can't interleave with another action's.
+	acting sync.Mutex
+}
 
 // New returns the API.
 func New(o Options) *Handler {
@@ -114,6 +120,8 @@ func (h *Handler) act(w http.ResponseWriter, r *http.Request, who control.Caller
 		fail(w, http.StatusBadRequest, "invalid_request", "the body is not valid JSON")
 		return
 	}
+	h.acting.Lock()
+	defer h.acting.Unlock()
 	if want := r.Header.Get("If-Match"); want != "" {
 		v, err := h.o.Control.Version()
 		if err != nil {

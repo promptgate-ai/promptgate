@@ -127,7 +127,11 @@ the tokens would cost on the API; the subscription is billed as usual.
 
 Manage `pg_` keys with `promptgate keys create <name> [--provider openai]`,
 `list`, `revoke`, `enable` and `delete` — changes take effect within seconds,
-no restart needed. Per-key request rates are set under
+no restart needed. A key's name is up to 128 characters, without control
+or invisible characters (line breaks, NUL, zero-width, bidirectional
+overrides) and without spaces at either end: names show up in the request
+log, the audit trail, metrics and webhook events, where such characters
+would forge or hide text. Per-key request rates are set under
 [`limits:`](limits.md). One key can serve many people: requests name their
 [end user](users.md), and `--users required` makes that mandatory.
 

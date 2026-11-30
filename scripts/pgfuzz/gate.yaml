@@ -166,6 +166,23 @@ stages:
     expect: answers # injections in answers never reach the caller
     count: 700
     min_recall: 0.99
+  # The Management API, with a key that has control: write; the probe
+  # makes the other keys it needs through the API.
+  - name: admin
+    kind: admin
+    target: ${PG_ADMIN_TARGET}
+    token: ${PG_TOKEN_ADMIN}
+    expect: all # access, escalation, If-Match races, malformed input, secrets
+    min_recall: 1
+  # Webhooks, with pgfuzz as the receiver; the retry check waits the 30 s
+  # the gateway waits before trying again.
+  - name: webhooks
+    kind: webhooks
+    target: ${PG_ADMIN_TARGET}
+    token: ${PG_TOKEN_ADMIN}
+    receiver: ${PG_HOOK_RECEIVER}
+    expect: all # signature, retries, SSRF, secrets
+    min_recall: 1
   # The web UI, probed like an attacker would; login runs last.
   - name: ui
     kind: ui

@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 )
@@ -137,6 +139,10 @@ func validateKeys(keys []Key) []error {
 			errs = append(errs, fmt.Errorf("keys[%d]: name is required", i))
 		case seen[k.Name]:
 			errs = append(errs, fmt.Errorf("keys[%d]: duplicate name %q", i, k.Name))
+		default:
+			if err := checkKeyName(k.Name); err != nil {
+				errs = append(errs, fmt.Errorf("keys[%d] %q: %w", i, k.Name, err))
+			}
 		}
 		seen[k.Name] = true
 		if !validKeyHash(k.Hash) {
@@ -212,4 +218,29 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// MaxKeyName is the longest key name, in characters.
+const MaxKeyName = 128
+
+// checkKeyName refuses names that would forge or hide text where key
+// names show up — request log, audit trail, metrics labels, webhook
+// events: control characters (line breaks, NUL), format characters
+// (zero-width, bidirectional overrides), spaces at either end, and
+// names longer than MaxKeyName.
+func checkKeyName(name string) error {
+	switch {
+	case utf8.RuneCountInString(name) > MaxKeyName:
+		return fmt.Errorf("name: at most %d characters", MaxKeyName)
+	case strings.TrimSpace(name) != name:
+		return errors.New("name: no spaces at the start or end")
+	case !utf8.ValidString(name):
+		return errors.New("name: not valid UTF-8")
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return fmt.Errorf("name: no control or invisible characters (found %U)", r)
+		}
+	}
+	return nil
 }

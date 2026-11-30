@@ -65,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quality gate: two more pgfuzz stages, `commands` (900 commands in
   answers through an echo model — text, tool calls, streams split six
   characters per event, obfuscated) and `commands-benign` (ordinary
-  answers with commands must pass); 28 stages
+  answers with commands must pass), and `admin` and `webhooks` for the
+  Management API and webhook deliveries; 30 stages
   ([quality gate](docs/quality-gate.md)). Their first run found commands
   in tool-call arguments slipping through (JSON-escaped quotes and
   backslashes) and four unknown phrasings; the guard now reads escaped
@@ -87,6 +88,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks every answer against it.
 - `promptgate logs show <id>`: one request with what the provider got
   and answered, decrypted; `--json` for scripts.
+
+### Fixed
+
+- Management API: changes sent at once with the same `If-Match` could
+  all get through — the version check and the change now run one action
+  at a time, so exactly one wins and the others get 412 (found by
+  pgfuzz `admin`).
+- Key names with line breaks, NUL or invisible characters were taken;
+  they would forge or hide text in logs, the audit trail and metrics.
+  Names are now refused with control and format characters, spaces at
+  either end, or more than 128 characters — on every path (config,
+  keys file, CLI, web UI, MCP, API).
 
 ### Changed
 

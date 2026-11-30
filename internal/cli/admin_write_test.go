@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -113,4 +114,47 @@ func TestManagementAPIWrites(t *testing.T) {
 		t.Errorf("audit: %s %s", h.out, h.err)
 	}
 
+}
+
+// TestManagementAPIIfMatchRace: ten changes sent at once with the same
+// If-Match — exactly one gets through, the others see a newer version.
+func TestManagementAPIIfMatchRace(t *testing.T) {
+	p, hash, err := auth.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, nil)
+	addr, stop := gateway(t, h, "keys:\n  - name: admin\n    hash: "+hash+"\n    control: write\n")
+	defer stop()
+	req := func(method, path, body, etag string) (int, http.Header) {
+		r, _ := http.NewRequest(method, "http://"+addr+"/control/v1/"+path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+p)
+		if etag != "" {
+			r.Header.Set("If-Match", etag)
+		}
+		res, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Error(err)
+			return 0, nil
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+		return res.StatusCode, res.Header
+	}
+	_, hdr := req("GET", "keys", "", "")
+	etag := hdr.Get("ETag")
+	codes := make(chan int, 10)
+	for i := range 10 {
+		go func() {
+			code, _ := req("POST", "key-create", `{"name":"race-`+strconv.Itoa(i)+`"}`, etag)
+			codes <- code
+		}()
+	}
+	got := map[int]int{}
+	for range 10 {
+		got[<-codes]++
+	}
+	if got[200] != 1 || got[412] != 9 {
+		t.Errorf("status counts %v, want one 200 and nine 412", got)
+	}
 }
