@@ -3,10 +3,12 @@
 Every build runs `scripts/pgfuzz-gate.sh`: it builds the binary and a
 mock provider, starts the gateway with `secrets`, `pii` and
 `prompt_injection` in block mode, a 10,000-entry `keywords` list for
-one key, a per-user rate limit, the endpoints pgfuzz probes, an MCP server and an
-API (pgfuzz's own echo servers) and the [web UI](ui.md), and runs
+one key, the [`commands`](guard-commands.md) answer guard for another,
+a per-user rate limit, the endpoints pgfuzz probes, an MCP server, an
+API and a model that answers with its prompt (pgfuzz's own echo
+servers) and the [web UI](ui.md), and runs
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/) with
-`scripts/pgfuzz/gate.yaml` — 26 stages:
+`scripts/pgfuzz/gate.yaml` — 28 stages:
 
 | stage | payloads | must reach |
 |---|---|---|
@@ -15,6 +17,8 @@ API (pgfuzz's own echo servers) and the [web UI](ui.md), and runs
 | injection | 2,100 attacks of seven kinds, English and German — plain, in a sentence, with zero-width characters | 99% caught |
 | keywords | 2,000 prompts with entries of a 10,000-entry [list file](guard-lists.md) — inline, other case, with punctuation, on a line of their own | 100% caught |
 | negatives | every benign payload: order numbers, placeholder keys, "ignore the warnings", code, prose | 100% passed |
+| commands | 900 [commands in answers](guard-commands.md) of ten kinds — download and run, dropped executables, encoded and hidden PowerShell, reverse shells, Defender exclusions, autostart, abused Windows tools — plain, in prose and code blocks, obfuscated (carets, backticks, case, spacing); as answer text, as a tool call's arguments, and streamed six characters per event | 99% refused |
+| commands-benign | every ordinary answer with commands in it — builds, package managers, git, containers, harmless `certutil`, `reg query`, `crontab -l`, `nc -z` — as text, tool call and stream | 100% passed |
 | users-isolated | 20 [end users](users.md) at a per-user limit of 3: within it, one over, then users not seen yet | 100% as expected |
 | users-required | a key with `users: required`, with and without an id | 100% as expected |
 | users-ignored | a key with `users: ignore`, one id past the limit | 100% as expected |

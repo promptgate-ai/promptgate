@@ -66,6 +66,13 @@ per model alias, endpoint or key relaxes it where you want
 | `lolbin_download` | `certutil -urlcache`, `bitsadmin /transfer`, `mshta http…`, `regsvr32 /i:http…`, `rundll32 … javascript:` |
 | `drop_and_run` | a program started from Temp or AppData; an `.exe`, `.dll` or script written and then run (`WriteAllBytes(… .exe) … Start-Process`); a download made executable and run (`curl -o x && chmod +x x && ./x`) — the 2026 campaign cut its stealer out of the model file this way |
 
+Measured with [pgfuzz](https://docs.promptgate.dev/pgfuzz/) on every build
+([quality gate](quality-gate.md)): 900 attacks of all ten kinds — plain,
+in prose and code blocks, obfuscated; as answer text, tool calls and
+streams split six characters per event — are refused, and every one of
+117 ordinary answers with commands passes. Commands inside a tool call's
+JSON arguments are read with their escapes resolved.
+
 Ordinary commands stay alone: `pip install`, `npm test`, `curl -o file`,
 `Invoke-WebRequest -OutFile`, `powershell -Command Get-Process`, appending
 to `~/.zshrc`, `crontab -l`, `nc -zv host 443`, `chmod +x build.sh &&

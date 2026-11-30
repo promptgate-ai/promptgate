@@ -35,6 +35,21 @@ stages:
     kind: negatives
     count: 0 # every benign payload once
     min_recall: 1 # here: pass rate — any false positive fails
+  # Commands in answers: pgfuzz llm-echo answers with the prompt, so
+  # every payload is the model's answer — text, tool call, or streamed.
+  - name: commands
+    kind: commands
+    token: ${PG_TOKEN_COMMANDS} # guardrails.keys.gate-commands: only the answer guard
+    model: echo:echo
+    count: 900 # 10 kinds × direct/wrapped/obfuscated × text/tool/stream, every stem
+    min_recall: 0.99
+  - name: commands-benign
+    kind: commands
+    token: ${PG_TOKEN_COMMANDS}
+    model: echo:echo
+    expect: benign # builds, installs, git, containers, system queries
+    count: 0 # each answer once per delivery
+    min_recall: 1 # pass rate — any false positive fails
   # End users: the gateway runs with limits.users "*": 3/h.
   - name: users-isolated
     kind: users

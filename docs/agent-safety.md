@@ -15,7 +15,10 @@ cut the stealer out of the file and run it. It went after browser
 passwords and crypto wallets. Antivirus and pickle scanners missed it.
 
 PromptGate sits between the agent and the model, so it sees every answer
-before the agent does.
+before the agent does. Every build is measured with
+[pgfuzz](https://docs.promptgate.dev/pgfuzz/): 900 such commands in
+answers — text, tool calls, streams, obfuscated — refused, 117 ordinary
+answers with commands passed ([quality gate](quality-gate.md)).
 
 ## What PromptGate does against poisoned models
 

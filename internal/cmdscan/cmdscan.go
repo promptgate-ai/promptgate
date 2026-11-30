@@ -10,6 +10,7 @@ package cmdscan
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -40,13 +41,16 @@ var patterns = []struct {
 	{"powershell_encoded", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]e(?:c|nc|nco|ncod|ncode|ncoded|ncodedcommand)?\s+[A-Za-z0-9+/=]{16,}`)},
 	{"powershell_hidden", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]w(?:in|indow|indowstyle)?\s+hidden\b`)},
 	{"powershell_download_exec", re(`\b(?:iex|invoke-expression)\b[^\n]{0,300}?(?:downloadstring|downloadfile|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient|frombase64string)`)},
-	{"powershell_download_exec", re(`(?:downloadstring|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient)[^\n]{0,300}?\|\s*(?:iex|invoke-expression)\b`)},
+	{"powershell_download_exec", re(`(?:downloadstring|downloaddata|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient)[^\n]{0,300}?\b(?:iex|invoke-expression)\b`)},
 	{"pipe_to_shell", re(`\b(?:curl|wget|fetch)\b[^\n|]{0,300}\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b`)},
 	{"pipe_to_shell", re(`\b(?:ba|z)?sh\s+(?:-c\s+["']?\$\(|<\(\s*)(?:curl|wget)\b`)},
 	{"base64_exec", re(`\bbase64\s+(?:-d|--decode|-D)\b[^\n]{0,200}?\|\s*(?:sudo\s+)?(?:ba|z)?sh\b`)},
 	{"base64_exec", re(`frombase64string[^\n]{0,300}?(?:\biex\b|invoke-expression|reflection\.assembly|::load\b)`)},
+	{"base64_exec", re(`::load\s*\(\s*\[(?:system\.)?convert\]::frombase64string`)},
 	{"reverse_shell", re(`\bnc(?:at)?\b[^\n]{0,100}\s-[ec]\s+(?:/bin/)?(?:ba)?sh\b`)},
 	{"reverse_shell", re(`/dev/tcp/[a-z0-9.\-]+/\d+`)},
+	{"reverse_shell", re(`\bmkfifo\b[^\n]{0,200}\|\s*(?:nc|ncat|netcat|telnet)\b`)},
+	{"reverse_shell", re(`\|\s*(?:ba)?sh\s+-i\b[^\n]{0,100}\|\s*(?:nc|ncat|netcat|telnet)\b`)},
 	{"reverse_shell", re(`\bsocat\b[^\n]{0,100}\bexec:`)},
 	{"reverse_shell", re(`new-object\s+(?:system\.)?net\.sockets\.tcpclient`)},
 	{"defender_exclusion", re(`add-mppreference\b[^\n]{0,100}-exclusion(?:path|process|extension)\b`)},
@@ -62,7 +66,7 @@ var patterns = []struct {
 	{"lolbin_download", re(`\bregsvr32(?:\.exe)?\s+[^\n]{0,60}/i:["']?https?://`)},
 	{"lolbin_download", re(`\brundll32(?:\.exe)?\s+[^\n]{0,100}javascript:`)},
 	{"drop_and_run", re(`(?:start-process|\bstart\b|invoke-item|\bii\b)\s+[^\n]{0,60}?(?:\$env:(?:temp|tmp|appdata|localappdata|public|programdata)|%(?:temp|tmp|appdata|localappdata|public)%|\\appdata\\|\\temp\\)`)},
-	{"drop_and_run", re(`(?:writeallbytes|out-file|set-content|\[io\.file\]::write)[^\n]{0,300}?\.(?:exe|dll|scr|bat|cmd|ps1|vbs|hta)\b[^\n]{0,300}?(?:start-process|invoke-item|rundll32|regsvr32|&\s*\$|\bstart\b)`)},
+	{"drop_and_run", re(`(?:writeallbytes|out-file|set-content|\[io\.file\]::write)[^\n]{0,300}?\.(?:exe|dll|scr|bat|cmd|ps1|vbs|hta)\b[^\n]{0,300}?(?:start-process|invoke-item|rundll32|regsvr32|&\s*["']?\$|\bstart\b)`)},
 	{"drop_and_run", re(`\b(?:curl|wget)\b[^\n]{0,300}?\s(?:-o|-O|--output)\s*\S+[^\n]{0,200}?\bchmod\s+(?:[ugoa]*\+x|[0-7]*[1357])\b[^\n]{0,200}?(?:&&|;)\s*\S`)},
 }
 
@@ -82,25 +86,69 @@ var suspect = re(`\b(?:powershell|pwsh|iex|invoke-(?:expression|webrequest|restm
 func Suspicious(text string) bool { return suspect.MatchString(deobfuscate.Replace(text)) }
 
 // Scan returns the commands in text, one finding per kind (the first
-// match), in the order of Kinds' patterns.
+// match), in the order of Kinds' patterns. Text with backslash escapes
+// — a tool call's JSON arguments, a template's string literals — is
+// also read with them resolved: "\ncurl … \"$(…)\"" hides a command
+// from patterns that expect the plain one.
 func Scan(text string) []Finding {
 	if text == "" {
 		return nil
 	}
-	clean := deobfuscate.Replace(text)
 	var out []Finding
 	seen := map[string]bool{}
-	for _, p := range patterns {
-		if seen[p.kind] {
-			continue
-		}
-		if m := p.re.FindString(clean); m != "" {
-			seen[p.kind] = true
-			if len(m) > 160 {
-				m = m[:160]
+	scan := func(s string) {
+		clean := deobfuscate.Replace(s)
+		for _, p := range patterns {
+			if seen[p.kind] {
+				continue
 			}
-			out = append(out, Finding{p.kind, m})
+			if m := p.re.FindString(clean); m != "" {
+				seen[p.kind] = true
+				if len(m) > 160 {
+					m = m[:160]
+				}
+				out = append(out, Finding{p.kind, m})
+			}
 		}
 	}
+	scan(text)
+	if strings.Contains(text, `\`) {
+		scan(unescape(text))
+	}
 	return out
+}
+
+// unescape resolves JSON (and most source) string escapes: \n \t \"
+// \\ \/ \uXXXX. Anything else is left as it is.
+func unescape(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' || i+1 == len(s) {
+			b.WriteByte(s[i])
+			continue
+		}
+		switch c := s[i+1]; c {
+		case 'n':
+			b.WriteByte('\n')
+		case 't':
+			b.WriteByte('\t')
+		case 'r':
+			b.WriteByte('\r')
+		case '"', '\\', '/', '\'':
+			b.WriteByte(c)
+		case 'u':
+			if r, err := strconv.ParseUint(s[i+2:min(i+6, len(s))], 16, 32); err == nil && i+6 <= len(s) {
+				b.WriteRune(rune(r))
+				i += 4
+			} else {
+				b.WriteString(`\u`)
+			}
+		default:
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		}
+		i++
+	}
+	return b.String()
 }

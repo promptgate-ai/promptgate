@@ -62,6 +62,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   poisoned GGUF models whose chat template made every reply start with
   a PowerShell command ([agent safety](docs/agent-safety.md),
   [commands in answers](docs/guard-commands.md)).
+- Quality gate: two more pgfuzz stages, `commands` (900 commands in
+  answers through an echo model — text, tool calls, streams split six
+  characters per event, obfuscated) and `commands-benign` (ordinary
+  answers with commands must pass); 28 stages
+  ([quality gate](docs/quality-gate.md)). Their first run found commands
+  in tool-call arguments slipping through (JSON-escaped quotes and
+  backslashes) and four unknown phrasings; the guard now reads escaped
+  text resolved too.
 - `promptgate model check <file.gguf>`: reads a GGUF file's header
   without running it and reports data after the last tensor (where that
   campaign hid a Windows stealer) and chat templates with commands, URLs
