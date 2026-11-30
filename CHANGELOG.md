@@ -100,6 +100,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Names are now refused with control and format characters, spaces at
   either end, or more than 128 characters — on every path (config,
   keys file, CLI, web UI, MCP, API).
+- Started as a service (launchd, systemd, Windows), a gateway that
+  failed — its port taken, the config broken — stayed running without
+  serving anything and without a word. It now prints why and exits 1,
+  so the service manager restarts it.
 
 ### Changed
 

@@ -139,5 +139,11 @@ shutdown PromptGate sends what is queued, waiting at most 5 seconds.
 `promptgate_otlp_items_total{signal, result}` counts what was sent,
 dropped and given up, per signal.
 
+What it costs: about 0.1 µs on the request path (the trace ids and a
+queue send) and about 20 µs of CPU per request in the background with
+traces, logs and metrics on; streamed answers are as fast as without.
+At saturation (55,000 requests per second on one laptop) 0.006 % of
+spans were dropped ([benchmark](../bench/results/2026-11-30-go-v0.10-telemetry.md)).
+
 The encoding is PromptGate's own — no OpenTelemetry SDK — and is checked
 against the OpenTelemetry Collector in CI (`scripts/otlp-collector.sh`).

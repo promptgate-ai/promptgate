@@ -166,6 +166,17 @@ func TestEnvRefsAndProgram(t *testing.T) {
 	if err := p.Stop(nil); err != nil {
 		t.Errorf("stop: %v", err)
 	}
+	// A run that fails on its own exits instead of leaving a process
+	// that serves nothing.
+	exited := make(chan error, 1)
+	failing := &program{run: func(context.Context) error { return errors.New("bind: address already in use") },
+		exit: func(err error) { exited <- err }}
+	if err := failing.Start(nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-exited; err == nil || !strings.Contains(err.Error(), "already in use") {
+		t.Errorf("exit got %v", err)
+	}
 	if handled, _ := NewApp().runAsService(nil); handled {
 		t.Error("tests run interactively; the service runtime must not engage")
 	}

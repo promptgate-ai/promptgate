@@ -121,6 +121,11 @@ promptgate service status
 promptgate uninstall  # offers to send connected agents directly again
 ```
 
+When the gateway can't start as a service — its port taken, the config
+broken — it writes why to the service log (`~/Library/Logs/promptgate/`
+on macOS, `journalctl --user -u promptgate` on Linux) and exits; the
+service manager tries again, and `promptgate service status` shows it.
+
 Opened in a browser, the gateway's own address (`http://127.0.0.1:7878`)
 shows that PromptGate runs, links to the web UI and lists the base URLs
 for SDKs and agents; API clients get JSON there as before.

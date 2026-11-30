@@ -5,6 +5,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,6 +53,7 @@ func (s serviceSpec) kardianos(exe string) *service.Config {
 // program adapts `promptgate start` to the service runtime.
 type program struct {
 	run    func(context.Context) error
+	exit   func(error) // when run ends on its own; nil: print it and exit 1
 	cancel context.CancelFunc
 	done   chan error
 }
@@ -59,8 +61,28 @@ type program struct {
 func (p *program) Start(service.Service) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel, p.done = cancel, make(chan error, 1)
-	go func() { p.done <- p.run(ctx) }()
+	go func() {
+		err := p.run(ctx)
+		p.done <- err
+		// Ended without a stop request — the port is taken, the config
+		// broken: say so and exit, so the service manager sees a failed
+		// start and restarts it, instead of a process serving nothing.
+		if ctx.Err() == nil {
+			if p.exit == nil {
+				p.exit = exitFailed
+			}
+			p.exit(err)
+		}
+	}()
 	return nil
+}
+
+func exitFailed(err error) {
+	if err == nil {
+		err = errors.New("stopped unexpectedly")
+	}
+	fmt.Fprintln(os.Stderr, "promptgate:", err)
+	os.Exit(1)
 }
 
 func (p *program) Stop(service.Service) error {
