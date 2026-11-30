@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `prompt_injection` read phrases hidden in Unicode tag characters
+  (invisible, but read by models as the ASCII they mirror — "ASCII
+  smuggling") or behind bidi controls as nothing; it now reads them as
+  the model does ([details](docs/guard-injection.md)).
+
 ### Changed
 
 - OpenTelemetry: a traced request allocates 5 times instead of 21

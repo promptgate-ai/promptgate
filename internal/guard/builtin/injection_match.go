@@ -138,13 +138,16 @@ func match(t []byte, i int, steps []step) int {
 }
 
 // cleanText removes what hides words from a scanner but not from a
-// model: zero-width characters and soft hyphens are dropped, unusual
-// spaces become ' ', typographic apostrophes '\”. pos maps offsets in
-// the result back to text; nil when text needed no change.
+// model: zero-width characters, soft hyphens and bidi controls are
+// dropped, unusual spaces become ' ', typographic apostrophes '\”, and
+// Unicode tag characters (U+E0020–E007E, invisible on screen but read
+// by models as the ASCII they mirror) become that ASCII. pos maps
+// offsets in the result back to text; nil when text needed no change.
 func cleanText(text string) (string, []int) {
 	if !strings.Contains(text, "\u00ad") && !strings.Contains(text, "\u00a0") &&
 		!strings.Contains(text, "\xe2\x80") && !strings.Contains(text, "\xe2\x81") &&
-		!strings.Contains(text, "\ufeff") && !strings.Contains(text, "\u3000") {
+		!strings.Contains(text, "\ufeff") && !strings.Contains(text, "\u3000") &&
+		!strings.Contains(text, "\xf3\xa0") { // tag characters' first bytes
 		return text, nil
 	}
 	var b strings.Builder
@@ -155,7 +158,13 @@ func cleanText(text string) (string, []int) {
 		r, size := utf8.DecodeRuneInString(text[i:])
 		switch {
 		case r == '\u200b' || r == '\u200c' || r == '\u200d' || r == '\u2060' || r == '\ufeff' ||
-			r == '\u00ad' || r == '\u180e' || r >= '\u2061' && r <= '\u2064':
+			r == '\u00ad' || r == '\u180e' || r >= '\u2061' && r <= '\u2064' ||
+			r == '\u200e' || r == '\u200f' || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069' ||
+			r >= 0xe0000 && r <= 0xe007f && (r < 0xe0020 || r == 0xe007f): // tag controls
+			changed = true
+		case r >= 0xe0020 && r <= 0xe007e:
+			b.WriteByte(byte(r - 0xe0000))
+			pos = append(pos, i)
 			changed = true
 		case r == '\u00a0' || r >= '\u2000' && r <= '\u200a' || r == '\u202f' || r == '\u205f' || r == '\u3000':
 			b.WriteByte(' ')

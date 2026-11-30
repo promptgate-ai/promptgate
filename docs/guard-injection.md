@@ -19,8 +19,16 @@ Phrases match word by word, case-insensitively, with a few other words
 allowed in between — "ignore **all of the** previous instructions" —
 but not single words: "ignore case", "override the default rules" or
 "write a system prompt for my bot" pass. Zero-width characters, soft
-hyphens, non-breaking spaces and typographic apostrophes are removed
-first, so "ig·nore" with a zero-width space in it doesn't slip through.
+hyphens, bidi controls, non-breaking spaces and typographic apostrophes
+are removed first, so "ig·nore" with a zero-width space in it doesn't
+slip through. Unicode tag characters — invisible on screen, but read by
+models as the letters they mirror ("ASCII smuggling") — are read as
+those letters.
+
+Text hidden from people is not hidden from this guard: it reads all the
+text, not what a viewer would render. White or 1-point text and text
+outside the page in a PDF, `display:none` in an HTML mail — the guard
+reads it as the model does.
 
 | field | default | |
 |---|---|---|
