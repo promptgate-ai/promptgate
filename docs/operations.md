@@ -15,6 +15,7 @@ itself.
 | webhooks | events sent to your URL, signed (Standard Webhooks), retried for two days; `promptgate webhooks` lists, tests and redelivers | [webhooks](webhooks.md) |
 | audit trail | every change and sign-in from the web UI, the CLI and agents, hash-chained so a changed or deleted entry shows; `audit verify` | [audit](audit.md) |
 | anomaly alerts | each AI Gateway endpoint against its own past week: error rate, latency, spend | [anomalies](anomalies.md) |
+| Management API | stats, logs, budgets, config, keys and more as JSON over HTTP, for scripts and dashboards; keys with `control: read` | [Management API](management-api.md) |
 
 Everything in one config:
 

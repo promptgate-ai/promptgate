@@ -48,6 +48,7 @@ setting (`config set limits.providers.openai 50/s`) without opening it. Unknown 
 | `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server or an agent |
 | `mcp.endpoints` | `true` | serve the AI Gateway endpoints as MCP tools `endpoint__<slug>` — see [endpoint tools](mcp-endpoints.md) |
 | `surfaces.api_gateway.mount` | `/api` | where the [API Gateway](api-gateway.md) serves `<mount>/<api>/<path>`; restart to apply |
+| `surfaces.management.mount` | `/control` | where the [Management API](management-api.md) answers (`<mount>/v1/…`); restart to apply |
 | `apis.<name>` | — | HTTP APIs behind the API Gateway: `url`, `oauth`, `methods`, `headers.forward`/`block`/`set`, `timeout`, `max_request_bytes`, `max_response_bytes`, `query`, `retries`, `private`, `forwarded`, `disabled` — see [API Gateway](api-gateway.md) |
 | `security.ssrf.allow` / `security.ssrf.mcp` | `[]` / `false` | exceptions to the [SSRF check](api-gateway.md#ssrf-protection) (IPs, CIDRs, host names); apply it to remote MCP servers too |
 | `oauth.connections.<name>` | — | [OAuth connections](oauth.md): `preset`, `grant`, `client_id`, `client_secret`, `scopes`, `config`, `authorize_url`/`token_url`/`refresh_url`/`revoke_url`, `token_auth`, `pkce`, `params`, `disabled` |

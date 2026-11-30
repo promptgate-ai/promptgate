@@ -29,6 +29,7 @@ func init() {
 	register(tool{name: "logs", desc: fmt.Sprintf("Recent requests from the request log, newest first (at most %d).", maxLogRows),
 		schema: `{"type":"object","properties":{` +
 			`"limit":{"type":"integer","minimum":1,"maximum":100},"since":{"type":"string"},` +
+			`"before":{"type":"integer","description":"only requests with a lower id: next_before of the previous page"},` +
 			`"provider":{"type":"string"},"model":{"type":"string"},"key":{"type":"string"},"endpoint":{"type":"string"},` +
 			`"status":{"type":"string","description":"a code like 429 or a class like 5xx"},` +
 			`"surface":{"type":"string","enum":["ai","mcp","api"]}}}`,
@@ -85,6 +86,7 @@ func stats(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any,
 func logs(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any, error) {
 	var a struct {
 		Limit                                                  int
+		Before                                                 int64
 		Since, Provider, Model, Key, Endpoint, Status, Surface string
 	}
 	if err := decode(args, &a); err != nil {
@@ -93,13 +95,17 @@ func logs(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any, 
 	if a.Limit <= 0 || a.Limit > maxLogRows {
 		a.Limit = min(max(a.Limit, 20), maxLogRows)
 	}
-	f := store.Filter{Provider: a.Provider, Model: a.Model, Key: a.Key, Endpoint: a.Endpoint, Status: a.Status, Surface: a.Surface}
+	f := store.Filter{Provider: a.Provider, Model: a.Model, Key: a.Key, Endpoint: a.Endpoint, Status: a.Status, Surface: a.Surface,
+		BeforeID: a.Before}
 	if a.Since != "" {
 		from, err := since(a.Since, 0, c.o.Now())
 		if err != nil {
 			return nil, err
 		}
 		f.Since = from
+	}
+	if err := f.Validate(); err != nil {
+		return nil, argError{err}
 	}
 	r, err := c.reader()
 	if err != nil {
@@ -133,7 +139,11 @@ func logs(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any, 
 		out = append(out, row{x.ID, x.Time, x.Surface, x.Route, x.Provider, x.Model, x.Key, x.User, x.Endpoint, x.Status,
 			ms(x.Duration), x.Input + x.Cache, x.Output, x.Cost, x.Error, x.Guard})
 	}
-	return map[string]any{"requests": out}, nil
+	page := map[string]any{"requests": out}
+	if len(out) == a.Limit {
+		page["next_before"] = out[len(out)-1].ID // there may be more
+	}
+	return page, nil
 }
 
 func budgets(ctx context.Context, c *Control, _ Caller, args jsontext.Value) (any, error) {

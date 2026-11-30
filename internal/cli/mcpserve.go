@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/promptgate-ai/promptgate/internal/admin"
 	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/event"
@@ -44,8 +45,9 @@ func serverExtras(cfg *config.Config, tokens *oauth.Manager) servers.Extras {
 	return x
 }
 
-// mountMCP serves the MCP gateway on surfaces.mcp_gateway.mount and
-// keeps its servers in line with the config on every reload. The
+// mountMCP serves the MCP gateway on surfaces.mcp_gateway.mount and the
+// Management API on surfaces.management.mount, and keeps the MCP
+// servers in line with the config on every reload. The
 // returned stop ends the sessions and the servers — local programs
 // included — once the gateway has drained.
 func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m mcpMount) (gw *mcpgateway.Gateway, stop func(), err error) {
@@ -55,6 +57,9 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		// trail as the web UI's.
 		ctl.Audit = m.audit.Record
 	}
+	tools := control.New(ctl)
+	// The Management API serves the same tools over plain HTTP.
+	srv.Mount(snap.Config.Surfaces.Management.Mount, admin.New(admin.Options{Snapshot: srv.Current, Control: tools, Log: log}))
 	set := servers.New(srv.Pool(), log)
 	set.SetEvents(m.events)
 	set.SetExtras(serverExtras(snap.Config, m.tokens))
@@ -64,7 +69,7 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.
 		Bridge:  mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount),
-		Control: control.New(ctl)})
+		Control: tools})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
 	srv.OnReload(func(next *snapshot.Snapshot) {
 		set.SetExtras(serverExtras(next.Config, m.tokens))

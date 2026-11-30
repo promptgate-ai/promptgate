@@ -1,7 +1,9 @@
 # MCP control tools
 
 PromptGate is an MCP server itself: an agent can read its state and, if
-you allow it, change it. Off by default — a key needs `control`:
+you allow it, change it. The same tools answer over plain HTTP in the
+[Management API](management-api.md). Off by default — a key needs
+`control`:
 
 ```yaml
 keys:
@@ -13,7 +15,7 @@ keys:
 | tool | level | what it does |
 |---|---|---|
 | `promptgate__stats` | read | requests, errors, p50/p95, tokens, cost — `since`, `by`, `surface` |
-| `promptgate__logs` | read | recent requests (at most 100), with the `logs` filters |
+| `promptgate__logs` | read | recent requests (at most 100), with the `logs` filters; `before` pages back (`next_before`) |
 | `promptgate__budgets` | read | spend against every budget, today and this month |
 | `promptgate__anomalies` | read | endpoint anomalies |
 | `promptgate__config` | read | the running config without secrets: providers (whether a key is set, never the key), aliases, MCP servers (URLs without credentials or query), limits, budgets, guardrails, mounts |

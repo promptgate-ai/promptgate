@@ -11,12 +11,17 @@ import (
 // DefaultGatewayMount is where AI Gateway endpoints are served.
 const DefaultGatewayMount = "/gw"
 
+// DefaultManagementMount is where the Management API is served
+// (/control/v1/…), next to the keys[].control setting that opens it.
+const DefaultManagementMount = "/control"
+
 // Surfaces places the gateway's surfaces in the URL space. The agent
 // proxy always serves the provider API paths (/v1/…).
 type Surfaces struct {
 	AIGateway  Surface `yaml:"ai_gateway"`
 	MCPGateway Surface `yaml:"mcp_gateway"`
 	APIGateway Surface `yaml:"api_gateway"`
+	Management Surface `yaml:"management"`
 }
 
 // Surface is one mounted surface.
@@ -36,6 +41,9 @@ func (s *Surfaces) applyDefaults() {
 	if s.APIGateway.Mount == "" {
 		s.APIGateway.Mount = DefaultAPIMount
 	}
+	if s.Management.Mount == "" {
+		s.Management.Mount = DefaultManagementMount
+	}
 }
 
 // mounts lists every surface with its config field, in a stable order.
@@ -44,6 +52,7 @@ func (s Surfaces) mounts() []struct{ field, mount, example string } {
 		{"surfaces.ai_gateway.mount", s.AIGateway.Mount, DefaultGatewayMount},
 		{"surfaces.mcp_gateway.mount", s.MCPGateway.Mount, DefaultMCPMount},
 		{"surfaces.api_gateway.mount", s.APIGateway.Mount, DefaultAPIMount},
+		{"surfaces.management.mount", s.Management.Mount, DefaultManagementMount},
 	}
 }
 

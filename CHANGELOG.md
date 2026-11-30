@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the background on the first start, and the pages that held it are
   overwritten. Request log schema v18
   ([encrypted request content](docs/configuration.md#encrypted-request-content)).
+- Management API: PromptGate's state as JSON over HTTP at
+  `/control/v1` — stats, logs (in pages), budgets, anomalies, config,
+  endpoints, keys, APIs, OAuth connections — for scripts and dashboards.
+  It serves the MCP control tools, so it has their access rule: a `pg_`
+  key with `control: read` or `write`. One error shape, typed query
+  parameters, unknown ones refused; `surfaces.management.mount` moves it
+  ([Management API](docs/management-api.md)).
 - `promptgate logs show <id>`: one request with what the provider got
   and answered, decrypted; `--json` for scripts.
 

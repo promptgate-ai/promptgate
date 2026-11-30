@@ -103,6 +103,7 @@ func TestMCPInvalid(t *testing.T) {
 		"must name a server, not a tool":             "mcp:\n  servers:\n    x: { command: node }\nguardrails:\n  mcp:\n    x/t: { secrets: {} }\n",
 		"surfaces.mcp_gateway.mount: \"mcp\"":        "surfaces:\n  mcp_gateway: { mount: mcp }\n",
 		"overlaps surfaces.ai_gateway.mount":         "surfaces:\n  mcp_gateway: { mount: /gw/mcp }\n",
+		`management.mount: "/control" overlaps`:      "surfaces:\n  mcp_gateway: { mount: /control/mcp }\n",
 		"overlaps surfaces.mcp_gateway.mount":        "ui:\n  mount: /mcp\n",
 		"name the server differently":                "mcp:\n  servers:\n    endpoint: { command: node }\n",
 		`is reserved for PromptGate's own tools`:     "mcp:\n  servers:\n    promptgate: { command: node }\n",

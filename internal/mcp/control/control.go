@@ -144,7 +144,7 @@ func text(s string) []map[string]string { return []map[string]string{{"type": "t
 // a typo isn't silently ignored.
 func decode(args jsontext.Value, v any) error {
 	if err := json.Unmarshal(args, v, json.RejectUnknownMembers(true), json.MatchCaseInsensitiveNames(true)); err != nil {
-		return fmt.Errorf("arguments: %v", err)
+		return argError{fmt.Errorf("arguments: %v", err)}
 	}
 	return nil
 }
@@ -156,7 +156,7 @@ func since(s string, def time.Duration, now time.Time) (time.Time, error) {
 	}
 	d, err := config.ParseDuration(s)
 	if err != nil || d <= 0 {
-		return time.Time{}, fmt.Errorf("since: %q is not a duration like 1h or 7d", s)
+		return time.Time{}, argError{fmt.Errorf("since: %q is not a duration like 1h or 7d", s)}
 	}
 	return now.Add(-d.Std()), nil
 }
