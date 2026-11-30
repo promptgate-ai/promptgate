@@ -101,6 +101,11 @@ ends it with an `error` event, and the rest is not sent. An answer that
 isn't streamed is held whole (up to 8 MB). Nothing that a refused answer
 contained is cached or kept in an endpoint session.
 
+What it costs: each kind's expressions run only on text holding the
+words that kind can't do without, so ordinary prose is checked in about
+12 µs per KB on one core, and a short answer adds about 13 µs to a
+request (the [v0.10.0 release run](../bench/results/2026-11-30-go-v0.10.0-release.md)).
+
 ## Settings
 
 | setting | default | |

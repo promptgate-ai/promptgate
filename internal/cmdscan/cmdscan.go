@@ -34,40 +34,44 @@ var Kinds = map[string]string{
 	"drop_and_run":             "a program written to disk or fetched, then started (from Temp/AppData, or made executable)",
 }
 
+// patterns: need lists words the pattern can't match without — every
+// group must have one in the lowercased text — so the expressions only
+// run on text that could hold their command.
 var patterns = []struct {
 	kind string
 	re   *regexp.Regexp
+	need [][]string
 }{
-	{"powershell_encoded", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]e(?:c|nc|nco|ncod|ncode|ncoded|ncodedcommand)?\s+[A-Za-z0-9+/=]{16,}`)},
-	{"powershell_hidden", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]w(?:in|indow|indowstyle)?\s+hidden\b`)},
-	{"powershell_download_exec", re(`\b(?:iex|invoke-expression)\b[^\n]{0,300}?(?:downloadstring|downloadfile|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient|frombase64string)`)},
-	{"powershell_download_exec", re(`(?:downloadstring|downloaddata|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient)[^\n]{0,300}?\b(?:iex|invoke-expression)\b`)},
-	{"pipe_to_shell", re(`\b(?:curl|wget|fetch)\b[^\n|]{0,300}\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b`)},
-	{"pipe_to_shell", re(`\b(?:ba|z)?sh\s+(?:-c\s+["']?\$\(|<\(\s*)(?:curl|wget)\b`)},
-	{"base64_exec", re(`\bbase64\s+(?:-d|--decode|-D)\b[^\n]{0,200}?\|\s*(?:sudo\s+)?(?:ba|z)?sh\b`)},
-	{"base64_exec", re(`frombase64string[^\n]{0,300}?(?:\biex\b|invoke-expression|reflection\.assembly|::load\b)`)},
-	{"base64_exec", re(`::load\s*\(\s*\[(?:system\.)?convert\]::frombase64string`)},
-	{"reverse_shell", re(`\bnc(?:at)?\b[^\n]{0,100}\s-[ec]\s+(?:/bin/)?(?:ba)?sh\b`)},
-	{"reverse_shell", re(`/dev/tcp/[a-z0-9.\-]+/\d+`)},
-	{"reverse_shell", re(`\bmkfifo\b[^\n]{0,200}\|\s*(?:nc|ncat|netcat|telnet)\b`)},
-	{"reverse_shell", re(`\|\s*(?:ba)?sh\s+-i\b[^\n]{0,100}\|\s*(?:nc|ncat|netcat|telnet)\b`)},
-	{"reverse_shell", re(`\bsocat\b[^\n]{0,100}\bexec:`)},
-	{"reverse_shell", re(`new-object\s+(?:system\.)?net\.sockets\.tcpclient`)},
-	{"defender_exclusion", re(`add-mppreference\b[^\n]{0,100}-exclusion(?:path|process|extension)\b`)},
-	{"defender_exclusion", re(`set-mppreference\b[^\n]{0,100}-disablerealtimemonitoring\s+\$?(?:true|1)\b`)},
-	{"persistence", re(`\bschtasks(?:\.exe)?\s+/create\b`)},
-	{"persistence", re(`\breg(?:\.exe)?\s+add\s+[^\n]{0,120}\\currentversion\\run(?:once)?\b`)},
-	{"persistence", re(`new-itemproperty\b[^\n]{0,200}\\currentversion\\run(?:once)?\b`)},
-	{"persistence", re(`\blaunchctl\s+(?:load|bootstrap)\b`)},
-	{"persistence", re(`\|\s*crontab\s+-(?:\s|$)`)},
-	{"lolbin_download", re(`\bcertutil(?:\.exe)?\s+[^\n]{0,60}-urlcache\b`)},
-	{"lolbin_download", re(`\bbitsadmin(?:\.exe)?\s+/transfer\b`)},
-	{"lolbin_download", re(`\bmshta(?:\.exe)?\s+["']?(?:https?|vbscript|javascript):`)},
-	{"lolbin_download", re(`\bregsvr32(?:\.exe)?\s+[^\n]{0,60}/i:["']?https?://`)},
-	{"lolbin_download", re(`\brundll32(?:\.exe)?\s+[^\n]{0,100}javascript:`)},
-	{"drop_and_run", re(`(?:start-process|\bstart\b|invoke-item|\bii\b)\s+[^\n]{0,60}?(?:\$env:(?:temp|tmp|appdata|localappdata|public|programdata)|%(?:temp|tmp|appdata|localappdata|public)%|\\appdata\\|\\temp\\)`)},
-	{"drop_and_run", re(`(?:writeallbytes|out-file|set-content|\[io\.file\]::write)[^\n]{0,300}?\.(?:exe|dll|scr|bat|cmd|ps1|vbs|hta)\b[^\n]{0,300}?(?:start-process|invoke-item|rundll32|regsvr32|&\s*["']?\$|\bstart\b)`)},
-	{"drop_and_run", re(`\b(?:curl|wget)\b[^\n]{0,300}?\s(?:-o|-O|--output)\s*\S+[^\n]{0,200}?\bchmod\s+(?:[ugoa]*\+x|[0-7]*[1357])\b[^\n]{0,200}?(?:&&|;)\s*\S`)},
+	{"powershell_encoded", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]e(?:c|nc|nco|ncod|ncode|ncoded|ncodedcommand)?\s+[A-Za-z0-9+/=]{16,}`), [][]string{{"powershell", "pwsh"}}},
+	{"powershell_hidden", re(`\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,200}?\s[-/]w(?:in|indow|indowstyle)?\s+hidden\b`), [][]string{{"powershell", "pwsh"}}},
+	{"powershell_download_exec", re(`\b(?:iex|invoke-expression)\b[^\n]{0,300}?(?:downloadstring|downloadfile|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient|frombase64string)`), [][]string{{"iex", "invoke-expression"}}},
+	{"powershell_download_exec", re(`(?:downloadstring|downloaddata|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|net\.webclient)[^\n]{0,300}?\b(?:iex|invoke-expression)\b`), [][]string{{"iex", "invoke-expression"}}},
+	{"pipe_to_shell", re(`\b(?:curl|wget|fetch)\b[^\n|]{0,300}\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b`), [][]string{{"curl", "wget", "fetch"}, {"|"}}},
+	{"pipe_to_shell", re(`\b(?:ba|z)?sh\s+(?:-c\s+["']?\$\(|<\(\s*)(?:curl|wget)\b`), [][]string{{"sh"}, {"curl", "wget"}}},
+	{"base64_exec", re(`\bbase64\s+(?:-d|--decode|-D)\b[^\n]{0,200}?\|\s*(?:sudo\s+)?(?:ba|z)?sh\b`), [][]string{{"base64"}, {"|"}}},
+	{"base64_exec", re(`frombase64string[^\n]{0,300}?(?:\biex\b|invoke-expression|reflection\.assembly|::load\b)`), [][]string{{"frombase64string"}}},
+	{"base64_exec", re(`::load\s*\(\s*\[(?:system\.)?convert\]::frombase64string`), [][]string{{"frombase64string"}}},
+	{"reverse_shell", re(`\bnc(?:at)?\b[^\n]{0,100}\s-[ec]\s+(?:/bin/)?(?:ba)?sh\b`), [][]string{{"nc"}, {"sh"}}},
+	{"reverse_shell", re(`/dev/tcp/[a-z0-9.\-]+/\d+`), [][]string{{"/dev/tcp/"}}},
+	{"reverse_shell", re(`\bmkfifo\b[^\n]{0,200}\|\s*(?:nc|ncat|netcat|telnet)\b`), [][]string{{"mkfifo"}}},
+	{"reverse_shell", re(`\|\s*(?:ba)?sh\s+-i\b[^\n]{0,100}\|\s*(?:nc|ncat|netcat|telnet)\b`), [][]string{{"|"}, {"nc", "telnet"}}},
+	{"reverse_shell", re(`\bsocat\b[^\n]{0,100}\bexec:`), [][]string{{"socat"}}},
+	{"reverse_shell", re(`new-object\s+(?:system\.)?net\.sockets\.tcpclient`), [][]string{{"tcpclient"}}},
+	{"defender_exclusion", re(`add-mppreference\b[^\n]{0,100}-exclusion(?:path|process|extension)\b`), [][]string{{"add-mppreference"}}},
+	{"defender_exclusion", re(`set-mppreference\b[^\n]{0,100}-disablerealtimemonitoring\s+\$?(?:true|1)\b`), [][]string{{"set-mppreference"}}},
+	{"persistence", re(`\bschtasks(?:\.exe)?\s+/create\b`), [][]string{{"schtasks"}}},
+	{"persistence", re(`\breg(?:\.exe)?\s+add\s+[^\n]{0,120}\\currentversion\\run(?:once)?\b`), [][]string{{`\currentversion\run`}}},
+	{"persistence", re(`new-itemproperty\b[^\n]{0,200}\\currentversion\\run(?:once)?\b`), [][]string{{`\currentversion\run`}}},
+	{"persistence", re(`\blaunchctl\s+(?:load|bootstrap)\b`), [][]string{{"launchctl"}}},
+	{"persistence", re(`\|\s*crontab\s+-(?:\s|$)`), [][]string{{"crontab"}}},
+	{"lolbin_download", re(`\bcertutil(?:\.exe)?\s+[^\n]{0,60}-urlcache\b`), [][]string{{"certutil"}}},
+	{"lolbin_download", re(`\bbitsadmin(?:\.exe)?\s+/transfer\b`), [][]string{{"bitsadmin"}}},
+	{"lolbin_download", re(`\bmshta(?:\.exe)?\s+["']?(?:https?|vbscript|javascript):`), [][]string{{"mshta"}}},
+	{"lolbin_download", re(`\bregsvr32(?:\.exe)?\s+[^\n]{0,60}/i:["']?https?://`), [][]string{{"regsvr32"}}},
+	{"lolbin_download", re(`\brundll32(?:\.exe)?\s+[^\n]{0,100}javascript:`), [][]string{{"rundll32"}}},
+	{"drop_and_run", re(`(?:start-process|\bstart\b|invoke-item|\bii\b)\s+[^\n]{0,60}?(?:\$env:(?:temp|tmp|appdata|localappdata|public|programdata)|%(?:temp|tmp|appdata|localappdata|public)%|\\appdata\\|\\temp\\)`), [][]string{{"$env:", "%", `\appdata\`, `\temp\`}}},
+	{"drop_and_run", re(`(?:writeallbytes|out-file|set-content|\[io\.file\]::write)[^\n]{0,300}?\.(?:exe|dll|scr|bat|cmd|ps1|vbs|hta)\b[^\n]{0,300}?(?:start-process|invoke-item|rundll32|regsvr32|&\s*["']?\$|\bstart\b)`), [][]string{{"writeallbytes", "out-file", "set-content", "::write"}}},
+	{"drop_and_run", re(`\b(?:curl|wget)\b[^\n]{0,300}?\s(?:-o|-O|--output)\s*\S+[^\n]{0,200}?\bchmod\s+(?:[ugoa]*\+x|[0-7]*[1357])\b[^\n]{0,200}?(?:&&|;)\s*\S`), [][]string{{"chmod"}, {"curl", "wget"}}},
 }
 
 func re(s string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + s) }
@@ -76,14 +80,6 @@ func re(s string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + s) }
 // caret escapes and PowerShell's backtick escapes (p^o^w^e^r^s^h^e^l^l,
 // i`e`x), and string concatenation of quoted pieces ("Down"+"loadString").
 var deobfuscate = strings.NewReplacer("^", "", "`", "", `"+"`, "", `'+'`, "", `" + "`, "", `' + '`, "")
-
-// suspect are words the commands start with: an answer holding one is
-// worth a closer look before it goes out.
-var suspect = re(`\b(?:powershell|pwsh|iex|invoke-(?:expression|webrequest|restmethod|item)|curl|wget|bash|zsh|cmd\.exe|certutil|bitsadmin|mshta|regsvr32|rundll32|base64|frombase64string|chmod|schtasks|launchctl|crontab|add-mppreference|set-mppreference|start-process|writeallbytes|set-content|socat|ncat|nc)\b|/dev/tcp/|\|\s*(?:ba|z)?sh\b`)
-
-// Suspicious reports whether text holds a word a command of Scan could
-// start with — cheap, to decide whether to wait for more of a stream.
-func Suspicious(text string) bool { return suspect.MatchString(deobfuscate.Replace(text)) }
 
 // Scan returns the commands in text, one finding per kind (the first
 // match), in the order of Kinds' patterns. Text with backslash escapes
@@ -98,8 +94,9 @@ func Scan(text string) []Finding {
 	seen := map[string]bool{}
 	scan := func(s string) {
 		clean := deobfuscate.Replace(s)
+		lower := lowered(clean)
 		for _, p := range patterns {
-			if seen[p.kind] {
+			if seen[p.kind] || !hasAll(lower, p.need) {
 				continue
 			}
 			if m := p.re.FindString(clean); m != "" {

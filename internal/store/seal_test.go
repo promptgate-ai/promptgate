@@ -166,3 +166,29 @@ func TestOlderBodiesSealed(t *testing.T) {
 		t.Errorf("plain rows %d; row 150: %v %q %q", plain, err, req, resp)
 	}
 }
+
+// TestPlainRowsByIndex: finding the rows still to seal reads the
+// requests_plain index, not the whole log — it runs at every start.
+func TestPlainRowsByIndex(t *testing.T) {
+	path := fill(t, Options{}, ev("openai", "m", 200, time.Millisecond, 1, 1))
+	r := reader(t, path)
+	rows, err := r.db.Query(`EXPLAIN QUERY PLAN SELECT id, ts, request_body, response_body FROM requests
+		WHERE id > ? AND sealed = 0 AND (request_body IS NOT NULL OR response_body IS NOT NULL)
+		ORDER BY id LIMIT ?`, 0, resealRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if got := strings.Join(plan, "; "); !strings.Contains(got, "requests_plain") {
+		t.Errorf("plan: %s", got)
+	}
+}

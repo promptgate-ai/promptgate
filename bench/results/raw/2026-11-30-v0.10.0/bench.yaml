@@ -1,0 +1,62 @@
+# Release bench config (v0.10.0): the v0.9.0 release config with the keyword list,
+# plus the commands guard (cfg10c, this file). cfg092 and cfg10 are the same
+# without commands:; cfg092b and cfg10b without it and with logging.bodies: true.
+# Ports 27821-27825 (cfg092, cfg10, cfg10c, cfg092b, cfg10b), metrics 29821-29825.
+server: { listen: 127.0.0.1:27823 }
+default_provider: mock
+providers:
+  mock: { type: openai-compatible, base_url: http://127.0.0.1:19393/v1, api_key: x }
+  spare: { type: openai-compatible, base_url: http://127.0.0.1:19393/v1, api_key: x }
+models:
+  fast: { provider: mock, model: mock-1, fallbacks: [spare:mock-1] }
+keys: []
+limits:
+  keys: { "*": 10000000/s }
+  users: { "*": 10000000/s }
+budgets:
+  keys: { "*": { daily_usd: 1000000 } }
+  users: { "*": { daily_usd: 1000000 } }
+users: { log: hashed, hash_key: 0123456789abcdef0123, forward: hashed }
+pricing:
+  mock/mock-1: { input: 1, output: 2 }
+guardrails:
+  secrets: { action: block }
+  pii: {}
+  prompt_injection: {}
+  keywords: { words: ["Project Falcon"], lists: [{ file: DIR/codenames.txt }] }
+  length: { max_chars: 400000 }
+  token_saver: {}
+  commands: {}
+logging: { store: DIR/cfg10c/pg.db, console: "off" }
+metrics: { listen: 127.0.0.1:29823 }
+endpoints:
+  ticket:
+    model: fast
+    system: You summarise support tickets for {{ product }}.
+    template: "Ticket ({{ priority }}): {{ body }}"
+    variables:
+      product: { default: PromptGate }
+      priority: { type: enum, values: [low, normal, high] }
+      body: { type: text, max_length: 20000 }
+  faq:
+    model: fast
+    template: "Q: {{ question }}"
+    variables: { question: { type: text } }
+    cache: { ttl: 1h }
+  chat:
+    model: fast
+    system: Be brief.
+    template: "{{ input }}"
+    sessions: { ttl: 1h, max_messages: 40 }
+mcp:
+  servers:
+    s0: { url: http://127.0.0.1:19494/s0 }
+    s1: { url: http://127.0.0.1:19494/s1 }
+    s2: { url: http://127.0.0.1:19494/s2 }
+    s3: { url: http://127.0.0.1:19494/s3 }
+    s4: { url: http://127.0.0.1:19494/s4 }
+    s5: { url: http://127.0.0.1:19494/s5 }
+    s6: { url: http://127.0.0.1:19494/s6 }
+    s7: { url: http://127.0.0.1:19494/s7 }
+    s8: { url: http://127.0.0.1:19494/s8 }
+    s9: { url: http://127.0.0.1:19494/s9 }

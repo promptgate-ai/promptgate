@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
+Operations from the outside, and a guard on what models answer. The
+Management API serves PromptGate's state and changes as JSON over HTTP
+(the same tools as MCP, with OpenAPI 3.1 and If-Match), traces, metrics
+and logs go to any OpenTelemetry collector, and request content in the
+log is encrypted. The `commands` guard refuses answers that would make
+a coding agent download and run code — on by default — and `promptgate
+model check` finds poisoned GGUF files before they run. Two more pgfuzz
+stages, for the Management API and webhooks, found an If-Match race and
+control characters in key names, both fixed. On the request path v0.10
+measures like v0.9.2 ([release run](bench/results/2026-11-30-go-v0.10.0-release.md)).
+
 ### Added
 
 - Request content in the log is encrypted. With `logging.bodies: true`,
@@ -57,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the client's format before the agent sees anything; a stream is
   held only until its first 160 bytes are checked (1 KB when they hold a
   word a command starts with, to its end once it calls a tool), so
-  ordinary answers flow almost at once. On in `recommended` and
+  ordinary answers flow almost at once; prose is checked in about 12 µs
+  per KB. On in `recommended` and
   `strict`; `allow` lets trusted installers through. Prompted by
   poisoned GGUF models whose chat template made every reply start with
   a PowerShell command ([agent safety](docs/agent-safety.md),
@@ -107,6 +121,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The first start after the update builds an index on the request log
+  for the encryption of older content: about 2.5 s for 3 million
+  requests, once; starts after it take as long as before.
 - A key can't revoke itself through the control tools, so an automation
   can't lock itself out.
 - `oauth_connections` names its fields in snake_case (`expires_at`)
@@ -213,7 +230,8 @@ providers. Nothing changes on the request path.
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/promptgate-ai/promptgate/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/promptgate-ai/promptgate/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/promptgate-ai/promptgate/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/promptgate-ai/promptgate/compare/v0.8.1...v0.9.0

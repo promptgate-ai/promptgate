@@ -119,4 +119,9 @@ var gatewayMigrations = []string{
 	// v18: request and response bodies compressed and encrypted
 	// (secretbox); 0 marks rows stored as sent.
 	`ALTER TABLE requests ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;`,
+
+	// v19: the rows still to seal, so finding them at every start reads
+	// only those, not the whole log.
+	`CREATE INDEX requests_plain ON requests (id)
+		WHERE sealed = 0 AND (request_body IS NOT NULL OR response_body IS NOT NULL);`,
 }
