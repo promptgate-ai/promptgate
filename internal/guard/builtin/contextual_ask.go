@@ -94,7 +94,14 @@ func (c *contextual) parse(answer, chunk string) ([]entity, error) {
 	var out []entity
 	for _, e := range v.Entities {
 		e.Text = strings.TrimSpace(e.Text)
-		if _, ok := c.kinds[e.Kind]; ok && utf8.RuneCountInString(e.Text) >= 2 && strings.Contains(chunk, e.Text) &&
+		if _, ok := c.kinds[e.Kind]; !ok && c.spec.fallback != "" {
+			e.Kind = c.spec.fallback
+		}
+		in := strings.Contains(chunk, e.Text)
+		if c.spec.read && !in {
+			in = locate(chunk, e.Text, func(int, int) {})
+		}
+		if _, ok := c.kinds[e.Kind]; (ok || e.Kind == c.spec.fallback) && utf8.RuneCountInString(e.Text) >= 2 && in &&
 			!slices.Contains(out, e) {
 			out = append(out, e)
 		}
@@ -120,8 +127,12 @@ func chunks(text string, n int) []string {
 }
 
 // entities is the detector of one request: it finds the reported
-// strings wherever they occur as whole words.
-type entities struct{ list []entity }
+// strings wherever they occur as whole words — or, read, as quotes
+// (see locate).
+type entities struct {
+	list []entity
+	read bool
+}
 
 func (e *entities) add(es []entity) {
 	for _, x := range es {
@@ -133,6 +144,10 @@ func (e *entities) add(es []entity) {
 
 func (e *entities) Detect(text string, emit func(guard.Match)) {
 	for _, x := range e.list {
+		if e.read {
+			locate(text, x.Text, func(s, end int) { emit(guard.Match{Kind: x.Kind, Start: s, End: end}) })
+			continue
+		}
 		for i := 0; ; {
 			j := strings.Index(text[i:], x.Text)
 			if j < 0 {

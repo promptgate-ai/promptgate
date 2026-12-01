@@ -114,6 +114,7 @@ func GuardrailsYAML(p Protection) string {
 		b.WriteString("# guardrails:\n#   secrets: { action: mask }\n#   pii: { action: redact }\n#   prompt_injection: {}\n")
 	}
 	b.WriteString(`#   pii_contextual: { provider: openai, model: gpt-4o-mini }   # names, addresses — asks a model
+#   prompt_injection_contextual: { provider: openai, model: gpt-4o-mini }   # injections in tool results, any wording — asks a model
 #   keywords: { words: ["Project Falcon"] }      # 422 when found
 #   length: { max_chars: 400000 }
 #   keys:

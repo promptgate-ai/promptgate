@@ -32,6 +32,7 @@ type Guard struct {
 	status  int           // block status; 0: the default
 	attach  *attachPolicy // the attachments rule
 	answers bool          // reads answers, not requests
+	read    bool          // reads tool results and attachments only
 }
 
 // Set is the guards that apply to one scope, in order. A nil Set
@@ -139,7 +140,7 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	if err != nil {
 		return Guard{}, false, err
 	}
-	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, perRole: perRole, status: spec.Status, answers: spec.Answers}
+	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, perRole: perRole, status: spec.Status, answers: spec.Answers, read: spec.Read}
 	if ap, ok := impl.(*attachPolicy); ok {
 		g.attach = ap
 		return g, on, nil
@@ -217,6 +218,12 @@ func sortedNames(m map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// reads reports whether g reads content of role, typed (where empty)
+// or in an attachment.
+func (g Guard) reads(role, where string) bool {
+	return g.roles[role] && (!g.read || role == RoleTool || where != "")
 }
 
 // forRole is g as it acts on content of role.

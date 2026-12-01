@@ -44,6 +44,9 @@ func init() {
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log},
 		Roles:   []string{guard.RoleUser}, New: newInjection,
 		Lists: &guard.ListSpec{Into: []string{"custom"}, Item: injectionItem}})
+	guard.Register(guard.Spec{Name: "prompt_injection_contextual", Order: orderInjection + 1, Read: true,
+		Actions: []guard.Action{guard.Mask, guard.Block, guard.Log},
+		Roles:   []string{guard.RoleUser, guard.RoleTool}, New: newInjectionContextual})
 	guard.Register(guard.Spec{Name: "secrets", Order: orderSecrets,
 		Actions: []guard.Action{guard.Block, guard.Mask, guard.Log}, New: newSecrets})
 	guard.Register(guard.Spec{Name: "pii_contextual", Order: orderPII + 1,

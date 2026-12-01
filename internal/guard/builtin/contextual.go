@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -39,7 +40,25 @@ type contextual struct {
 	kinds  map[string]string // kind → description
 	prompt string
 	cache  *entityCache
+	spec   *contextualSpec
 }
+
+// contextualSpec is what sets the guards that ask a model apart.
+type contextualSpec struct {
+	builtIn  map[string]string // kind → how the model is told about it
+	defaults []string          // kinds when none are set
+	maxCalls int
+	what     string // in messages: "personal data"
+	prompt   func(kinds map[string]string) string
+	// read: the guard reads what the model reads, where a quote is
+	// found despite invisible characters, and a kind the model makes up
+	// counts as fallback.
+	read     bool
+	fallback string
+}
+
+var piiSpec = &contextualSpec{builtIn: contextualKinds, defaults: []string{"person_name", "address"},
+	maxCalls: 8, what: "personal data", prompt: contextualPrompt}
 
 type customKind struct {
 	Kind        string `yaml:"kind"`
@@ -54,9 +73,12 @@ var contextualKinds = map[string]string{
 	"date_of_birth": "someone's date of birth",
 }
 
-func newContextual(settings map[string]any) (any, error) {
-	c := &contextual{MinChars: 12, ChunkChars: 8000, MaxCalls: 8, Concurrency: 4,
-		Timeout: config.Duration(10 * time.Second), OnError: "allow"}
+func newContextual(settings map[string]any) (any, error) { return newAsking(settings, piiSpec) }
+
+// newAsking builds a guard that asks a model, as spec says.
+func newAsking(settings map[string]any, spec *contextualSpec) (*contextual, error) {
+	c := &contextual{MinChars: 12, ChunkChars: 8000, MaxCalls: spec.maxCalls, Concurrency: 4,
+		Timeout: config.Duration(10 * time.Second), OnError: "allow", spec: spec}
 	if err := guard.Decode(settings, c); err != nil {
 		return nil, err
 	}
@@ -71,12 +93,12 @@ func newContextual(settings map[string]any) (any, error) {
 	c.kinds = map[string]string{}
 	kinds := c.Kinds
 	if kinds == nil {
-		kinds = []string{"person_name", "address"}
+		kinds = spec.defaults
 	}
 	for _, k := range kinds {
-		d, ok := contextualKinds[k]
+		d, ok := spec.builtIn[k]
 		if !ok {
-			return nil, fmt.Errorf("unknown kind %q (built in: date_of_birth, address, person_name; describe others under custom)", k)
+			return nil, fmt.Errorf("unknown kind %q (built in: %s; describe others under custom)", k, strings.Join(slices.Sorted(maps.Keys(spec.builtIn)), ", "))
 		}
 		c.kinds[k] = d
 	}
@@ -89,7 +111,7 @@ func newContextual(settings map[string]any) (any, error) {
 	if len(c.kinds) == 0 {
 		return nil, errors.New("no kinds left to detect")
 	}
-	c.prompt = contextualPrompt(c.kinds)
+	c.prompt = spec.prompt(c.kinds)
 	c.cache = answers
 	return c, nil
 }
@@ -104,7 +126,7 @@ func (c *contextual) Provider() string { return c.ProviderName }
 // chunk by chunk and several at a time, and returns a detector for the
 // entities found.
 func (c *contextual) Prepare(texts []string, r *guard.Request) (guard.Detector, *guard.Failure) {
-	found := &entities{}
+	found := &entities{read: c.spec.read}
 	var todo []string
 	for _, t := range texts {
 		if len([]rune(t)) < c.MinChars {
@@ -146,7 +168,7 @@ func (c *contextual) Prepare(texts []string, r *guard.Request) (guard.Detector, 
 
 func (c *contextual) fail(kind, why string) *guard.Failure {
 	return &guard.Failure{Kind: kind, Block: c.OnError == "block",
-		Message: "Request blocked: personal data couldn't be checked (" + why + ")."}
+		Message: "Request blocked: " + c.spec.what + " couldn't be checked (" + why + ")."}
 }
 
 // key identifies a chunk's answer: the same text checked for other

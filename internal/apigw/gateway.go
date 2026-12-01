@@ -44,7 +44,7 @@ type Options struct {
 	// Tokens hands out OAuth connections' tokens; nil when the request
 	// log (where they live) is off.
 	Tokens Tokens
-	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
+	// GuardLLM lets guardrails that ask a model (pii_contextual, prompt_injection_contextual) do so;
 	// nil leaves them to their failure policy.
 	GuardLLM func(*snapshot.Snapshot) guard.LLM
 	// Events receives operational events (rate limit refusals); may be

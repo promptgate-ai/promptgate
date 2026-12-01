@@ -5,6 +5,7 @@ package guard
 
 import (
 	"context"
+	"slices"
 
 	"github.com/promptgate-ai/promptgate/internal/llm"
 )
@@ -33,16 +34,26 @@ type Failure struct {
 	Block         bool
 }
 
-// prepare runs the preparers: one walk collects the content strings,
+// prepare runs the preparers: one walk collects the content strings —
+// and the attachments' text, when a guard that reads them prepares —
 // then each preparer gets those of its roles. It reports whether the
 // request is blocked.
 func (s *Set) prepare(body []byte, r *Request, res *Result, walkDoc walkFunc) (bool, error) {
-	type item struct{ text, role string }
+	type item struct{ text, role, where string }
 	var items []item
+	var att func(Attachment) (string, bool)
+	if s.attach != nil && !s.attach.block && slices.ContainsFunc(s.guards, func(g Guard) bool { return g.prep != nil && g.read }) {
+		att = func(a Attachment) (string, bool) {
+			if x := s.readAttachment(a, r); x.unreadable == "" && s.attachRoles[a.Role] {
+				items = append(items, item{x.text, a.Role, string(x.format)})
+			}
+			return "", false
+		}
+	}
 	if _, err := walkDoc(body, func(text, role string) (string, bool) {
-		items = append(items, item{text, role})
+		items = append(items, item{text, role, ""})
 		return "", false
-	}); err != nil {
+	}, att); err != nil {
 		return false, err
 	}
 	for _, g := range s.guards {
@@ -51,7 +62,7 @@ func (s *Set) prepare(body []byte, r *Request, res *Result, walkDoc walkFunc) (b
 		}
 		var texts []string
 		for _, it := range items {
-			if g.roles[it.role] {
+			if g.reads(it.role, it.where) && (it.where == "" || g.read) {
 				texts = append(texts, it.text)
 			}
 		}

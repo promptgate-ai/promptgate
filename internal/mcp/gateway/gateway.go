@@ -38,7 +38,7 @@ type Options struct {
 	// Observe receives one event per request (the request log, console
 	// and metrics); may be nil.
 	Observe event.Observer
-	// GuardLLM lets guardrails that ask a model (pii_contextual) do so;
+	// GuardLLM lets guardrails that ask a model (pii_contextual, prompt_injection_contextual) do so;
 	// nil leaves them to their failure policy.
 	GuardLLM func(*snapshot.Snapshot) guard.LLM
 	// Bridge serves the AI Gateway endpoints as tools; nil leaves them

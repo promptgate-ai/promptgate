@@ -100,40 +100,59 @@ func (s *Set) attachment(a Attachment, r *Request, res *Result) (string, bool) {
 		res.flag(s.attachAs(Block), "attachment", 1, "Request blocked: attachments are not allowed.", "")
 		return "", false
 	}
-	raw, prefix, plain, kind := decodeAttachment(a, p.maxBytes)
-	if kind != "" {
-		s.unreadable(kind, res)
+	x := s.readAttachment(a, r)
+	if x.unreadable != "" {
+		s.unreadable(x.unreadable, res)
 		return "", false
 	}
-	text, format := plain, extract.Text
-	if raw != nil {
-		var err error
-		text, format, err = p.limits.Text(raw)
-		if err != nil {
-			k := string(format)
-			if errors.Is(err, extract.ErrTimeout) {
-				k = "timeout"
-			}
-			s.unreadable(k, res)
-			return "", false
-		}
-	}
 	if s.sized {
-		r.Chars += len([]rune(text))
+		r.Chars += len([]rune(x.text))
 	}
-	where := string(format)
-	masked, changed := s.scan(text, a.Role, where, res, r)
+	where := string(x.format)
+	masked, changed := s.scan(x.text, a.Role, where, res, r)
 	switch {
 	case res.Blocked != nil || !changed:
 		return "", false
-	case format != extract.Text:
+	case x.format != extract.Text:
 		res.flag(s.attachAs(Block), "unmaskable_"+where, 1,
 			"Request blocked: a guardrail would mask content in a "+where+" attachment, which can't be rewritten.", where)
 		return "", false
-	case raw == nil:
+	case x.inline:
 		return masked, true // inline text document
 	}
-	return prefix + base64.StdEncoding.EncodeToString([]byte(masked)), true
+	return x.prefix + base64.StdEncoding.EncodeToString([]byte(masked)), true
+}
+
+// attachText is an attachment's text, or why it has none.
+type attachText struct {
+	text, prefix string
+	format       extract.Format
+	inline       bool   // an inline text document, not encoded
+	unreadable   string // the kind, when it can't be read
+}
+
+// readAttachment extracts a file's text once per request: preparers
+// that read attachments see it before the scan does.
+func (s *Set) readAttachment(a Attachment, r *Request) attachText {
+	memo := r.Memo("guard.attachments", func() any { return map[Attachment]attachText{} }).(map[Attachment]attachText)
+	if x, ok := memo[a]; ok {
+		return x
+	}
+	p := s.attach
+	raw, prefix, plain, kind := decodeAttachment(a, p.maxBytes)
+	x := attachText{text: plain, prefix: prefix, format: extract.Text, inline: raw == nil, unreadable: kind}
+	if raw != nil && kind == "" {
+		text, format, err := p.limits.Text(raw)
+		x.text, x.format = text, format
+		if err != nil {
+			x.unreadable = string(format)
+			if errors.Is(err, extract.ErrTimeout) {
+				x.unreadable = "timeout"
+			}
+		}
+	}
+	memo[a] = x
+	return x
 }
 
 func (s *Set) unreadable(kind string, res *Result) {

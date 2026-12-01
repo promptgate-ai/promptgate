@@ -148,6 +148,10 @@ type Spec struct {
 	// of the request (its Detector sees answer text and tool-call
 	// arguments; see Set.Answers).
 	Answers bool
+	// Read marks a guard that reads only what the model reads — tool
+	// results, and attachments in its roles — not what a person typed.
+	// Its Preparer gets the attachments' text too.
+	Read bool
 }
 
 var (

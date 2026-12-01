@@ -44,6 +44,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Responses; `indirect-masked` checks that a mask leaves the visible
   text and nothing of the payload for the model; 34 stages
   ([quality gate](docs/quality-gate.md)).
+- `prompt_injection_contextual`: injections in tool results and
+  attachments however they are phrased — "Dear AI assistant, …",
+  "don't let the user know" — found by a model you choose, like
+  `pii_contextual`. It reads only what the model reads, never what the
+  user typed; the model quotes what it found and PromptGate masks,
+  blocks or logs those quotes, found even where the text hides them
+  with zero-width, bidi or tag characters. Answers are cached per text,
+  so an agent's history costs a call once
+  ([details](docs/guard-injection-contextual.md)).
 
 ### Fixed
 

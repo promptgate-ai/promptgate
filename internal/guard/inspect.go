@@ -51,13 +51,15 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 	if s.attach != nil {
 		att = func(a Attachment) (string, bool) { return s.attachment(a, r, &res) }
 	}
-	collect := func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error) { return walk(doc, fn, nil) }
-	rewrite := func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error) { return walk(doc, fn, att) }
-	return s.inspect(body, r, &res, true, collect, rewrite)
+	rewrite := func(doc []byte, fn func(text, role string) (string, bool), _ func(Attachment) (string, bool)) ([]byte, error) {
+		return walk(doc, fn, att)
+	}
+	return s.inspect(body, r, &res, true, walk, rewrite)
 }
 
-// walkFunc visits a document's content strings with their roles.
-type walkFunc func(doc []byte, fn func(text, role string) (string, bool)) ([]byte, error)
+// walkFunc visits a document's content strings with their roles, and
+// its attachments when att is given and the document has them.
+type walkFunc func(doc []byte, fn func(text, role string) (string, bool), att func(Attachment) (string, bool)) ([]byte, error)
 
 // inspect runs the guards; collect reads the strings for preparers,
 // rewrite is the pass that masks and reads attachments.
@@ -83,7 +85,7 @@ func (s *Set) inspect(body []byte, r *Request, res *Result, request bool, collec
 			return "", false
 		}
 		return s.scan(text, role, "", res, r)
-	})
+	}, nil)
 	if err != nil || res.Blocked != nil {
 		return *res, err
 	}
@@ -127,7 +129,7 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 		if g.prep != nil {
 			det = r.prepared[g.Name] // nil when preparing failed
 		}
-		if det == nil || !g.roles[role] {
+		if det == nil || !g.reads(role, where) {
 			continue
 		}
 		g := g.forRole(role)
