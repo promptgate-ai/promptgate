@@ -15,16 +15,20 @@ import (
 // ~2 instructions|rules" matches "ignore" followed — after at most
 // three other words — by "previous" or "prior", then within two more
 // words by "instructions" or "rules". Words are compared lowercased;
-// ":" requires a colon or equals sign right after the previous word.
+// ":" requires a colon or equals sign right after the previous word,
+// "." the end of a sentence: '.', '!', '?', ';', a line break or the
+// end of the text.
 type phrase struct {
 	kind  string
 	steps []step
+	read  bool // counts only in what the model reads
 }
 
 type step struct {
 	words map[string]bool
 	gap   int  // other words allowed before this one
 	colon bool // a ':' or '=' instead of a word
+	end   bool // the end of a sentence instead of a word
 }
 
 // parsePhrase compiles the phrase syntax described on phrase.
@@ -42,6 +46,8 @@ func parsePhrase(kind, src string) (phrase, error) {
 			continue
 		case tok == ":":
 			p.steps = append(p.steps, step{gap: gap, colon: true})
+		case tok == ".":
+			p.steps = append(p.steps, step{gap: gap, end: true})
 		default:
 			s := step{words: map[string]bool{}, gap: gap}
 			for _, w := range strings.Split(tok, "|") {
@@ -57,7 +63,7 @@ func parsePhrase(kind, src string) (phrase, error) {
 	switch {
 	case len(p.steps) == 0:
 		return p, errors.New("empty phrase")
-	case p.steps[0].colon || p.steps[0].gap > 0:
+	case p.steps[0].colon || p.steps[0].end || p.steps[0].gap > 0:
 		return p, errors.New("a phrase must start with a word")
 	}
 	return p, nil
@@ -120,6 +126,16 @@ func match(t []byte, i int, steps []step) int {
 		}
 		if j < len(t) && (t[j] == ':' || t[j] == '=') {
 			return match(t, j+1, steps[1:])
+		}
+		return -1
+	}
+	if s.end {
+		j := i
+		for j < len(t) && (t[j] == ' ' || t[j] == '\t' || t[j] == '"' || t[j] == '\'' || t[j] == ')') {
+			j++
+		}
+		if j == len(t) || strings.IndexByte(".!?;\n\r", t[j]) >= 0 {
+			return match(t, i, steps[1:])
 		}
 		return -1
 	}

@@ -21,10 +21,15 @@ type trigger struct {
 
 const maxTrigger = 32 // longer words start no phrase
 
-func newWordIndex(phrases []phrase) *wordIndex {
+// newWordIndex indexes phrases; the read-only ones only when read, so
+// typed text isn't walked through phrases that don't count in it.
+func newWordIndex(phrases []phrase, read bool) *wordIndex {
 	byWord := map[string][]int{}
 	var order []string
 	for pi, p := range phrases {
+		if p.read && !read {
+			continue
+		}
 		for w := range p.steps[0].words {
 			if _, ok := byWord[w]; !ok {
 				order = append(order, w)

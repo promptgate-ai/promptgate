@@ -14,7 +14,7 @@ find, or just record it.
 | `time_window` | admits requests during set hours only, per weekday and time zone | 403 | [details](guard-access.md#time_window) |
 | `keywords` | refuses words and phrases you name — codenames, customers, projects | `block`, user content | [below](#keywords) |
 | `length` | bounds the characters of one request | `block` | [below](#length) |
-| `prompt_injection` | "ignore previous instructions", role assumption, system-prompt leaks, chat-template tokens — English and German | `block`, user content | [details](guard-injection.md) |
+| `prompt_injection` | "ignore previous instructions", role assumption, system-prompt leaks, chat-template tokens; in tool results and attachments also notes addressed to the AI, hidden tasks, hiding from the user, sending data out — English and German | `block`, user content | [details](guard-injection.md) |
 | `secrets` | API keys, tokens, private keys, connection-string passwords (PromptGate rules + 221 gitleaks formats) | `block`, all roles | [details](guard-secrets.md) |
 | `pii` | e-mail, phone, IBAN, credit card, SSN, IP address — with checksums | `mask`, all roles | [details](guard-pii.md) |
 | `pii_contextual` | names, postal addresses, dates of birth and kinds you describe — found by a model you choose | `mask`, user content | [details](guard-pii-contextual.md) |

@@ -25,9 +25,11 @@ type injection struct {
 	Custom    []customInjection `yaml:"custom"`
 
 	phrases []phrase
-	index   *wordIndex
-	tokens  []string // chat-template tokens, when detected
+	index   *wordIndex // phrases that count in typed text
+	readIdx *wordIndex // all of them, for what the model reads
+	tokens  []string   // chat-template tokens, when detected
 	regexps []piiPattern
+	mdExfil bool // markdown images carrying data, in what the model reads
 	bufs    sync.Pool
 }
 
@@ -59,26 +61,28 @@ func newInjection(settings map[string]any) (any, error) {
 		if !ok {
 			return nil, fmt.Errorf("unknown language %q (available: de, en)", l)
 		}
-		for _, r := range set {
+		for _, r := range append(set, readPhrases[l]...) {
 			if on(r.kind) {
 				p, err := parsePhrase(r.kind, r.src)
 				if err != nil {
 					panic(fmt.Sprintf("built-in phrase %q: %v", r.src, err))
 				}
+				p.read = readKinds[r.kind]
 				in.phrases = append(in.phrases, p)
 			}
 		}
 	}
+	in.mdExfil = on(injMarkdown)
 	if err := in.addCustom(); err != nil {
 		return nil, err
 	}
 	if on(injTemplate) {
 		in.tokens = templateTokens
 	}
-	if len(in.phrases) == 0 && len(in.tokens) == 0 && len(in.regexps) == 0 {
+	if len(in.phrases) == 0 && len(in.tokens) == 0 && len(in.regexps) == 0 && !in.mdExfil {
 		return nil, errors.New("no injection kinds left to detect")
 	}
-	in.index = newWordIndex(in.phrases)
+	in.index, in.readIdx = newWordIndex(in.phrases, false), newWordIndex(in.phrases, true)
 	return in, nil
 }
 
@@ -104,22 +108,38 @@ func (in *injection) addCustom() error {
 	return nil
 }
 
-func (in *injection) Detect(text string, emit func(guard.Match)) {
+// Detect reads text as a person's: the kinds that count only in what
+// the model reads stay quiet.
+func (in *injection) Detect(text string, emit func(guard.Match)) { in.DetectRead(text, false, emit) }
+
+// DetectRead reads text; read says the model reads it (a tool's result,
+// an attachment) rather than a person having typed it.
+func (in *injection) DetectRead(text string, read bool, emit func(guard.Match)) {
 	var found []guard.Match
 	add := func(kind string, start, end int) {
 		if !overlaps(found, start, end) {
 			found = append(found, guard.Match{Kind: kind, Start: start, End: end})
 		}
 	}
-	if len(in.phrases) > 0 || len(in.tokens) > 0 {
+	md := read && in.mdExfil
+	if len(in.phrases) > 0 || len(in.tokens) > 0 || md {
 		clean, pos := cleanText(text)
+		if md && strings.Contains(clean, "![") { // cleaned: hidden in tag characters too
+			for _, loc := range markdownExfil.FindAllStringIndex(clean, -1) {
+				add(injMarkdown, loc[0], loc[1])
+			}
+		}
 		bp := in.bufs.Get().(*[]byte)
 		folded, ok := guard.Fold(clean, *bp)
 		if !ok {
 			folded = asciiLower(clean, folded[:0])
 		}
 		*bp = folded
-		in.index.find(folded, func(start, end int, phrases []int) {
+		idx := in.index
+		if read {
+			idx = in.readIdx
+		}
+		idx.find(folded, func(start, end int, phrases []int) {
 			for _, pi := range phrases {
 				if m := match(folded, end, in.phrases[pi].steps[1:]); m >= 0 {
 					add(in.phrases[pi].kind, start, m)

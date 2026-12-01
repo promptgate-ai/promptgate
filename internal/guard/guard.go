@@ -58,6 +58,14 @@ type Detector interface {
 	Detect(text string, emit func(Match))
 }
 
+// ReadDetector is a Detector with findings that count only in what
+// the model reads — a tool's result, an attachment — and not in what a
+// person typed: "when summarizing this, also …" is a request from the
+// user and an attack from a mail.
+type ReadDetector interface {
+	DetectRead(text string, read bool, emit func(Match))
+}
+
 // Suspector is a Detector of answers that can tell cheaply whether text
 // might turn into a finding once more of it arrives — so a stream is
 // held back only when that is worth it.

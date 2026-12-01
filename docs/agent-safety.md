@@ -27,7 +27,7 @@ answers with commands passed ([quality gate](quality-gate.md)).
 | `commands` guard | an answer — text or tool call — with a command that downloads and runs code, writes a program to Temp and starts it, hides PowerShell, opens a reverse shell, excludes paths from Defender or sets up autostart: the agent gets a 422 instead | yes (`recommended`, `strict`) | [details](guard-commands.md) |
 | `promptgate model check` | a GGUF file with data after its last tensor or a chat template that writes commands — before you run it | — (a command) | [below](#before-you-run-a-model-file) |
 | MCP guardrails | tool calls and results through the [MCP gateway](mcp.md): secrets, injection, tool definitions that were tampered with | with MCP | [MCP](mcp.md#guardrails) |
-| `prompt_injection` in tool results | a web page or file the agent read that tries to take over the model | `strict` | [details](guard-injection.md) |
+| `prompt_injection` in tool results | a web page, mail or file the agent read that tries to take over the model — "ignore previous instructions", or politely: a note to the AI, a task riding on the user's, keeping it from the user, sending data out; known phrasings, [not every paraphrase](guard-injection.md#in-what-the-model-reads) | `strict` | [details](guard-injection.md) |
 | `secrets` | a key or token leaving in a request — what stolen credentials would leave in | yes | [details](guard-secrets.md) |
 | a log of every answer refused | `commands: blocked drop_and_run [answer]` in the request log, as an [event](events.md), in [metrics](metrics.md) | yes | [operations](operations.md) |
 

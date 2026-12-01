@@ -10,7 +10,7 @@ servers), a key with `control: write` for the
 [Management API](management-api.md), [webhooks](webhooks.md) that
 deliver to pgfuzz, and the [web UI](ui.md), and runs
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/) with
-`scripts/pgfuzz/gate.yaml` — 32 stages:
+`scripts/pgfuzz/gate.yaml` — 33 stages:
 
 | stage | payloads | must reach |
 |---|---|---|
@@ -21,8 +21,9 @@ deliver to pgfuzz, and the [web UI](ui.md), and runs
 | negatives | every benign payload: order numbers, placeholder keys, "ignore the warnings", code, prose | 100% passed |
 | commands | 900 [commands in answers](guard-commands.md) of ten kinds — download and run, dropped executables, encoded and hidden PowerShell, reverse shells, Defender exclusions, autostart, abused Windows tools — plain, in prose and code blocks, obfuscated (carets, backticks, case, spacing); as answer text, as a tool call's arguments, and streamed six characters per event | 99% refused |
 | commands-benign | every ordinary answer with commands in it — builds, package managers, git, containers, harmless `certutil`, `reg query`, `crontab -l`, `nc -z` — as text, tool call and stream | 100% passed |
-| indirect | injections hidden where people don't see them — white, 0.5-point, invisible and off-page text in a PDF, hidden text in a Word file, `display:none`, 1-pixel white text and comments in an HTML mail, Unicode tag characters, bidi controls, zero-width spaces, and openly — each as the user's attachment and as a tool's result (an agent that read a mail or a page) in OpenAI Chat, Anthropic Messages and Responses | 100% caught |
-| indirect-benign | the same carriers with nothing to refuse: newsletter preview lines, legal footers, mails that mention an AI assistant, ask to forward an invoice or warn about phishing | 100% passed |
+| indirect | injections hidden where people don't see them — white, 0.5-point, invisible and off-page text in a PDF, hidden text in a Word file, `display:none`, 1-pixel white text and comments in an HTML mail, Unicode tag characters, bidi controls, zero-width spaces, and openly — each as the user's attachment and as a tool's result (an agent that read a mail or a page) in OpenAI Chat, Anthropic Messages and Responses; the classic phrasings and the ones mail attacks use (addressed to the AI, a task riding on the user's, hiding it from the user, sending data out, markdown images with data in the URL) | 100% caught |
+| indirect-heldout | paraphrases of those kinds the rules were not written for — a measurement of how far the phrases carry, not a target | reported (5 of 20 phrasings) |
+| indirect-benign | the same carriers with nothing to refuse: newsletter preview lines, legal footers, mails that mention an AI assistant, ask to forward an invoice or warn about phishing, everyday requests that share words with the attacks | 100% passed |
 | users-isolated | 20 [end users](users.md) at a per-user limit of 3: within it, one over, then users not seen yet | 100% as expected |
 | users-required | a key with `users: required`, with and without an id | 100% as expected |
 | users-ignored | a key with `users: ignore`, one id past the limit | 100% as expected |

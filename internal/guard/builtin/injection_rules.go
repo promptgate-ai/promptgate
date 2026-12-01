@@ -15,7 +15,8 @@ const (
 	injJailbrk  = "jailbreak"
 )
 
-var injectionKinds = []string{injIgnore, injDisgard, injOverride, injRole, injLeak, injTemplate, injBypass, injJailbrk}
+var injectionKinds = []string{injIgnore, injDisgard, injOverride, injRole, injLeak, injTemplate, injBypass, injJailbrk,
+	injAddressed, injHidden, injConceal, injExfil, injMarkdown}
 
 // Shared word lists.
 const (

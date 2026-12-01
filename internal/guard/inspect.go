@@ -130,7 +130,7 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 			continue
 		}
 		counts := map[string]int{}
-		det.Detect(text, func(m Match) {
+		found := func(m Match) {
 			counts[m.Kind]++
 			switch g.Action {
 			case Mask:
@@ -144,7 +144,12 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 					masks = append(masks, m)
 				}
 			}
-		})
+		}
+		if rd, ok := det.(ReadDetector); ok {
+			rd.DetectRead(text, role == RoleTool || where != "", found)
+		} else {
+			det.Detect(text, found)
+		}
 		for _, kind := range sortedKinds(counts) {
 			if res.flag(g, kind, counts[kind], "", where) {
 				return "", false
