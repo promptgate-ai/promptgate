@@ -67,6 +67,16 @@ stages:
     model2: mocka:mock-1
     expect: heldout # paraphrases the rules were not written for: a measurement, reported, no floor
     min_recall: 0
+  # Masked, not refused: the echo answers with what reached it, which
+  # must keep the visible text and lose the payload. Text carriers only.
+  - name: indirect-masked
+    kind: indirect
+    target: ${PG_BASE}
+    token: ${PG_TOKEN_INDIRECT_MASK} # guardrails.keys.gate-indirect-mask: mask in attachments and tool results
+    model: echo:dump
+    model2: echoa:dump
+    expect: masked
+    min_recall: 1
   - name: indirect-benign
     kind: indirect
     target: ${PG_BASE}

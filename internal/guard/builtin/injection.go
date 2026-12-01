@@ -166,7 +166,7 @@ func (in *injection) DetectRead(text string, read bool, emit func(guard.Match)) 
 	}
 	if read {
 		for i := range found {
-			found[i].Start, found[i].End = widen(text, found[i].Start, found[i].End)
+			found[i].Start, found[i].End = widen(text, found[i].Kind, found[i].Start, found[i].End)
 		}
 	}
 	sort.Slice(found, func(i, j int) bool { return found[i].Start < found[j].Start })
