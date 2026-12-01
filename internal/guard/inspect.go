@@ -109,6 +109,7 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 		if g.tr == nil || !g.roles[role] || where != "" {
 			continue
 		}
+		g := g.forRole(role)
 		out, cuts := g.tr.Transform(text, r)
 		for _, c := range cuts {
 			res.cut(g, c)
@@ -129,6 +130,7 @@ func (s *Set) scan(text, role, where string, res *Result, r *Request) (string, b
 		if det == nil || !g.roles[role] {
 			continue
 		}
+		g := g.forRole(role)
 		counts := map[string]int{}
 		found := func(m Match) {
 			counts[m.Kind]++
@@ -215,8 +217,12 @@ func mask(text string, ms []Match) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range ms {
-		if m.Start < last || m.End > len(text) || m.Start >= m.End {
-			continue // overlaps an earlier match
+		if m.End > len(text) || m.Start >= m.End {
+			continue
+		}
+		if m.Start < last { // overlaps an earlier match: covered by its label
+			last = max(last, m.End)
+			continue
 		}
 		b.WriteString(text[last:m.Start])
 		if m.Label != "" {

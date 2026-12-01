@@ -169,6 +169,11 @@ func TestInspectMaskLogAndRoles(t *testing.T) {
 	if got := mask("abc", []Match{{Kind: "k", Start: 2, End: 9}, {Kind: "k", Start: 1, End: 1}}); got != "abc" {
 		t.Errorf("out-of-range and empty matches must be ignored: %q", got)
 	}
+	// A match reaching past an earlier one is covered up to its end:
+	// no tail of it shows.
+	if got := mask("0123456789", []Match{{Kind: "a", Start: 1, End: 4}, {Kind: "b", Start: 3, End: 7}}); got != "0[A]789" {
+		t.Errorf("overlap tail: %q", got)
+	}
 }
 
 func TestInspectSizeAndErrors(t *testing.T) {

@@ -27,7 +27,7 @@ var Protections = []Protection{ProtectRecommended, ProtectStrict, ProtectLog, Pr
 func (p Protection) Describe() string {
 	switch p {
 	case ProtectRecommended:
-		return "mask secrets, redact personal data (restored in answers), block prompt injection, trim tool output"
+		return "mask secrets, redact personal data (restored in answers), block prompt injection (masked in tool results), trim tool output"
 	case ProtectStrict:
 		return "block secrets, mask personal data, block injection in tool results too, refuse unreadable files"
 	case ProtectLog:
@@ -47,11 +47,12 @@ func ParseProtection(s string) (Protection, error) {
 
 // Secrets are masked, not blocked, in the recommended level: a coding
 // agent that read a .env file keeps the tool result in its history, so
-// a block would refuse every later request of the session.
+// a block would refuse every later request of the session. Injection in
+// tool results is masked for the same reason.
 var protectionGuards = map[Protection]string{
 	ProtectRecommended: `  secrets: { action: mask }              # API keys, tokens, private keys → [AWS_ACCESS_KEY] …
   pii: { action: redact }                # e-mail, phone, IBAN, card, SSN, IP → [[EMAIL_001]], restored in answers
-  prompt_injection: {}                   # "ignore previous instructions" … in your prompts: 422
+  prompt_injection: { roles: { user: block, tool: mask } }   # in your prompts: 422; in pages and files the agent reads: masked
   token_saver: {}                        # trim tool output: escape codes, repeats, huge logs
   commands: {}                           # model answers with download-and-run commands: 422
 `,
@@ -80,7 +81,7 @@ type PickGuard struct {
 var PickGuards = []PickGuard{
 	{"secrets", "API keys, tokens, private keys — masked", "  secrets: { action: mask }              # API keys, tokens, private keys → [AWS_ACCESS_KEY] …\n", true},
 	{"pii", "e-mail, phone, IBAN, cards — restored in answers", "  pii: { action: redact }                # e-mail, phone, IBAN, card, SSN, IP → [[EMAIL_001]], restored in answers\n", true},
-	{"prompt_injection", "takeover attempts in your prompts — 422", "  prompt_injection: {}                   # \"ignore previous instructions\" … in your prompts: 422\n", true},
+	{"prompt_injection", "takeover attempts — 422 in your prompts, masked in what the agent reads", "  prompt_injection: { roles: { user: block, tool: mask } }   # in your prompts: 422; in pages and files the agent reads: masked\n", true},
 	{"token_saver", "trims tool output: escape codes, repeats, huge logs", "  token_saver: {}                        # trim tool output: escape codes, repeats, huge logs\n", true},
 	{"attachments", "refuse files the guardrails can't read", "  attachments: { unreadable: block }     # files the guardrails can't read\n", false},
 	{"commands", "refuse model answers that download and run code — 422", "  commands: {}                           # model answers with download-and-run commands: 422\n", true},

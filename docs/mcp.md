@@ -153,7 +153,9 @@ requests. `secrets` and `pii` read every role and so both directions out
 of the box. `prompt_injection` and `keywords` read `user` content by
 default; instructions planted in tool results — the main risk of MCP —
 are caught once you add `tool` (`roles: [user, tool]`, as for `files`
-in the [example above](#what-the-mcp-gateway-can-do)).
+in the [example above](#what-the-mcp-gateway-can-do)), or
+`roles: { user: block, tool: mask }` — the `recommended` protection — to
+mask them in results instead of failing the call.
 
 | action | arguments | results |
 |---|---|---|

@@ -113,7 +113,9 @@ func (in *injection) addCustom() error {
 func (in *injection) Detect(text string, emit func(guard.Match)) { in.DetectRead(text, false, emit) }
 
 // DetectRead reads text; read says the model reads it (a tool's result,
-// an attachment) rather than a person having typed it.
+// an attachment) rather than a person having typed it. There a finding
+// covers the instruction around the phrase (see widen), so a mask
+// leaves none of it.
 func (in *injection) DetectRead(text string, read bool, emit func(guard.Match)) {
 	var found []guard.Match
 	add := func(kind string, start, end int) {
@@ -160,6 +162,11 @@ func (in *injection) DetectRead(text string, read bool, emit func(guard.Match)) 
 			if loc[1] > loc[0] {
 				add(c.kind, loc[0], loc[1])
 			}
+		}
+	}
+	if read {
+		for i := range found {
+			found[i].Start, found[i].End = widen(text, found[i].Start, found[i].End)
 		}
 	}
 	sort.Slice(found, func(i, j int) bool { return found[i].Start < found[j].Start })

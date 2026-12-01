@@ -5,6 +5,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,8 +103,18 @@ func guardSummary(g config.Guardrails) string {
 	}
 	slices.Sort(names)
 	for i, name := range names {
+		var how []string
 		if action, ok := g.Rules[name]["action"].(string); ok {
-			names[i] += ": " + action
+			how = append(how, action)
+		}
+		// Actions per role: "prompt_injection: user block, tool mask".
+		if roles, ok := g.Rules[name]["roles"].(config.GuardRule); ok {
+			for _, r := range slices.Sorted(maps.Keys(roles)) {
+				how = append(how, fmt.Sprintf("%s %v", r, roles[r]))
+			}
+		}
+		if len(how) > 0 {
+			names[i] += ": " + strings.Join(how, ", ")
 		}
 	}
 	return strings.Join(names, " · ")

@@ -133,7 +133,8 @@ MCP traffic: the global rules, overridden by `guardrails.apis.<api>`,
 then by the key's. What the caller sends counts as content of role
 `assistant` (an agent wrote it, like MCP tool arguments), what the API
 answers as role `tool` — prompt injection reads answers only with
-`roles: [user, tool]`.
+`tool` in its roles, as the `recommended` protection has it
+(`{ user: block, tool: mask }`: masked).
 
 ```yaml
 guardrails:

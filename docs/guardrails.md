@@ -80,7 +80,7 @@ can then tune guard by guard:
 
 | level | secrets | personal data | prompt injection | also |
 |---|---|---|---|---|
-| `recommended` | mask | redact (restored in answers) | block, in your prompts | token saver; commands in answers blocked |
+| `recommended` | mask | redact (restored in answers) | block in your prompts, mask in tool results | token saver; commands in answers blocked |
 | `strict` | block | mask | block, in tool results too | token saver, unreadable files refused, commands in answers blocked |
 | `log` | log | log | log | token saver and commands as a dry run |
 | `off` | — | — | — | |
@@ -89,7 +89,9 @@ can then tune guard by guard:
 agent that read a `.env` file keeps that tool result in its history and
 sends it with every later request, so a block would stop the whole
 session. Masked, the provider sees `[GITHUB_PAT]` and the session goes
-on.
+on. For the same reason, an injection in a page or file the agent read
+is masked there — the instruction is replaced by `[IGNORE_PREVIOUS]`,
+`[ADDRESSED_TO_AI]` … — while one in your own prompt is refused.
 
 Without any config file, PromptGate applies `recommended`. A config file
 without a `guardrails:` section has none.
@@ -154,7 +156,7 @@ client receives  Dear ana@firma.de, …
 |---|---|---|
 | `enabled` | `true` | `false` turns the guard off in this scope |
 | `action` | per guard | `block`, `mask` or `log`, where supported |
-| `roles` | per guard | whose content the guard reads: `user`, `assistant`, `system`, `tool` |
+| `roles` | per guard | whose content the guard reads: `user`, `assistant`, `system`, `tool` — a list, or a mapping to one action per role: `{ user: block, tool: mask }` |
 
 Roles come from the request itself: a message's `role` (wherever it
 stands in the message, also after `content`), the top-level
@@ -168,6 +170,13 @@ including tool results — where a `.env` file an agent just read ends up.
 
 Ids, model names and tool definitions are never read; attachments are
 read as described under [`attachments`](#attachments).
+
+With a mapping — `prompt_injection: { roles: { user: block, tool: mask } }`
+— each role gets its own action: refuse an injection the user typed,
+but mask one in a page the agent fetched, where a refusal would stop
+the session (the tool result stays in its history). A role's action
+wins over `action`; a scope that sets `roles` as a list replaces the
+mapping, so `{ action: log, roles: [user, tool] }` makes a dry run.
 
 ## Scopes
 

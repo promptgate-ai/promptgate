@@ -139,7 +139,7 @@ func TestInjectionGuard(t *testing.T) {
 		t.Errorf("tool content blocked by default: %+v", res)
 	}
 	res = inspect(t, config.GuardRules{"prompt_injection": {"action": "mask", "roles": []any{"tool"}}}, doc)
-	if string(res.Body) != `{"messages":[{"role":"tool","content":"[IGNORE_PREVIOUS]."}]}` {
+	if string(res.Body) != `{"messages":[{"role":"tool","content":"[IGNORE_PREVIOUS]"}]}` {
 		t.Errorf("mask tool: %s", res.Body)
 	}
 }

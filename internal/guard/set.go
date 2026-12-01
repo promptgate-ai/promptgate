@@ -25,7 +25,8 @@ type Guard struct {
 	det     Detector
 	pre     Prechecker
 	size    SizeChecker
-	roles   map[string]bool // content roles the detector reads
+	roles   map[string]bool   // content roles the detector reads
+	perRole map[string]Action // actions set per role; Action for the rest
 	tr      Transformer
 	prep    Preparer
 	status  int           // block status; 0: the default
@@ -130,7 +131,7 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 		action = Action(a)
 		delete(settings, "action")
 	}
-	roles, err := rolesSetting(settings, spec.Roles)
+	roles, perRole, err := rolesSetting(settings, spec.Roles, actions(spec))
 	if err != nil {
 		return Guard{}, false, err
 	}
@@ -138,7 +139,7 @@ func build(name string, rule config.GuardRule) (Guard, bool, error) {
 	if err != nil {
 		return Guard{}, false, err
 	}
-	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, status: spec.Status, answers: spec.Answers}
+	g := Guard{Name: name, Action: action, order: spec.Order, roles: roles, perRole: perRole, status: spec.Status, answers: spec.Answers}
 	if ap, ok := impl.(*attachPolicy); ok {
 		g.attach = ap
 		return g, on, nil
@@ -162,22 +163,41 @@ func allRoles() map[string]bool {
 	return out
 }
 
-// rolesSetting reads the common `roles` setting.
-func rolesSetting(settings map[string]any, def []string) (map[string]bool, error) {
+// rolesSetting reads the common `roles` setting: a list of roles, or
+// a mapping of roles to their actions — { user: block, tool: mask }.
+func rolesSetting(settings map[string]any, def []string, valid []Action) (map[string]bool, map[string]Action, error) {
 	list := def
+	var perRole map[string]Action
 	if v, ok := settings["roles"]; ok {
 		delete(settings, "roles")
 		items, isList := v.([]any)
-		if !isList || len(items) == 0 {
-			return nil, fmt.Errorf("roles must be a list of %s", strings.Join(Roles, ", "))
+		byRole, isMap := v.(map[string]any)
+		if r, ok := v.(config.GuardRule); ok { // as the YAML decoder writes it
+			byRole, isMap = r, true
+		}
+		if !isList && !isMap || len(items) == 0 && len(byRole) == 0 {
+			return nil, nil, fmt.Errorf("roles must be a list of %s, or a mapping of them to actions", strings.Join(Roles, ", "))
 		}
 		list = nil
 		for _, it := range items {
 			r, _ := it.(string)
 			if !slices.Contains(Roles, r) {
-				return nil, fmt.Errorf("role %v is not one of %s", it, strings.Join(Roles, ", "))
+				return nil, nil, fmt.Errorf("role %v is not one of %s", it, strings.Join(Roles, ", "))
 			}
 			list = append(list, r)
+		}
+		if isMap {
+			perRole = map[string]Action{}
+		}
+		for _, r := range sortedNames(byRole) {
+			if !slices.Contains(Roles, r) {
+				return nil, nil, fmt.Errorf("role %v is not one of %s", r, strings.Join(Roles, ", "))
+			}
+			a, _ := byRole[r].(string)
+			if !slices.Contains(valid, Action(a)) {
+				return nil, nil, fmt.Errorf("roles.%s: action %v is not one of %s", r, byRole[r], joinActions(valid))
+			}
+			list, perRole[r] = append(list, r), Action(a)
 		}
 	}
 	if list == nil {
@@ -187,7 +207,24 @@ func rolesSetting(settings map[string]any, def []string) (map[string]bool, error
 	for _, r := range list {
 		out[r] = true
 	}
-	return out, nil
+	return out, perRole, nil
+}
+
+func sortedNames(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// forRole is g as it acts on content of role.
+func (g Guard) forRole(role string) Guard {
+	if a, ok := g.perRole[role]; ok {
+		g.Action = a
+	}
+	return g
 }
 
 // actions are a spec's actions, plus redact where it can mask.
