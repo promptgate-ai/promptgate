@@ -239,22 +239,21 @@ long (412000 characters, max 400000).`
 Files in requests — Anthropic `document` and `image` blocks, OpenAI
 `file` and `image_url` parts, Responses `input_file` / `input_image`,
 audio — are read like any other content: their text goes through every
-content guard. No setting is needed for that; this rule changes it.
+content guard, the format recognised by content, not the claimed media
+type. No setting is needed for that; this rule changes it.
 
 | format | read as |
 |---|---|
-| plain text (txt, md, csv, json, html, code) | text — can be masked; the file is re-encoded |
-| docx, xlsx, pptx | text of the document, sheets, slides and notes |
-| pdf with a text layer | text of every page |
+| plain text (txt, md, csv, json, html, code) | text — masked in place, the file re-encoded |
+| docx, xlsx, pptx | text of the document, sheets, slides and notes — masked, the file becomes that text |
+| pdf with a text layer | text of every page — masked, the file becomes that text |
 | images, scanned or encrypted PDFs, audio, unknown formats, `http(s)` URLs, file ids | unreadable — see `unreadable` |
-
-Formats are recognised by their content, not by the media type the
-client claims.
 
 | field | default | |
 |---|---|---|
 | `action` | `log` | `log` reads attachments; `block` refuses **every** request with an attachment (422 `Request blocked: attachments are not allowed.`) |
 | `unreadable` | `allow` | `block` refuses attachments PromptGate can't read; `allow` passes them and logs `attachments: logged unreadable_image` |
+| `masked` | `text` | a PDF or Office file a guard masks: `text` replaces it with its masked text, `block` refuses the request (`unmaskable_pdf`) |
 | `max_bytes` | `20MB` | larger files count as unreadable (`too_large`) |
 | `roles` | all | whose attachments the rule covers |
 | `enabled` | `true` | `false` passes attachments unread |
@@ -269,9 +268,11 @@ guardrails:
 
 Findings in attachments name the format: `keywords: blocked keyword
 [pdf]`, and the client reads `keyword detected in a pdf attachment`.
-Office documents and PDFs can't be rewritten safely, so where a guard
-would mask something in one, the request is refused instead
-(`unmaskable_pdf`).
+A PDF or Office file can't be rewritten safely: where a guard masks
+something in one, the model gets its masked text instead (a text block,
+headed `[PromptGate: this PDF file was replaced by its text …]`; logged
+`attachments: logged rewritten_pdf`) — without the file's images and
+layout. `masked: block` refuses such requests instead.
 
 Reading runs in-process with limits: archives may unpack to 64 MB,
 text is capped at 4 MB, PDFs at 2,000 pages and 5 s, and PDF parsing
@@ -280,8 +281,7 @@ runs isolated so a malformed file can't take the gateway down. A
 OCR'd; a vision-model check may follow.
 
 Files uploaded beforehand through a provider's Files API arrive as a
-`file_id` only — their content never passes PromptGate, so they are
-unreadable.
+`file_id` only — their content never passes PromptGate: unreadable.
 
 ## Quality gate
 

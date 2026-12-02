@@ -33,10 +33,11 @@ func roleOf(r string) string {
 // data: URLs, file_data), inline text (Anthropic text documents), or a
 // reference PromptGate can't read (http URL, file id).
 type Attachment struct {
-	Key   string // data, file_data, url, image_url, file_url, file_id
-	Value string
-	Type  string // "type" of the enclosing object: base64, text, url, …
-	Role  string
+	Key    string // data, file_data, url, image_url, file_url, file_id
+	Value  string
+	Type   string // "type" of the enclosing object: base64, text, url, …
+	Role   string
+	Parent string // the key of the enclosing object: source, file, …
 }
 
 // isAttachment decides whether a key holds a file. "data" and "url" are

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A PDF, Word, Excel or PowerPoint file in which a guardrail masks
+  something no longer refuses the request: the model gets the file's
+  text with the masks instead — an Anthropic text document, an OpenAI
+  Chat text part, a Responses `input_text` — headed by a note that the
+  file was replaced, and the log says `attachments: logged
+  rewritten_pdf`. Before, any mask in such a file (an e-mail address
+  for `pii`, an injection in a mail attachment) answered 422
+  `unmaskable_pdf`. The file's images and layout don't reach the model;
+  `attachments: { masked: block }` keeps the refusal
+  ([attachments](docs/guardrails.md#attachments)). The quality gate's
+  `indirect-masked` stage now includes the PDF and Word carriers: 288
+  of 288 masked.
+
 ## [0.11.0] - 2026-12-02
 
 Injections hidden in what an agent reads. A mail, a web page, a PDF or

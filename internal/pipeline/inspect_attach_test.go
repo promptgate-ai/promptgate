@@ -75,10 +75,17 @@ func TestTextAttachmentsAreMasked(t *testing.T) {
 	if string(got) != "csv,[KEYWORD],1" || f.lastGuard() != "keywords: masked keyword [text]" {
 		t.Errorf("base64 text: %q %q", got, f.lastGuard())
 	}
-	// A PDF can't be rewritten: masking there refuses the request.
+	// A PDF can't be rewritten: masked, the provider gets its text.
 	pdf := anthropicDoc(`{"type":"base64","media_type":"application/pdf","data":"` + b64(extracttest.MakePDF("falcon")) + `"}`)
+	if res, _ := f.do("POST", "/v1/messages", "sk-ant-x", pdf); res.StatusCode != 200 ||
+		!strings.Contains(f.last().body, `"source":{"type":"text","media_type":"text/plain","data":"[PromptGate: this PDF file`) ||
+		!strings.Contains(f.last().body, `[KEYWORD]"}`) || f.lastGuard() != "keywords: masked keyword [pdf]; attachments: logged rewritten_pdf [pdf]" {
+		t.Errorf("pdf mask: %d %s %q", res.StatusCode, f.last().body, f.lastGuard())
+	}
+	// masked: block refuses it instead.
+	f = newFixture(t, withGuards(config.GuardRules{"keywords": {"words": []any{"falcon"}, "action": "mask"}, "attachments": {"masked": "block"}}, nil))
 	if res, body := f.do("POST", "/v1/messages", "sk-ant-x", pdf); res.StatusCode != 422 || !strings.Contains(body, "can't be rewritten") {
-		t.Errorf("pdf mask: %d %s", res.StatusCode, body)
+		t.Errorf("pdf masked block: %d %s", res.StatusCode, body)
 	}
 }
 

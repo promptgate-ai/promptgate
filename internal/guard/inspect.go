@@ -47,11 +47,11 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 	if s == nil {
 		return res, nil
 	}
-	var att func(Attachment) (string, bool)
+	var att func(Attachment) (Swap, bool)
 	if s.attach != nil {
-		att = func(a Attachment) (string, bool) { return s.attachment(a, r, &res) }
+		att = func(a Attachment) (Swap, bool) { return s.attachment(a, r, &res) }
 	}
-	rewrite := func(doc []byte, fn func(text, role string) (string, bool), _ func(Attachment) (string, bool)) ([]byte, error) {
+	rewrite := func(doc []byte, fn func(text, role string) (string, bool), _ func(Attachment) (Swap, bool)) ([]byte, error) {
 		return walk(doc, fn, att)
 	}
 	return s.inspect(body, r, &res, true, walk, rewrite)
@@ -59,7 +59,7 @@ func (s *Set) Inspect(body []byte, r *Request) (Result, error) {
 
 // walkFunc visits a document's content strings with their roles, and
 // its attachments when att is given and the document has them.
-type walkFunc func(doc []byte, fn func(text, role string) (string, bool), att func(Attachment) (string, bool)) ([]byte, error)
+type walkFunc func(doc []byte, fn func(text, role string) (string, bool), att func(Attachment) (Swap, bool)) ([]byte, error)
 
 // inspect runs the guards; collect reads the strings for preparers,
 // rewrite is the pass that masks and reads attachments.

@@ -79,8 +79,8 @@ Actions `mask` (default), `block`, `log`; roles `user` and `tool` —
 `user` means the user's attachments, never their typed text. As with
 `prompt_injection`, mask rather than block in tool results: a refused
 tool result stays in the agent's history and refuses every later
-request of the session. A PDF or Office attachment can't be rewritten:
-a mask there refuses the request ([attachments](guardrails.md#attachments)).
+request of the session. A PDF or Office attachment with a mask reaches
+the model as its masked text ([attachments](guardrails.md#attachments)).
 
 ## Costs and limits
 

@@ -29,7 +29,7 @@ func (s *Set) InspectValue(doc []byte, o ValueOptions, r *Request) (Result, erro
 	if s == nil {
 		return res, nil
 	}
-	leaves := func(doc []byte, fn func(text, role string) (string, bool), _ func(Attachment) (string, bool)) ([]byte, error) {
+	leaves := func(doc []byte, fn func(text, role string) (string, bool), _ func(Attachment) (Swap, bool)) ([]byte, error) {
 		return walkLeaves(doc, o.Skip, func(text string) (string, bool) { return fn(text, o.Role) })
 	}
 	return s.inspect(doc, r, &res, o.Request, leaves, leaves)

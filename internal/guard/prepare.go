@@ -41,13 +41,13 @@ type Failure struct {
 func (s *Set) prepare(body []byte, r *Request, res *Result, walkDoc walkFunc) (bool, error) {
 	type item struct{ text, role, where string }
 	var items []item
-	var att func(Attachment) (string, bool)
+	var att func(Attachment) (Swap, bool)
 	if s.attach != nil && !s.attach.block && slices.ContainsFunc(s.guards, func(g Guard) bool { return g.prep != nil && g.read }) {
-		att = func(a Attachment) (string, bool) {
+		att = func(a Attachment) (Swap, bool) {
 			if x := s.readAttachment(a, r); x.unreadable == "" && s.attachRoles[a.Role] {
 				items = append(items, item{x.text, a.Role, string(x.format)})
 			}
-			return "", false
+			return Swap{}, false
 		}
 	}
 	if _, err := walkDoc(body, func(text, role string) (string, bool) {

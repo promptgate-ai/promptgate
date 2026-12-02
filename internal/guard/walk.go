@@ -7,8 +7,6 @@ import (
 	"bytes"
 	"errors"
 	"strings"
-
-	"github.com/promptgate-ai/promptgate/internal/llm"
 )
 
 // skipKeys hold structure, ids and binary data, never user content.
@@ -34,9 +32,12 @@ var errSyntax = errors.New("request body is not valid JSON")
 // stands in the object.
 //
 // att, when set, receives attachments instead of skipping them; it too
-// may return a replacement.
-func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachment) (string, bool)) ([]byte, error) {
+// may return a replacement — for the file, or for the block holding it.
+func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachment) (Swap, bool)) ([]byte, error) {
 	w := walker{doc: doc, fn: fn, att: att}
+	if att != nil {
+		w.frames = make([]frame, 0, 8)
+	}
 	w.skipSpace()
 	if err := w.value(false, RoleUser, ""); err != nil {
 		return nil, err
@@ -51,13 +52,14 @@ func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachmen
 }
 
 type walker struct {
-	doc   []byte
-	i     int
-	fn    func(string, string) (string, bool)
-	att   func(Attachment) (string, bool)
-	out   []byte // nil until the first replacement
-	last  int    // doc offset copied to out so far
-	depth int    // object nesting
+	doc    []byte
+	i      int
+	fn     func(string, string) (string, bool)
+	att    func(Attachment) (Swap, bool)
+	out    []byte  // nil until the first replacement
+	last   int     // doc offset copied to out so far
+	depth  int     // object nesting
+	frames []frame // the open objects, while att is set
 }
 
 func (w *walker) skipSpace() {
@@ -105,6 +107,21 @@ func (w *walker) value(skip bool, role, key string) error {
 }
 
 func (w *walker) object(skip bool, role, parent string) error {
+	if w.att == nil {
+		return w.members(skip, role, parent)
+	}
+	w.frames = append(w.frames, frame{start: w.i, mark: len(w.out) + w.i - w.last})
+	err := w.members(skip, role, parent)
+	f := w.frames[len(w.frames)-1]
+	w.frames = w.frames[:len(w.frames)-1]
+	if err == nil && f.block != nil {
+		w.swapObject(f)
+	}
+	return err
+}
+
+// members parses an object's body; parent is the key it belongs to.
+func (w *walker) members(skip bool, role, parent string) error {
 	w.i++ // {
 	objType := ""
 	w.depth++
@@ -166,7 +183,7 @@ func (w *walker) object(skip bool, role, parent string) error {
 			vrole = RoleSystem
 		}
 		if w.att != nil && !skip && isAttachment(key, objType, parent) && w.i < len(w.doc) && w.doc[w.i] == '"' {
-			err = w.attachment(key, objType, vrole)
+			err = w.attachment(Attachment{Key: key, Type: objType, Role: vrole, Parent: parent})
 		} else {
 			// image_url's object form holds the attachment in "url".
 			skipThis := skipKeys[key] && !(key == "image_url" && w.att != nil)
@@ -257,30 +274,4 @@ func (w *walker) inspect(start, end int, role string) error {
 		w.replace(start, end, repl)
 	}
 	return nil
-}
-
-func (w *walker) attachment(key, objType, role string) error {
-	start := w.i
-	end, err := w.stringEnd()
-	if err != nil {
-		return err
-	}
-	s, err := unquote(w.doc[start:end])
-	if err != nil {
-		return err
-	}
-	if repl, ok := w.att(Attachment{Key: key, Value: s, Type: objType, Role: role}); ok {
-		w.replace(start, end, repl)
-	}
-	return nil
-}
-
-// replace swaps the string literal at doc[start:end] for repl.
-func (w *walker) replace(start, end int, repl string) {
-	if w.out == nil {
-		w.out = make([]byte, 0, len(w.doc)+64)
-	}
-	w.out = append(w.out, w.doc[w.last:start]...)
-	w.out = llm.AppendJSONString(w.out, repl)
-	w.last = end
 }

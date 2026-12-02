@@ -88,7 +88,7 @@ func TestAttachmentScanning(t *testing.T) {
 		res.Blocked.Where != "pdf" || !strings.Contains(res.Message, "in a pdf attachment") || res.Summary() != "t_email: blocked email [pdf]" {
 		t.Errorf("pdf block: %+v %q", res.Findings, res.Message)
 	}
-	if res := inspectDoc(t, config.GuardRules{"t_email": {}}, pdf); res.Blocked == nil || res.Blocked.Kind != "unmaskable_pdf" {
+	if res := inspectDoc(t, config.GuardRules{"t_email": {}}, pdf); res.Blocked != nil || !strings.Contains(string(res.Body), "write to [EMAIL]") {
 		t.Errorf("pdf mask: %+v", res.Findings)
 	}
 	// Text files are masked and re-encoded, data: URL prefix kept.

@@ -22,10 +22,12 @@ const AttachmentsGuard = "attachments"
 // reads it; with block, no attachment gets through at all.
 type attachPolicy struct {
 	Unreadable string `yaml:"unreadable"` // allow (default) or block
+	Masked     string `yaml:"masked"`     // text (default) or block
 	MaxBytes   any    `yaml:"max_bytes"`  // 20MB by default
 
 	block      bool // action block: refuse every attachment
 	unreadable bool // refuse attachments that can't be read
+	keepFiles  bool // masked: block — refuse a PDF or Office file to mask
 	maxBytes   int64
 	limits     extract.Limits
 }
@@ -48,6 +50,13 @@ func newAttachPolicy(settings map[string]any) (*attachPolicy, error) {
 		p.unreadable = true
 	default:
 		return nil, fmt.Errorf("unreadable %q is not allow or block", p.Unreadable)
+	}
+	switch p.Masked {
+	case "", "text":
+	case "block":
+		p.keepFiles = true
+	default:
+		return nil, fmt.Errorf("masked %q is not text or block", p.Masked)
 	}
 	p.maxBytes = defaultMaxAttachment
 	if p.MaxBytes != nil {
@@ -90,20 +99,21 @@ func parseBytes(v any) (int64, error) {
 
 // attachment inspects one file. Text files can be masked like any
 // content and are re-encoded; Office documents and PDFs can't be
-// rewritten safely, so a finding a guard would mask refuses them.
-func (s *Set) attachment(a Attachment, r *Request, res *Result) (string, bool) {
+// rewritten safely, so one a guard masks is replaced by its masked
+// text — or, with masked: block, refuses the request.
+func (s *Set) attachment(a Attachment, r *Request, res *Result) (Swap, bool) {
 	p := s.attach
 	if res.Blocked != nil || !s.attachRoles[a.Role] {
-		return "", false
+		return Swap{}, false
 	}
 	if p.block {
 		res.flag(s.attachAs(Block), "attachment", 1, "Request blocked: attachments are not allowed.", "")
-		return "", false
+		return Swap{}, false
 	}
 	x := s.readAttachment(a, r)
 	if x.unreadable != "" {
 		s.unreadable(x.unreadable, res)
-		return "", false
+		return Swap{}, false
 	}
 	if s.sized {
 		r.Chars += len([]rune(x.text))
@@ -112,15 +122,20 @@ func (s *Set) attachment(a Attachment, r *Request, res *Result) (string, bool) {
 	masked, changed := s.scan(x.text, a.Role, where, res, r)
 	switch {
 	case res.Blocked != nil || !changed:
-		return "", false
+		return Swap{}, false
 	case x.format != extract.Text:
-		res.flag(s.attachAs(Block), "unmaskable_"+where, 1,
-			"Request blocked: a guardrail would mask content in a "+where+" attachment, which can't be rewritten.", where)
-		return "", false
+		sw, ok := asText(a, x.format, masked)
+		if !ok || p.keepFiles {
+			res.flag(s.attachAs(Block), "unmaskable_"+where, 1,
+				"Request blocked: a guardrail would mask content in a "+where+" attachment, which can't be rewritten.", where)
+			return Swap{}, false
+		}
+		res.flag(s.attachAs(Log), "rewritten_"+where, 1, "", where)
+		return sw, true
 	case x.inline:
-		return masked, true // inline text document
+		return Swap{Value: masked}, true // inline text document
 	}
-	return x.prefix + base64.StdEncoding.EncodeToString([]byte(masked)), true
+	return Swap{Value: x.prefix + base64.StdEncoding.EncodeToString([]byte(masked))}, true
 }
 
 // attachText is an attachment's text, or why it has none.
