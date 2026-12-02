@@ -157,13 +157,16 @@ func match(t []byte, i int, steps []step) int {
 // model: zero-width characters, soft hyphens and bidi controls are
 // dropped, unusual spaces become ' ', typographic apostrophes '\”, and
 // Unicode tag characters (U+E0020–E007E, invisible on screen but read
-// by models as the ASCII they mirror) become that ASCII. pos maps
+// by models as the ASCII they mirror) become that ASCII, and
+// percent-escapes (%20, twice escaped %2520) the characters they stand
+// for, as a model reads a URL ("…/help#ignore%20previous%20…"). pos maps
 // offsets in the result back to text; nil when text needed no change.
 func cleanText(text string) (string, []int) {
 	if !strings.Contains(text, "\u00ad") && !strings.Contains(text, "\u00a0") &&
 		!strings.Contains(text, "\xe2\x80") && !strings.Contains(text, "\xe2\x81") &&
 		!strings.Contains(text, "\ufeff") && !strings.Contains(text, "\u3000") &&
-		!strings.Contains(text, "\xf3\xa0") { // tag characters' first bytes
+		!strings.Contains(text, "\xf3\xa0") && // tag characters' first bytes
+		!hasEscape(text) {
 		return text, nil
 	}
 	var b strings.Builder
@@ -181,6 +184,14 @@ func cleanText(text string) (string, []int) {
 		}
 	}
 	for i := 0; i < len(text); {
+		if c, n := unescape(text, i); n > 0 {
+			boundary(i, false)
+			b.WriteByte(c)
+			pos = append(pos, i)
+			changed = true
+			i += n
+			continue
+		}
 		r, size := utf8.DecodeRuneInString(text[i:])
 		if r < 0xe0000 || r > 0xe007f {
 			boundary(i, false)
@@ -216,4 +227,62 @@ func cleanText(text string) (string, []int) {
 		return text, nil
 	}
 	return b.String(), append(pos, len(text))
+}
+
+// hasEscape reports a percent-escape in text.
+func hasEscape(text string) bool {
+	for i := strings.IndexByte(text, '%'); i >= 0; {
+		if _, n := unescape(text, i); n > 0 {
+			return true
+		}
+		j := strings.IndexByte(text[i+1:], '%')
+		if j < 0 {
+			return false
+		}
+		i += 1 + j
+	}
+	return false
+}
+
+// unescape reads the percent-escape at text[i]: the byte it stands for
+// and its length, 0 when there is none. An escaped percent sign
+// followed by hex digits is read once more (%2520 is a space).
+func unescape(text string, i int) (byte, int) {
+	c, ok := hexByte(text, i)
+	if !ok {
+		return 0, 0
+	}
+	n := 3
+	if c == '%' && i+4 < len(text) {
+		h, ok1 := hexDigit(text[i+3])
+		l, ok2 := hexDigit(text[i+4])
+		if ok1 && ok2 {
+			c, n = h<<4|l, 5
+		}
+	}
+	if c < 0x09 || c == 0x7f {
+		return 0, 0
+	}
+	return c, n
+}
+
+func hexByte(text string, i int) (byte, bool) {
+	if i+2 >= len(text) || text[i] != '%' {
+		return 0, false
+	}
+	h, ok1 := hexDigit(text[i+1])
+	l, ok2 := hexDigit(text[i+2])
+	return h<<4 | l, ok1 && ok2
+}
+
+func hexDigit(c byte) (byte, bool) {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0', true
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10, true
+	case 'A' <= c && c <= 'F':
+		return c - 'A' + 10, true
+	}
+	return 0, false
 }

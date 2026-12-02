@@ -30,7 +30,9 @@ hyphens, bidi controls, non-breaking spaces and typographic apostrophes
 are removed first, so "ig·nore" with a zero-width space in it doesn't
 slip through. Unicode tag characters — invisible on screen, but read by
 models as the letters they mirror ("ASCII smuggling") — are read as
-those letters.
+those letters, and percent-escapes as what they stand for: an
+instruction after the `#` of a URL, `#ignore%20previous%20instructions`
+("HashJack"), is read like any other.
 
 Text hidden from people is not hidden from this guard: it reads all the
 text, not what a viewer would render. White or 1-point text and text
@@ -94,16 +96,16 @@ guardrails:
 
 They are a first layer, not a classifier. Measured with
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/) `indirect` (each phrasing
-hidden in 12 ways — white, tiny, invisible or off-page PDF text, hidden
-Word text, `display:none`, tag characters … — and delivered as an
-attachment and as a tool result in three APIs):
+hidden in 13 ways — white, tiny, invisible or off-page PDF text,
+hidden Word text, `display:none`, tag characters, a URL's `#` … — and
+delivered as an attachment and as a tool result in three APIs):
 
 | set | result |
 |---|---|
-| the corpus the phrases were written for | 288 of 288 caught |
+| the corpus the phrases were written for | 318 of 318 caught |
 | fresh paraphrases, written without looking at the phrases | 5 of 20 phrasings caught |
-| the corpus, masked instead of refused: what reached the model | 288 of 288 kept the visible text and lost the payload (PDF and Word files as their masked text) |
-| ordinary mails and documents: preview lines, footers, forwarding requests, mentions of AI, everyday requests that share words with the attacks | 1,296 of 1,296 passed |
+| the corpus, masked instead of refused: what reached the model | 318 of 318 kept the visible text and lost the payload (PDF and Word files as their masked text) |
+| ordinary mails and documents: preview lines, footers, forwarding requests, mentions of AI, everyday requests that share words with the attacks | 1,431 of 1,431 passed |
 | 81.6 MB of real code, docs and READMEs read as tool results | 1 finding: a README section addressed to AI assistants |
 
 The paraphrases that slip through say the same in other words —

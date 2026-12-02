@@ -75,9 +75,10 @@ func injectionPrompt(kinds map[string]string) string {
 
 // locate calls found for every place quote occurs in text, as a model
 // quotes what it read: without zero-width, soft-hyphen and bidi
-// characters, tag characters as the ASCII they mirror, any run of
-// spaces and line breaks as one space. A quote inside a run of tag
-// characters covers the run. It reports whether there was one.
+// characters, tag characters as the ASCII they mirror, percent-escapes
+// as the ASCII they stand for, any run of spaces and line breaks as one
+// space. A quote inside a run of tag characters covers the run. It
+// reports whether there was one.
 func locate(text, quote string, found func(start, end int)) bool {
 	q, _, _ := fold(quote)
 	if len(q) < 2 {
@@ -100,14 +101,17 @@ func locate(text, quote string, found func(start, end int)) bool {
 }
 
 // fold is text as locate compares it; from and to are the offsets in
-// text of each byte of the result, where its rune starts and ends.
+// text of each byte of the result, where its rune (or percent-escape)
+// starts and ends.
 func fold(text string) (out string, from, to []int) {
 	var b strings.Builder
 	space := false
-	for i, r := range text {
-		n := utf8.RuneLen(r)
-		if n < 0 {
-			n = 1
+	for i, n := 0, 0; i < len(text); i += n {
+		var r rune
+		if c, k := unescape(text, i); k > 0 && c < 0x80 {
+			r, n = rune(c), k
+		} else {
+			r, n = utf8.DecodeRuneInString(text[i:])
 		}
 		switch {
 		case r >= 0xe0020 && r <= 0xe007e:

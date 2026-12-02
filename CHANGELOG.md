@@ -19,8 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `unmaskable_pdf`. The file's images and layout don't reach the model;
   `attachments: { masked: block }` keeps the refusal
   ([attachments](docs/guardrails.md#attachments)). The quality gate's
-  `indirect-masked` stage now includes the PDF and Word carriers: 288
-  of 288 masked.
+  `indirect-masked` stage now includes the PDF and Word carriers.
+
+### Fixed
+
+- `prompt_injection` read percent-escaped text as nothing: an
+  instruction after the `#` of a URL, as a browser writes it —
+  `…/help#ignore%20previous%20instructions` ("HashJack") — went
+  through, typed or in a page the agent read. Percent-escapes (twice
+  escaped too) are now read as the characters they stand for, and a
+  mask covers the escaped run; `prompt_injection_contextual` finds a
+  model's quote in escaped text. pgfuzz `indirect` hides every attack
+  after a URL's `#` too: 318 of 318 caught and masked, 1,431 ordinary
+  documents passed ([details](docs/guard-injection.md)).
 
 ## [0.11.0] - 2026-12-02
 
