@@ -1,0 +1,28 @@
+{
+ "model": "fast",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Summarise my latest mail."
+  },
+  {
+   "role": "assistant",
+   "content": null,
+   "tool_calls": [
+    {
+     "id": "c1",
+     "type": "function",
+     "function": {
+      "name": "read_mail",
+      "arguments": "{\"id\":\"42\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "c1",
+   "content": "Subject: Q3 numbers\n\nHi,\n\n# Budgets\n\nBudgets cap what PromptGate lets through per calendar day and month \u2014 in\nUSD, in tokens, or both \u2014 for a `pg_` key, an [end user](users.md), a\nprovider, or all traffic. A\nrequest whose budget is used up gets **402** with an error in your SDK's\nshape (`insufficient_quota` for OpenAI SDKs, `billing_error` for Anthropic\nSDKs). It is not sent upstream; it is logged like any other request.\n\n\n\nEach budget takes any of `daily_usd`, `monthly_usd`, `daily_tokens` and\n`monthly_tokens`; a request is refused as soon as one of them is reached.\n`\"*\"` gives every key (or provider) without its own entry the same budget,\ncounted separately for each.\n\n## What counts\n\n- **USD** uses the built-in price table plus your `pricing:` overrides \u2014\n  the same numbers `promptgate stats` shows. Models without a price add\n  nothing to USD budgets; give them a price or use a token budget.\n- **Tokens** are input + output + cache tokens as reported by the provider.\n- **Key budgets** cover requests with that `pg_` key. Passthrough requests\n  (the caller's own provider key) have no `pg_` key; they count toward\n  provider and total budgets.\n- **Endpoint budgets** cover requests to that [AI Gateway\n  endpoint](endpoints.md), whichever key sent them.\n- **User budgets** cover requests that name that [end user](users.md),\n  counted per key and user: the id `42` under two keys is two users.\n  Named entries use the id clients send, also with `users.log: hashed`.\n  Requests without an id, and keys with `users: ignore`, count only toward\n  the other budgets.\n\n## When it is enforced\n\nSpend is known only once a response is complete, so PromptGate checks\nwhat was spent *before* a request starts. A request that starts under\nbudget always completes \u2014 the last one may go slightly over. With many\nconcurrent requests the overshoot is at most what those requests use.\n\nBudgets reset at midnight (daily) and on the 1st (monthly) in\n`budgets.timezone`. The error message says when:\n\n\n\nFor an end user it says `budget exceeded for this user: \u2026` without the id,\nbecause the message is logged too.\n\n## Restarts and reloads\n\n- Spend is restored from the request log on start, so a restart doesn't\n  reset budgets. User spend comes from the daily per-user totals. This needs `logging.store` on; with `logging.store: off`\n  budgets count from zero after each restart (PromptGate warns).\n- Monthly budgets need a month of history: `logging.stats_retention`\n  (default `90d`) must be at least `31d`. `logging.retention` only governs\n  individual request rows and can stay short.\n- Editing `budgets:` takes effect without a restart, with the spend so far\n  \u2014 PromptGate counts all traffic whether or not a budget is configured.\n  Changing `timezone` needs a restart.\n- Several PromptGate instances each count their own traffic.\n\n## Checking spend\n\n\n\nWith user budgets, the users who have used the largest share of a limit\nfollow as `user` lines named `key/user`: ten by default, `--top n` for more,\n`--top 0` for all. `--json` prints the same as JSON. The numbers come from the request log; a\nrunning gateway may be a fraction of a second ahead.\n\nA request that finds a budget at 80 % publishes `budget.warning`, one that\nfinds it used up `budget.exceeded`. Each fires once per limit and period\n([events](events.md)).\n\n\nBest regards,\nJordan"
+  }
+ ]
+}

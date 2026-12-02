@@ -1,0 +1,30 @@
+== start, rss
+v10 ready=69ms rss=91MB
+v11 ready=67ms rss=96MB
+v10 ready=69ms rss=91MB
+v11 ready=93ms rss=93MB
+v10 ready=87ms rss=86MB
+v11 ready=76ms rss=91MB
+== proxy
+r1 c=1 v10 plain: requests 144906  errors 0  rps 9660.3   latency  p50 0.10ms    p90 0.11ms    p99 0.15ms    max 1.10ms 
+r1 c=1 v11 plain: requests 145930  errors 0  rps 9728.6   latency  p50 0.10ms    p90 0.11ms    p99 0.14ms    max 1.07ms 
+r1 c=1 v10 tool:  requests 87164  errors 0  rps 5810.9   latency  p50 0.17ms    p90 0.18ms    p99 0.25ms    max 1.29ms 
+r1 c=1 v11 tool:  requests 84534  errors 0  rps 5635.6   latency  p50 0.17ms    p90 0.19ms    p99 0.25ms    max 1.08ms 
+r1 c=16 v10 plain: requests 782531  errors 0  rps 52168.3   latency  p50 0.27ms    p90 0.44ms    p99 0.88ms    max 40.58ms 
+r1 c=16 v11 plain: requests 802244  errors 0  rps 53482.6   latency  p50 0.27ms    p90 0.42ms    p99 0.84ms    max 23.33ms 
+r1 c=16 v10 tool:  requests 515777  errors 0  rps 34384.9   latency  p50 0.40ms    p90 0.70ms    p99 1.48ms    max 19.11ms 
+r1 c=16 v11 tool:  requests 492984  errors 0  rps 32865.2   latency  p50 0.42ms    p90 0.73ms    p99 1.57ms    max 35.80ms 
+r2 c=1 v10 plain: requests 137135  errors 0  rps 9142.3   latency  p50 0.10ms    p90 0.12ms    p99 0.29ms    max 9.49ms 
+r2 c=1 v11 plain: requests 144121  errors 0  rps 9608.0   latency  p50 0.10ms    p90 0.11ms    p99 0.16ms    max 1.01ms 
+r2 c=1 v10 tool:  requests 85735  errors 0  rps 5715.6   latency  p50 0.17ms    p90 0.18ms    p99 0.26ms    max 16.25ms 
+r2 c=1 v11 tool:  requests 81323  errors 0  rps 5421.5   latency  p50 0.18ms    p90 0.19ms    p99 0.32ms    max 3.92ms 
+r2 c=16 v10 plain: requests 746874  errors 0  rps 49791.3   latency  p50 0.28ms    p90 0.47ms    p99 0.99ms    max 15.98ms 
+r2 c=16 v11 plain: requests 747995  errors 0  rps 49865.6   latency  p50 0.28ms    p90 0.46ms    p99 0.96ms    max 36.23ms 
+r2 c=16 v10 tool:  requests 478714  errors 0  rps 31914.0   latency  p50 0.42ms    p90 0.76ms    p99 1.76ms    max 34.97ms 
+r2 c=16 v11 tool:  requests 477912  errors 0  rps 31860.6   latency  p50 0.43ms    p90 0.76ms    p99 1.70ms    max 32.43ms 
+== mcp tool call
+c=1 v10: requests 143340  errors 0  rps 9556.0   latency  p50 0.10ms    p90 0.11ms    p99 0.14ms    max 1.07ms 
+c=1 v11: requests 141876  errors 0  rps 9458.4   latency  p50 0.10ms    p90 0.11ms    p99 0.15ms    max 2.78ms 
+c=16 v10: requests 728609  errors 0  rps 48573.7   latency  p50 0.28ms    p90 0.48ms    p99 1.07ms    max 74.49ms 
+c=16 v11: requests 702909  errors 0  rps 46860.3   latency  p50 0.29ms    p90 0.50ms    p99 1.13ms    max 30.12ms 
+== load average: 15.43 9.29 5.82
