@@ -150,6 +150,14 @@ func (g *Gateway) serve(rw http.ResponseWriter, r *http.Request, as *auth.Key) {
 		c.fail(w, http.StatusMethodNotAllowed, errMethod, "%s is not allowed for API %q", r.Method, c.name)
 		return
 	}
+	if level := c.key.Level("api:" + c.name); level != config.AccessFull {
+		if class := api.Class(r.Method, c.rest); !level.Permits(class) {
+			c.guard = "access: blocked " + string(class)
+			c.fail(w, http.StatusForbidden, errForbidden, "access denied: %s %s on API %q %ss, and key %q may only %s (access: %s)",
+				r.Method, c.rest, c.name, class, c.key.Name, map[config.AccessLevel]string{config.AccessRead: "read", config.AccessWrite: "read and write"}[level], level)
+			return
+		}
+	}
 	target, err := joinTarget(api, c.rest, r.URL.RawQuery)
 	if err != nil {
 		c.fail(w, http.StatusBadRequest, errBadRequest, "%s", err)

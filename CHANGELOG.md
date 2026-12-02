@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Agent permissions: a key's `access` says what it may do — `read`,
+  `write` or `full` (delete too, the default) — per MCP server
+  (`mcp:github`), single tool (`mcp:github/merge_pull_request`), API
+  (`api:crm`) and for everything else (`"*"`). MCP tools are classified
+  from their annotations (`readOnlyHint`, `destructiveHint`; none counts
+  as delete), API calls from their method; `classify` on a server or an
+  API overrides both — a search sent as POST reads. Tools above the
+  key's level are left out of `tools/list`; a call anyway is refused
+  (MCP error `-32028`, API 403) before it reaches the server, logged as
+  `access: blocked delete`. In the config, `promptgate keys create
+  --access`, the web UI's key form and `key_create`
+  ([agent permissions](docs/agent-permissions.md)).
+
 ## [0.11.1] - 2026-12-02
 
 Two holes in what v0.11 reads. A PDF or Office file in which a

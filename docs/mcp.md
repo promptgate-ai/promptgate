@@ -23,6 +23,7 @@ Tools are renamed `<server>__<tool>` — `github__create_issue`,
 | one endpoint for every server | remote servers (Streamable HTTP) and local programs (stdio) behind `/mcp`; lists fetched in parallel and cached | [servers](mcp-servers.md) |
 | moving agents | `mcp import` takes over the servers of Claude Code, Cursor, VS Code and Claude Desktop; `mcp setup` points the agent at the gateway | [moving agents](mcp-agents.md) |
 | tool allowlists | per server `tools.allow` / `deny`; per key, servers or single tools | [below](#keys-limits-and-guardrails) |
+| read, write, delete | per key and server or tool: an agent that should only read sees and calls only the read tools | [agent permissions](agent-permissions.md) |
 | limits | per server or per tool, shared by every key — protects the server | [below](#keys-limits-and-guardrails) |
 | guardrails in both directions | tool arguments, results, prompts, resources — and tool definitions ("tool poisoning") | [below](#guardrails) |
 | OAuth | tokens for remote servers, renewed by PromptGate, also discovered from the server (`oauth: auto`) | [OAuth](oauth.md) |
@@ -54,6 +55,7 @@ keys:
   - name: claude-code                     # or: promptgate keys create … --mcp …
     hash: sha256:…
     mcp: [github, files, linear/get_issue]   # servers or single tools; empty = all
+    access: { "*": write, mcp:github: read }  # read/write/full; github: read-only tools only
     control: read                            # PromptGate's own tools, read-only
 limits:
   mcp:

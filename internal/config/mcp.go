@@ -96,6 +96,9 @@ type MCPServer struct {
 	// Timeout bounds one call; default 60s.
 	Timeout Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 	Tools   MCPTools `yaml:"tools,omitempty" json:"tools,omitzero"`
+	// Classify says what tools do — read, write or delete — where the
+	// server's own annotations are missing or wrong.
+	Classify map[string]AccessClass `yaml:"classify,omitempty" json:"classify,omitempty"`
 	// Disabled keeps the entry but serves nothing from it.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 }
@@ -231,6 +234,11 @@ func (s MCPServer) validate() []error {
 			add("tools: %q is not a tool name or pattern", p)
 		}
 	}
+	for _, t := range sortedKeys(s.Classify) {
+		if err := s.Classify[t].Validate(); err != nil {
+			add("classify.%s: %v", t, err)
+		}
+	}
 	return errs
 }
 
@@ -264,6 +272,11 @@ func (c *Config) validateMCPRefs() []error {
 	for i, k := range c.Keys {
 		for _, ref := range k.MCP {
 			check(fmt.Sprintf("keys[%d] (%s): mcp", i, k.Name), ref, true)
+		}
+		for _, ref := range sortedKeys(k.Access) {
+			if rest, ok := strings.CutPrefix(ref, "mcp:"); ok && checkAccessRef(ref) == nil {
+				check(fmt.Sprintf("keys[%d] (%s): access", i, k.Name), rest, true)
+			}
 		}
 	}
 	for _, ref := range sortedKeys(c.Limits.MCP) {

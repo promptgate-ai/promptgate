@@ -131,6 +131,10 @@ type Key struct {
 	MCP []string `yaml:"mcp,omitempty"`
 	// APIs restricts the key to these API Gateway APIs; empty allows all.
 	APIs []string `yaml:"apis,omitempty"`
+	// Access is what the key may do — read, write or full — per MCP
+	// server or tool ("mcp:github", "mcp:github/merge_pull_request"), per
+	// API ("api:crm") and for everything else ("*"); unset is full.
+	Access map[string]AccessLevel `yaml:"access,omitempty"`
 	// Users is what the key does with user ids: optional (default),
 	// required or ignore.
 	Users UserPolicy `yaml:"users,omitempty"`

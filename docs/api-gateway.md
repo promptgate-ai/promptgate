@@ -20,6 +20,7 @@ client ──▶ PromptGate /api/github/repos/acme/app ──▶ https://api.git
 | header policy | an allowlist or blocklist of caller headers, headers set per API with `{{ key }}`, `{{ user }}`, `{{ request_id }}` | [configuration](#configuration) |
 | OAuth | tokens for 30 services fetched, stored encrypted and renewed by PromptGate | [OAuth](oauth.md) |
 | keys | a `pg_` key may call only the APIs it names | [configuration](#configuration) |
+| read, write, delete | per key and API: a read-only key may GET but not POST, PUT or DELETE; `classify` for the exceptions | [agent permissions](agent-permissions.md) |
 | guardrails | the same guards as for models, on request bodies and on answers; values redacted on the way out come back on the way in | [below](#guardrails) |
 | limits | per API, shared by every key — protects the API's quota | [below](#logs-stats-limits-and-metrics) |
 | SSRF protection | no calls into private networks or cloud metadata, checked on every connection after DNS | [below](#ssrf-protection) |
@@ -114,7 +115,7 @@ API's:
 | Status | `type` | When |
 |---|---|---|
 | 401 | `unauthorized` | no or unknown `pg_` key |
-| 403 | `forbidden` | the key's `apis` list doesn't name the API |
+| 403 | `forbidden` | the key's `apis` list doesn't name the API, or its [access level](agent-permissions.md) doesn't cover the call |
 | 404 | `not_found` | unknown or disabled API |
 | 405 | `method_not_allowed` | method not in `methods` (with `Allow`) |
 | 400 | `bad_request` | path escapes the base, invalid user id |
@@ -211,6 +212,7 @@ The fields of an API, as in the [example above](#what-the-api-gateway-can-do):
 | `timeout` | `30s` | one call up to the end of the response |
 | `max_request_bytes` / `max_response_bytes` | 10 MiB / 100 MiB | body caps in both directions |
 | `query` | `keep` | `drop` sends no query string upstream |
+| `classify` | — | rules `{ method, path, as }` saying what calls do — `read`, `write`, `delete` — for keys' [access levels](agent-permissions.md), before the method's default |
 | `retries` | `0` | repeats `GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE` after a connection error, 502, 503 or 504 |
 | `private` | `false` | allow a private, loopback or link-local destination |
 | `forwarded` | `false` | add `X-Forwarded-For` (the caller, behind `server.trusted_proxies` too) and `X-Forwarded-Proto` |

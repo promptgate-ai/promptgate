@@ -38,6 +38,34 @@ type Key struct {
 	MCP []string
 	// APIs lists the API Gateway APIs the key may call; empty: all.
 	APIs []string
+	// Access is what the key may do per "mcp:server", "mcp:server/tool",
+	// "api:name" or "*"; nil is full everywhere.
+	Access map[string]config.AccessLevel
+}
+
+// Level is the key's access level for the first of refs it names
+// (most specific first), else its "*" level, else full.
+func (k *Key) Level(refs ...string) config.AccessLevel {
+	if len(k.Access) == 0 {
+		return config.AccessFull
+	}
+	for _, r := range refs {
+		if l, ok := k.Access[r]; ok && l != "" {
+			return l
+		}
+	}
+	if l, ok := k.Access["*"]; ok && l != "" {
+		return l
+	}
+	return config.AccessFull
+}
+
+// ToolLevel is the key's access level for one tool of an MCP server.
+func (k *Key) ToolLevel(server, tool string) config.AccessLevel {
+	if len(k.Access) == 0 {
+		return config.AccessFull
+	}
+	return k.Level("mcp:"+server+"/"+tool, "mcp:"+server)
 }
 
 // Allows reports whether the key may use the named provider.
@@ -95,7 +123,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, APIs: k.APIs, Control: k.Control}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, APIs: k.APIs, Control: k.Control, Access: k.Access}
 	}
 	return s, nil
 }

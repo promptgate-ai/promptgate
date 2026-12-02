@@ -166,4 +166,23 @@ func TestKeyFormMCP(t *testing.T) {
 	if res, _ := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "mcp_tools": {"ghost/x"}}); res.StatusCode != 422 {
 		t.Errorf("an unknown server is refused: %d", res.StatusCode)
 	}
+	// Access levels: the "*" level and exceptions, back in the form.
+	h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "access": {"read"}, "access_more": {"mcp:docs=write, mcp:docs/search=full"}})
+	keys, _ = config.ParseKeysFile(must(os.ReadFile(keysPath)))
+	if a := keys[0].Access; len(a) != 3 || a["*"] != config.AccessRead || a["mcp:docs"] != config.AccessWrite || a["mcp:docs/search"] != config.AccessFull {
+		t.Errorf("access: %+v", a)
+	}
+	if _, page := h.do("GET", "/keys/agent", c, nil); !strings.Contains(page, `value="mcp:docs=write, mcp:docs/search=full"`) ||
+		!strings.Contains(page, `<option selected>read</option>`) {
+		t.Error("the form shows the access levels")
+	}
+	for more, want := range map[string]string{"docs=write": "is not *, mcp:", "mcp:docs": "write ref=level", "mcp:docs=admin": "level must be", "mcp:ghost=read": "unknown MCP server"} {
+		if res, body := h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "access_more": {more}}); res.StatusCode != 422 || !strings.Contains(body, want) {
+			t.Errorf("%s: %d", more, res.StatusCode)
+		}
+	}
+	h.do("POST", "/keys/agent", c, url.Values{"csrf": {h.csrf(c)}, "access": {"full"}})
+	if keys, _ := config.ParseKeysFile(must(os.ReadFile(keysPath))); keys[0].Access != nil {
+		t.Errorf("full without exceptions stays out of the file: %+v", keys[0].Access)
+	}
 }

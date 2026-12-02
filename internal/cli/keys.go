@@ -4,12 +4,10 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
@@ -63,7 +61,7 @@ func (kf *keyFile) index(name string) int {
 }
 
 func newKeysCreate(app *App) *cobra.Command {
-	var providers, endpoints, mcpRefs, apis []string
+	var providers, endpoints, mcpRefs, apis, accessFlags []string
 	var users, control string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
@@ -115,9 +113,13 @@ func newKeysCreate(app *App) *cobra.Command {
 			if level == config.ControlNone {
 				level = "" // the default stays out of keys.yaml
 			}
+			access, err := parseAccess(accessFlags)
+			if err != nil {
+				return err
+			}
 			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy,
-				MCP: mcpRefs, APIs: apis, Control: level})
-			if len(mcpRefs) > 0 {
+				MCP: mcpRefs, APIs: apis, Control: level, Access: access})
+			if len(mcpRefs) > 0 || len(access) > 0 {
 				// MCP servers and tools are checked with the whole config, as
 				// the gateway will load it.
 				raw, err := config.KeysFileBytes(kf.keys)
@@ -140,6 +142,7 @@ func newKeysCreate(app *App) *cobra.Command {
 	cmd.Flags().StringSliceVar(&mcpRefs, "mcp", nil, "restrict the key to these MCP servers or server/tool (repeatable)")
 	cmd.Flags().StringSliceVar(&apis, "api", nil, "restrict the key to these API Gateway APIs (repeatable)")
 	cmd.Flags().StringVar(&control, "control", "none", "PromptGate's own MCP tools: none, read or write")
+	cmd.Flags().StringArrayVar(&accessFlags, "access", nil, "what the key may do: \"*=read\", \"mcp:github=write\", \"api:crm=read\" (repeatable; read, write or full)")
 	cmd.Flags().StringVar(&users, "users", "optional",
 		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")
 	return cmd
@@ -155,74 +158,6 @@ Use it like a provider key:
   export ANTHROPIC_API_KEY=%s    # with ANTHROPIC_BASE_URL pointing at PromptGate
 `, name, plain, plain, plain)
 	return err
-}
-
-type keyRow struct {
-	Name      string   `json:"name"`
-	Source    string   `json:"source"`
-	Providers []string `json:"providers"`
-	Endpoints []string `json:"endpoints"`
-	MCP       []string `json:"mcp"`
-	APIs      []string `json:"apis"`
-	Control   string   `json:"control"`
-	Users     string   `json:"users"`
-	Status    string   `json:"status"`
-}
-
-func newKeysList(app *App) *cobra.Command {
-	var asJSON bool
-	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List keys (never their secrets)",
-		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
-			l, err := app.load()
-			if err != nil {
-				return err
-			}
-			kf, err := app.openKeys()
-			if err != nil {
-				return err
-			}
-			rows := []keyRow{}
-			for _, k := range l.cfg.Keys {
-				src := "keys file"
-				if slices.Contains(kf.inline, k.Name) {
-					src = "config"
-				}
-				status := "active"
-				if k.Disabled {
-					status = "revoked"
-				}
-				users := string(k.Users)
-				if users == "" {
-					users = string(config.UsersOptional)
-				}
-				control := string(k.Control)
-				if control == "" {
-					control = string(config.ControlNone)
-				}
-				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, MCP: k.MCP, APIs: k.APIs,
-					Control: control, Users: users, Status: status})
-			}
-			if asJSON {
-				return json.NewEncoder(app.Out).Encode(rows)
-			}
-			if len(rows) == 0 {
-				_, err := fmt.Fprintln(app.Out, "No keys yet — create one with `promptgate keys create <name>`.")
-				return err
-			}
-			w := tabwriter.NewWriter(app.Out, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tMCP\tAPIS\tCONTROL\tUSERS\tSOURCE")
-			for _, r := range rows {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), allOr(r.MCP),
-					allOr(r.APIs), r.Control, r.Users, r.Source)
-			}
-			return w.Flush()
-		},
-	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
-	return cmd
 }
 
 func newKeysToggle(app *App, use, short string, disable bool) *cobra.Command {

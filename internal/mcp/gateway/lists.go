@@ -102,7 +102,7 @@ func (g *Gateway) serverList(ctx context.Context, rq *req, srv servers.Server, k
 	var found []guard.Finding
 	out := make([]jsontext.Value, 0, len(e.items))
 	for i, it := range e.items {
-		if k == servers.Tools && !rq.key.AllowsMCPTool(srv.Name, it.Name) {
+		if k == servers.Tools && (!rq.key.AllowsMCPTool(srv.Name, it.Name) || !visible(rq, srv, it)) {
 			continue
 		}
 		c := checked[i]

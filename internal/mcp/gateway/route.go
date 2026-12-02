@@ -40,6 +40,9 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 		c.server, c.name = "", p.Name // not a server's tool: log the name as sent
 		return fail(mcp.CodeInvalidParams, "Unknown tool: %s", p.Name)
 	}
+	if rej := g.checkAccess(ctx, rq, c, srv, tool, p.Name); rej != nil {
+		return rej
+	}
 	params, err := rename(m.Params, "name", tool)
 	if err != nil {
 		return fail(mcp.CodeInvalidParams, "invalid params: %v", err)

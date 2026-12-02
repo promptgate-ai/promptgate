@@ -27,6 +27,8 @@ func init() {
 			`"providers":{"type":"array","items":{"type":"string"}},"endpoints":{"type":"array","items":{"type":"string"}},` +
 			`"mcp":{"type":"array","items":{"type":"string"},"description":"MCP servers or server/tool"},` +
 			`"apis":{"type":"array","items":{"type":"string"},"description":"API Gateway APIs"},` +
+			`"access":{"type":"object","additionalProperties":{"enum":["read","write","full"]},` +
+			`"description":"what the key may do per \"*\", \"mcp:server\", \"mcp:server/tool\" or \"api:name\"; unset is full"},` +
 			`"control":{"type":"string","enum":["none","read","write"]},` +
 			`"users":{"type":"string","enum":["optional","required","ignore"]}}}`,
 		run: keyCreate})
@@ -45,6 +47,7 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 		Name                            string
 		Providers, Endpoints, MCP, APIs []string
 		Control, Users                  string
+		Access                          map[string]config.AccessLevel
 	}
 	if err := decode(args, &a); err != nil {
 		return nil, err
@@ -64,7 +67,7 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 		return nil, err
 	}
 	k := config.Key{Name: a.Name, Hash: hash, Providers: a.Providers, Endpoints: a.Endpoints, MCP: a.MCP, APIs: a.APIs,
-		Control: config.ControlLevel(a.Control), Users: config.UserPolicy(a.Users)}
+		Control: config.ControlLevel(a.Control), Users: config.UserPolicy(a.Users), Access: a.Access}
 	if k.Control == config.ControlNone {
 		k.Control = "" // the default stays out of the file
 	}

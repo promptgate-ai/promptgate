@@ -133,8 +133,8 @@ func TestKeysUserPolicy(t *testing.T) {
 		t.Errorf("only non-default policies are written:\n%s", raw)
 	}
 	h.run("keys", "list")
-	if out := h.out.String(); !strings.Contains(out, "USERS") || !regexp.MustCompile(`shop\s+active\s+all\s+all\s+all\s+all\s+none\s+required`).MatchString(out) ||
-		!regexp.MustCompile(`plain\s+active\s+all\s+all\s+all\s+all\s+none\s+optional`).MatchString(out) {
+	if out := h.out.String(); !strings.Contains(out, "USERS") || !regexp.MustCompile(`shop\s+active\s+all\s+all\s+all\s+all\s+full\s+none\s+required`).MatchString(out) ||
+		!regexp.MustCompile(`plain\s+active\s+all\s+all\s+all\s+all\s+full\s+none\s+optional`).MatchString(out) {
 		t.Errorf("list: %s", out)
 	}
 	if code := h.run("keys", "create", "x", "--users", "maybe"); code != 1 || !strings.Contains(h.err.String(), `--users: "maybe" is not one of`) {
@@ -161,5 +161,31 @@ func TestKeysCreateMCPAndControl(t *testing.T) {
 	h.run("keys", "list")
 	if strings.Contains(h.out.String(), "x ") || strings.Contains(h.out.String(), "y ") {
 		t.Errorf("refused keys are not written: %s", h.out)
+	}
+}
+
+func TestKeysAccess(t *testing.T) {
+	h := newHarness(t, nil)
+	h.writeConfig(t, "apis:\n  crm: { url: https://crm.example.com }\n", nil)
+	if code := h.run("keys", "create", "agent", "--access", "*=read", "--access", "api:crm=write"); code != 0 {
+		t.Fatal(h.err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(filepath.Dir(h.configPath()), "keys.yaml"))
+	if !strings.Contains(string(raw), `'*': read`) || !strings.Contains(string(raw), "api:crm: write") {
+		t.Errorf("keys.yaml:\n%s", raw)
+	}
+	h.run("keys", "list")
+	if !strings.Contains(h.out.String(), "*=read,api:crm=write") {
+		t.Errorf("list: %s", h.out)
+	}
+	for args, want := range map[string]string{
+		"--access=*":              `write ref=level`,
+		"--access=*=admin":        `level must be read, write or full`,
+		"--access=api:gone=read":  `unknown API "gone"`,
+		"--access=mcp:nope=write": `unknown MCP server "nope"`,
+	} {
+		if code := h.run("keys", "create", "x", args); code != 1 || !strings.Contains(h.err.String(), want) {
+			t.Errorf("%s: %d %s", args, code, h.err)
+		}
 	}
 }

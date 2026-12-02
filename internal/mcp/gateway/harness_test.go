@@ -66,7 +66,7 @@ func newHarness(t *testing.T, srvs map[string]config.MCPServer, mutate ...func(*
 		*k.dst = plain
 		keys = append(keys, config.Key{Name: k.name, Hash: hash, MCP: k.mcp})
 	}
-	cfg.Keys = keys
+	cfg.Keys = append(keys, cfg.Keys...) // keys a mutate added too
 	snap, err := snapshot.Build(cfg, catalog.Builtin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)

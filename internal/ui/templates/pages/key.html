@@ -44,6 +44,10 @@
     {{if .APIs}}<fieldset class="field" {{if .Row.Inline}}disabled{{end}}><legend class="field-label">APIs it may call</legend>
       <div class="checks">{{range .APIs}}<label><input type="checkbox" name="api" value="{{.Name}}"{{if .Checked}} checked{{end}}> <span class="mono">{{.Name}}</span></label>{{end}}</div>
       <span class="field-hint">None checked: every API of the API Gateway.</span></fieldset>{{end}}
+    {{if or .MCP .APIs}}<fieldset class="field" {{if .Row.Inline}}disabled{{end}}><legend class="field-label">What it may do with MCP tools and APIs</legend>
+      <select name="access" aria-label="Access level">{{$a := .Access}}{{range (list "full" "write" "read")}}<option{{if eq . $a}} selected{{end}}>{{.}}</option>{{end}}</select>
+      <input class="input mono" name="access_more" value="{{.AccessMore}}" placeholder="mcp:github=write, mcp:github/merge_pull_request=full, api:crm=read" aria-label="Access per server, tool or API">
+      <span class="field-hint">read: only tools and calls that read; write: also those that change; full: delete too. Exceptions per server, tool or API override it.</span></fieldset>{{end}}
     <label class="field narrow"><span class="field-label">PromptGate's own MCP tools</span>
       <select name="control" {{if .Row.Inline}}disabled{{end}}>{{$c := .Control}}{{range (list "none" "read" "write")}}<option{{if eq . $c}} selected{{end}}>{{.}}</option>{{end}}</select>
       <span class="field-hint">read: stats, logs, config; write: also keys, endpoints, limits, budgets — every change audited.</span></label>

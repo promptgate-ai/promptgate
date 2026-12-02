@@ -25,6 +25,7 @@ type keyForm struct {
 	MCP                  []choiceBox // MCP servers (and endpoint), those of the key checked
 	APIs                 []choiceBox // API Gateway APIs, those of the key checked
 	MCPTools, Control    string      // single tools as server/tool, comma-separated; the control level
+	Access, AccessMore   string      // the "*" level (full: unset); the other entries, ref=level, comma-separated
 	Row                  keyRow
 	GatewayURL, Secret   string // Secret: a new key, shown once
 	Rotated              bool
@@ -65,7 +66,7 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 	apis := slices.Sorted(maps.Keys(snap.Config.APIs))
 	f := keyForm{New: k == nil, Users: string(config.UsersOptional), GatewayURL: u.opts.GatewayURL,
 		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil), MCP: boxes(servers, nil), APIs: boxes(apis, nil),
-		Control: string(config.ControlNone)}
+		Control: string(config.ControlNone), Access: string(config.AccessFull)}
 	if k != nil {
 		f.Name, f.Users = k.Name, usersPolicy(k.Users)
 		f.Providers, f.Endpoints, f.MCP = boxes(providers, k.Providers), boxes(endpoints, k.Endpoints), boxes(servers, k.MCP)
@@ -80,19 +81,17 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 		if k.Control != "" {
 			f.Control = string(k.Control)
 		}
+		var more []string
+		for _, e := range config.AccessEntries(k.Access) {
+			if l, ok := strings.CutPrefix(e, "*="); ok {
+				f.Access = l
+			} else {
+				more = append(more, e)
+			}
+		}
+		f.AccessMore = strings.Join(more, ", ")
 	}
 	return f
-}
-
-// postedMCP reads the key form's MCP servers and single tools.
-func postedMCP(r *http.Request) []string {
-	refs := slices.Clone(r.PostForm["mcp"])
-	for _, t := range strings.Split(r.PostFormValue("mcp_tools"), ",") {
-		if t = strings.TrimSpace(t); t != "" && !slices.Contains(refs, t) {
-			refs = append(refs, t)
-		}
-	}
-	return refs
 }
 
 func (u *UI) keyNew(w http.ResponseWriter, r *http.Request, s *session) {
@@ -156,8 +155,13 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 	if k.Control == config.ControlNone {
 		k.Control = ""
 	}
+	access, accessErr := postedAccess(r)
+	k.Access = access
 	f := u.keyForm(&k)
 	f.New = isNew
+	if accessErr != nil {
+		f.AccessMore = r.PostFormValue("access_more")
+	}
 	fail := func(status int, msg string) {
 		f.Error = msg
 		if isNew {
@@ -165,6 +169,10 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 			return
 		}
 		u.renderKey(w, r, s, status, k, f)
+	}
+	if accessErr != nil {
+		fail(http.StatusUnprocessableEntity, "What it may do: "+accessErr.Error())
+		return
 	}
 	file, keys, err := u.keysFile()
 	if err != nil {

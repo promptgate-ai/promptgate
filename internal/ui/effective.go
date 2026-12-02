@@ -11,6 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/budget"
 	"github.com/promptgate-ai/promptgate/internal/config"
 )
@@ -166,7 +167,9 @@ func (u *UI) effectiveMCP(e *effective, cfg *config.Config) {
 	if e.Key != "" {
 		if i := slices.IndexFunc(cfg.Keys, func(k config.Key) bool { return k.Name == e.Key }); i >= 0 {
 			k := cfg.Keys[i]
-			e.Facts = append(e.Facts, [2]string{"Key MCP access", allOr(k.MCP)})
+			level := (&auth.Key{Access: k.Access}).Level("mcp:" + e.MCP)
+			e.Facts = append(e.Facts, [2]string{"Key MCP access", allOr(k.MCP)},
+				[2]string{"Key access level", string(level) + map[bool]string{true: " (single tools may differ)", false: ""}[hasToolLevels(k.Access, e.MCP)]})
 			uses := len(k.MCP) == 0 || slices.ContainsFunc(k.MCP, func(m string) bool { return m == e.MCP || strings.HasPrefix(m, e.MCP+"/") })
 			if !uses {
 				e.Problem = "This key may not use " + e.MCP + ": agents with it don't see its tools."
@@ -226,4 +229,14 @@ func (u *UI) layerGuards(e *effective, layers []guardLayer) {
 		_ = enc.Encode(merged)
 		e.Merged = b.String()
 	}
+}
+
+// hasToolLevels reports access entries for single tools of a server.
+func hasToolLevels(access map[string]config.AccessLevel, server string) bool {
+	for ref := range access {
+		if strings.HasPrefix(ref, "mcp:"+server+"/") {
+			return true
+		}
+	}
+	return false
 }

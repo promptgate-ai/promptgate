@@ -224,13 +224,13 @@ func TestEffective(t *testing.T) {
 }
 
 func TestEffectiveMCP(t *testing.T) {
-	h, _, _, c := policyHarness(t, "keys:\n  - {name: shop, hash: HASH, mcp: [docs/search]}\n  - {name: ops, hash: HASH, mcp: [other]}\n"+
+	h, _, _, c := policyHarness(t, "keys:\n  - {name: shop, hash: HASH, mcp: [docs/search], access: {\"*\": read, mcp:docs/search: write}}\n  - {name: ops, hash: HASH, mcp: [other]}\n"+
 		"mcp:\n  servers:\n    docs: {url: \"https://docs.example/mcp\"}\n    other: {url: \"https://other.example/mcp\"}\n"+
 		"limits:\n  mcp: {\"*\": 100/m, docs/search: 5/m}\n"+
 		"guardrails:\n  pii: {action: mask}\n  mcp:\n    docs: {pii: {action: redact}}\n  keys:\n    shop: {secrets: {}}\n")
 	_, body := h.do("GET", "/policies/effective?key=shop&mcp=docs", c, nil)
 	for _, want := range []string{`<option selected>docs</option>`, "arguments count as assistant, results as tool", "docs/search",
-		"100/m", "5/m", "every request → MCP server docs", "action: redact", "No budget applies"} {
+		"100/m", "5/m", "every request → MCP server docs", "action: redact", "No budget applies", "read (single tools may differ)"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}

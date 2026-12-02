@@ -8,11 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
 )
 
 func TestKeyTools(t *testing.T) {
 	e := newEnv(t, baseConfig)
-	out, isErr := e.call("key_create", `{"name":"agent","mcp":["docs"],"control":"read"}`)
+	out, isErr := e.call("key_create", `{"name":"agent","mcp":["docs"],"control":"read","access":{"*":"read","mcp:docs":"write"}}`)
 	var plain string
 	if i := strings.Index(out, `"key":"pg_`); i >= 0 {
 		plain = out[i+7 : i+7+strings.Index(out[i+7:], `"`)]
@@ -21,7 +23,7 @@ func TestKeyTools(t *testing.T) {
 		t.Fatalf("key_create: %s", out)
 	}
 	k, ok := e.snap.Load().Keys.Lookup(plain)
-	if !ok || k.Name != "agent" || len(k.MCP) != 1 || !k.Control.Reads() || k.Control.Writes() {
+	if !ok || k.Name != "agent" || len(k.MCP) != 1 || !k.Control.Reads() || k.Control.Writes() || k.ToolLevel("docs", "x") != config.AccessWrite {
 		t.Errorf("the gateway knows the new key: %+v %v", k, ok)
 	}
 	if f := e.file("keys.yaml"); strings.Contains(f, plain) || !strings.Contains(f, "control: read") {
@@ -31,11 +33,13 @@ func TestKeyTools(t *testing.T) {
 		t.Errorf("audit = %+v", a)
 	}
 	for args, want := range map[string]string{
-		`{"name":"agent"}`:              "already exists",
-		`{"name":"inline"}`:             "already exists",
-		`{"name":"x","mcp":["ghost"]}`:  `unknown MCP server "ghost"`,
-		`{"name":"x","control":"root"}`: "not one of none, read, write",
-		`{}`:                            "name is required",
+		`{"name":"agent"}`:                          "already exists",
+		`{"name":"inline"}`:                         "already exists",
+		`{"name":"x","mcp":["ghost"]}`:              `unknown MCP server "ghost"`,
+		`{"name":"x","control":"root"}`:             "not one of none, read, write",
+		`{"name":"x","access":{"*":"root"}}`:        `"root" is not one of read, write, full`,
+		`{"name":"x","access":{"api:nope":"read"}}`: `unknown API "nope"`,
+		`{}`: "name is required",
 	} {
 		if out, isErr := e.call("key_create", args); !isErr || !strings.Contains(out, want) {
 			t.Errorf("%s: %s", args, out)

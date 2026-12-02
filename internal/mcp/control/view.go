@@ -140,15 +140,16 @@ func keysView(_ context.Context, c *Control, _ Caller, args jsontext.Value) (any
 	cfg := c.o.Snapshot().Config
 	fileKeys, _ := config.LoadKeysFile(cfg.KeysPath(c.o.ConfigPath))
 	type row struct {
-		Name      string   `json:"name"`
-		Source    string   `json:"source"` // keys_file or config
-		Providers []string `json:"providers,omitzero"`
-		Endpoints []string `json:"endpoints,omitzero"`
-		MCP       []string `json:"mcp,omitzero"`
-		APIs      []string `json:"apis,omitzero"`
-		Control   string   `json:"control,omitzero"`
-		Users     string   `json:"users,omitzero"`
-		Disabled  bool     `json:"disabled,omitzero"`
+		Name      string                        `json:"name"`
+		Source    string                        `json:"source"` // keys_file or config
+		Providers []string                      `json:"providers,omitzero"`
+		Endpoints []string                      `json:"endpoints,omitzero"`
+		MCP       []string                      `json:"mcp,omitzero"`
+		APIs      []string                      `json:"apis,omitzero"`
+		Access    map[string]config.AccessLevel `json:"access,omitzero"`
+		Control   string                        `json:"control,omitzero"`
+		Users     string                        `json:"users,omitzero"`
+		Disabled  bool                          `json:"disabled,omitzero"`
 	}
 	out := []row{}
 	for _, k := range cfg.Keys {
@@ -156,7 +157,7 @@ func keysView(_ context.Context, c *Control, _ Caller, args jsontext.Value) (any
 		if slices.ContainsFunc(fileKeys, func(f config.Key) bool { return f.Name == k.Name }) {
 			src = "keys_file"
 		}
-		out = append(out, row{k.Name, src, k.Providers, k.Endpoints, k.MCP, k.APIs, string(k.Control), string(k.Users), k.Disabled})
+		out = append(out, row{k.Name, src, k.Providers, k.Endpoints, k.MCP, k.APIs, k.Access, string(k.Control), string(k.Users), k.Disabled})
 	}
 	return map[string]any{"keys": out}, nil
 }

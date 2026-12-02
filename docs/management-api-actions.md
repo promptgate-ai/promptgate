@@ -110,6 +110,7 @@ Generated from the tools the API serves (`go run ./tools/genapiref`). Keys, page
 
 | argument | type | |
 |---|---|---|
+| `access` | object | what the key may do per "*", "mcp:server", "mcp:server/tool" or "api:name"; unset is full |
 | `apis` | list of strings | API Gateway APIs |
 | `control` | `none`, `read`, `write` |  |
 | `endpoints` | list of strings |  |

@@ -53,6 +53,9 @@ type API struct {
 	Forwarded bool `yaml:"forwarded,omitempty" json:"forwarded,omitempty"`
 	// Disabled keeps the entry but answers 404.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	// Classify overrides what a call does (read, write, delete) for keys'
+	// access levels: a search sent as POST reads.
+	Classify []APIRule `yaml:"classify,omitempty" json:"classify,omitempty"`
 }
 
 // APIHeaders shapes the request headers sent upstream. Hop-by-hop
@@ -150,6 +153,13 @@ func (c *Config) validateAPIs() []error {
 				errs = append(errs, fmt.Errorf("keys[%d] (%s): apis: unknown API %q", i, k.Name, ref))
 			}
 		}
+		for _, ref := range sortedKeys(k.Access) {
+			if name, ok := strings.CutPrefix(ref, "api:"); ok && checkAccessRef(ref) == nil {
+				if _, ok := c.APIs[name]; !ok {
+					errs = append(errs, fmt.Errorf("keys[%d] (%s): access: unknown API %q", i, k.Name, name))
+				}
+			}
+		}
 	}
 	return errs
 }
@@ -165,6 +175,9 @@ func (a API) validate() []error {
 		add("url: credentials in the URL are not allowed — use headers.set with ${ENV}")
 	case u.RawQuery != "" || u.Fragment != "" || strings.HasSuffix(a.URL, "?"):
 		add("url: no query or fragment — the caller's query is appended (query: keep)")
+	}
+	if err := validateAPIRules(a.Classify); err != nil {
+		add("%v", err)
 	}
 	for _, m := range a.Methods {
 		if !slices.Contains(APIMethods, m) {
