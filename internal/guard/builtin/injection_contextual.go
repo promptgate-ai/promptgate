@@ -108,10 +108,11 @@ func fold(text string) (out string, from, to []int) {
 	space := false
 	for i, n := 0, 0; i < len(text); i += n {
 		var r rune
-		if c, k := unescape(text, i); k > 0 && c < 0x80 {
-			r, n = rune(c), k
-		} else {
-			r, n = utf8.DecodeRuneInString(text[i:])
+		r, n = utf8.DecodeRuneInString(text[i:])
+		if r == '%' {
+			if c, k := unescape(text, i); k > 0 && c < 0x80 {
+				r, n = rune(c), k
+			}
 		}
 		switch {
 		case r >= 0xe0020 && r <= 0xe007e:

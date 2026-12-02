@@ -33,8 +33,8 @@ func (w *walker) attachment(a Attachment) error {
 	sw, ok := w.att(a)
 	switch {
 	case !ok:
-	case sw.Block != nil && sw.Up < len(w.frames):
-		w.frames[len(w.frames)-1-sw.Up].block = sw.Block
+	case sw.Block != nil && sw.Up < w.open:
+		w.stack[w.open-1-sw.Up].block = sw.Block
 	case sw.Block == nil:
 		w.replace(start, end, sw.Value)
 	}

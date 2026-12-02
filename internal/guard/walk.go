@@ -35,9 +35,6 @@ var errSyntax = errors.New("request body is not valid JSON")
 // may return a replacement — for the file, or for the block holding it.
 func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachment) (Swap, bool)) ([]byte, error) {
 	w := walker{doc: doc, fn: fn, att: att}
-	if att != nil {
-		w.frames = make([]frame, 0, 8)
-	}
 	w.skipSpace()
 	if err := w.value(false, RoleUser, ""); err != nil {
 		return nil, err
@@ -52,14 +49,15 @@ func walk(doc []byte, fn func(s, role string) (string, bool), att func(Attachmen
 }
 
 type walker struct {
-	doc    []byte
-	i      int
-	fn     func(string, string) (string, bool)
-	att    func(Attachment) (Swap, bool)
-	out    []byte  // nil until the first replacement
-	last   int     // doc offset copied to out so far
-	depth  int     // object nesting
-	frames []frame // the open objects, while att is set
+	doc   []byte
+	i     int
+	fn    func(string, string) (string, bool)
+	att   func(Attachment) (Swap, bool)
+	out   []byte    // nil until the first replacement
+	last  int       // doc offset copied to out so far
+	depth int       // object nesting
+	stack [16]frame // the open objects, while att is set; deeper ones can't be swapped
+	open  int
 }
 
 func (w *walker) skipSpace() {
@@ -107,13 +105,14 @@ func (w *walker) value(skip bool, role, key string) error {
 }
 
 func (w *walker) object(skip bool, role, parent string) error {
-	if w.att == nil {
+	if w.att == nil || w.open == len(w.stack) {
 		return w.members(skip, role, parent)
 	}
-	w.frames = append(w.frames, frame{start: w.i, mark: len(w.out) + w.i - w.last})
+	w.stack[w.open] = frame{start: w.i, mark: len(w.out) + w.i - w.last}
+	w.open++
 	err := w.members(skip, role, parent)
-	f := w.frames[len(w.frames)-1]
-	w.frames = w.frames[:len(w.frames)-1]
+	w.open--
+	f := w.stack[w.open]
 	if err == nil && f.block != nil {
 		w.swapObject(f)
 	}

@@ -1,0 +1,26 @@
+package builtin
+
+import (
+	"os"
+	"testing"
+
+	"github.com/promptgate-ai/promptgate/internal/config"
+	"github.com/promptgate-ai/promptgate/internal/guard"
+)
+
+func BenchmarkZZToolBody(b *testing.B) {
+	body, _ := os.ReadFile("tool.json")
+	s, err := guard.Build(config.GuardRules{
+		"secrets": {"action": "block"}, "pii": {}, "prompt_injection": {"roles": []any{"user", "tool"}},
+		"keywords": {"words": []any{"Project Falcon"}}, "length": {"max_chars": 400000}, "token_saver": {},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := s.Inspect(body, &guard.Request{}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

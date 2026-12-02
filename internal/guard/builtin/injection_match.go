@@ -184,13 +184,15 @@ func cleanText(text string) (string, []int) {
 		}
 	}
 	for i := 0; i < len(text); {
-		if c, n := unescape(text, i); n > 0 {
-			boundary(i, false)
-			b.WriteByte(c)
-			pos = append(pos, i)
-			changed = true
-			i += n
-			continue
+		if text[i] == '%' {
+			if c, n := unescape(text, i); n > 0 {
+				boundary(i, false)
+				b.WriteByte(c)
+				pos = append(pos, i)
+				changed = true
+				i += n
+				continue
+			}
 		}
 		r, size := utf8.DecodeRuneInString(text[i:])
 		if r < 0xe0000 || r > 0xe007f {
