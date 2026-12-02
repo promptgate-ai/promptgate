@@ -55,6 +55,7 @@ type contextualSpec struct {
 	// counts as fallback.
 	read     bool
 	fallback string
+	asked    map[string]string // kind → the name the model is shown
 }
 
 var piiSpec = &contextualSpec{builtIn: contextualKinds, defaults: []string{"person_name", "address"},

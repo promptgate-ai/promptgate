@@ -94,6 +94,11 @@ func (c *contextual) parse(answer, chunk string) ([]entity, error) {
 	var out []entity
 	for _, e := range v.Entities {
 		e.Text = strings.TrimSpace(e.Text)
+		for k, asked := range c.spec.asked {
+			if e.Kind == asked {
+				e.Kind = k
+			}
+		}
 		if _, ok := c.kinds[e.Kind]; !ok && c.spec.fallback != "" {
 			e.Kind = c.spec.fallback
 		}

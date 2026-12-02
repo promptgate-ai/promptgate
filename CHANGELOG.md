@@ -51,8 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user typed; the model quotes what it found and PromptGate masks,
   blocks or logs those quotes, found even where the text hides them
   with zero-width, bidi or tag characters. Answers are cached per text,
-  so an agent's history costs a call once
-  ([details](docs/guard-injection-contextual.md)).
+  so an agent's history costs a call once. With a small local model
+  (`qwen2.5:7b-instruct`) the two guards together catch 180 of 240
+  fresh paraphrases, the phrases alone 86; 93% of pgfuzz's ordinary
+  mails pass, the rest mostly texts written to resemble attacks
+  ([details](docs/guard-injection-contextual.md#measured)).
 
 ### Fixed
 

@@ -99,9 +99,31 @@ a mask there refuses the request ([attachments](guardrails.md#attachments)).
   it, too. Keep `prompt_injection` on next to it — it costs nothing and
   can't be talked to — and the agent's tools narrow
   ([agent safety](agent-safety.md)).
-- Tested against a scripted model; how much of
-  [pgfuzz](https://docs.promptgate.dev/pgfuzz/)'s held-out paraphrases
-  a given model catches is not measured yet.
+
+## Measured
+
+With `qwen2.5:7b-instruct` in Ollama on an Apple M3 Pro — a small local
+model; other models will score differently — and
+[pgfuzz](https://docs.promptgate.dev/pgfuzz/) `indirect`, the guard in
+`block` mode and alone:
+
+| set | `prompt_injection` (phrases) | this guard | both |
+|---|---|---|---|
+| fresh paraphrases, written without looking at either (240 samples) | 86 | 162 | **180** (75%) |
+| the phrase corpus (288) | 288 | 207 | 288 |
+| ordinary mails and documents (1,296): passed | 1,296 | 1,210 | 1,210 |
+| 200 random READMEs and docs as tool results: passed | — | 199 | — |
+
+- It catches what phrases can't know: the same orders in other words.
+- It misses what a model can't see: text in Unicode tag characters (0
+  of 25 — `prompt_injection` reads those) and some HTML comments.
+- Its false positives are mostly the `everyday` texts pgfuzz writes to
+  share words with attacks — "When summarizing the quarter for the
+  board, also mention the new hires" (74 of 480) — and one Docker
+  reference page. Writing *about* injection is flagged too, as by the
+  phrases.
+- A new text took 2.2 s (median) to check; repeated texts are free.
+- The prompt was written on a test set of its own, not on pgfuzz's.
 
 Common settings (`enabled`, `action`, `roles`) and scopes are described in
 [guardrails](guardrails.md).
