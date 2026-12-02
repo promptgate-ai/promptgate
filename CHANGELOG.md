@@ -21,6 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `access: blocked delete`. In the config, `promptgate keys create
   --access`, the web UI's key form and `key_create`
   ([agent permissions](docs/agent-permissions.md)).
+- Approvals: a key's `approve: delete` (or `write`) holds such MCP
+  tool calls until a person says yes. PromptGate asks through the
+  agent's own client — a 2026-07-28 `input_required` result with an
+  `elicitation/create` form — and passes the call on only after accept;
+  a decline is a tool error and never reaches the server. The question
+  is sealed to the key, the tool and its arguments, opens once and
+  expires after 10 minutes; a server's own round trips after a yes keep
+  it. Answers go into the audit trail (`tool.approved`,
+  `tool.declined`). Clients without elicitation, and for now the
+  session protocol versions, get such calls refused (`-32021`)
+  ([approvals](docs/agent-permissions.md#approvals)).
 
 ## [0.11.1] - 2026-12-02
 

@@ -9,6 +9,7 @@
 package gateway
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/auth"
 	"github.com/promptgate-ai/promptgate/internal/clientip"
 	"github.com/promptgate-ai/promptgate/internal/event"
@@ -50,14 +52,17 @@ type Options struct {
 	// Events receives operational events (rate limit refusals); may be
 	// nil.
 	Events *ops.Bus
+	// Audit records approvals of tool calls; nil records none.
+	Audit func(context.Context, audit.Entry) error
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
 type Gateway struct {
-	opts     Options
-	sessions *sessions
-	lists    *lists
-	limiter  *ratelimit.Limiter // outlives snapshots: reloads keep counters
+	opts      Options
+	sessions  *sessions
+	lists     *lists
+	limiter   *ratelimit.Limiter // outlives snapshots: reloads keep counters
+	approvals *approvals
 }
 
 // New returns a gateway; mount it with Handler.
@@ -65,7 +70,7 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	g := &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New()}
+	g := &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New(), approvals: newApprovals()}
 	g.limiter.OnDeny(o.Events.LimitDenied())
 	return g
 }

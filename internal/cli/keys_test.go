@@ -167,7 +167,7 @@ func TestKeysCreateMCPAndControl(t *testing.T) {
 func TestKeysAccess(t *testing.T) {
 	h := newHarness(t, nil)
 	h.writeConfig(t, "apis:\n  crm: { url: https://crm.example.com }\n", nil)
-	if code := h.run("keys", "create", "agent", "--access", "*=read", "--access", "api:crm=write"); code != 0 {
+	if code := h.run("keys", "create", "agent", "--access", "*=read", "--access", "api:crm=write", "--approve", "delete"); code != 0 {
 		t.Fatal(h.err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(filepath.Dir(h.configPath()), "keys.yaml"))
@@ -175,7 +175,7 @@ func TestKeysAccess(t *testing.T) {
 		t.Errorf("keys.yaml:\n%s", raw)
 	}
 	h.run("keys", "list")
-	if !strings.Contains(h.out.String(), "*=read,api:crm=write") {
+	if !strings.Contains(h.out.String(), "*=read,api:crm=write approve:delete") {
 		t.Errorf("list: %s", h.out)
 	}
 	for args, want := range map[string]string{
@@ -183,6 +183,7 @@ func TestKeysAccess(t *testing.T) {
 		"--access=*=admin":        `level must be read, write or full`,
 		"--access=api:gone=read":  `unknown API "gone"`,
 		"--access=mcp:nope=write": `unknown MCP server "nope"`,
+		"--approve=read":          `--approve: "read" is not one of write, delete, off`,
 	} {
 		if code := h.run("keys", "create", "x", args); code != 1 || !strings.Contains(h.err.String(), want) {
 			t.Errorf("%s: %d %s", args, code, h.err)

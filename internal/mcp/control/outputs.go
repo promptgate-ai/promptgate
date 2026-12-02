@@ -70,7 +70,7 @@ var outputs = map[string]string{
 		"!input", `{"enum":["variables","input_schema","messages"]}`, "variables", strs, "disabled", boo, "!mcp_tool", boo))),
 	"keys": obj("!keys", list(obj("!name", str, "!source", `{"enum":["keys_file","config"]}`, "providers", strs,
 		"endpoints", strs, "mcp", strs, "apis", strs,
-		"access", `{"type":"object","additionalProperties":{"enum":["read","write","full"]}}`, "control", str, "users", str, "disabled", boo))),
+		"access", `{"type":"object","additionalProperties":{"enum":["read","write","full"]}}`, "approve", str, "control", str, "users", str, "disabled", boo))),
 	"apis": obj("!mount", str, "!apis", list(obj("!name", str, "!url", str, "methods", strs, "oauth", str,
 		"forward", strs, "block", strs, "sets_headers", strs, "private", boo, "disabled", boo))),
 	"oauth_connections": obj("!connections", list(obj("!name", str, "preset", str, "!grant", str, "!state", str,

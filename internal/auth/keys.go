@@ -41,6 +41,8 @@ type Key struct {
 	// Access is what the key may do per "mcp:server", "mcp:server/tool",
 	// "api:name" or "*"; nil is full everywhere.
 	Access map[string]config.AccessLevel
+	// Approve holds tool calls of this class and above for a person's yes.
+	Approve config.AccessClass
 }
 
 // Level is the key's access level for the first of refs it names
@@ -123,7 +125,7 @@ func NewKeyStore(keys []config.Key) (*KeyStore, error) {
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", k.Name, err)
 		}
-		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, APIs: k.APIs, Control: k.Control, Access: k.Access}
+		s.byHash[digest] = &Key{Name: k.Name, Providers: k.Providers, Endpoints: k.Endpoints, Users: k.Users, MCP: k.MCP, APIs: k.APIs, Control: k.Control, Access: k.Access, Approve: k.Approve}
 	}
 	return s, nil
 }

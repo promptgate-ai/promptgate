@@ -62,7 +62,7 @@ func (kf *keyFile) index(name string) int {
 
 func newKeysCreate(app *App) *cobra.Command {
 	var providers, endpoints, mcpRefs, apis, accessFlags []string
-	var users, control string
+	var users, control, approve string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a key and print it once",
@@ -117,8 +117,14 @@ func newKeysCreate(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := config.AccessClass(approve).ValidateApprove(); err != nil {
+				return fmt.Errorf("--approve: %w", err)
+			}
+			if approve == string(config.ApproveOff) {
+				approve = "" // the default stays out of keys.yaml
+			}
 			kf.keys = append(kf.keys, config.Key{Name: name, Hash: hash, Providers: providers, Endpoints: endpoints, Users: policy,
-				MCP: mcpRefs, APIs: apis, Control: level, Access: access})
+				MCP: mcpRefs, APIs: apis, Control: level, Access: access, Approve: config.AccessClass(approve)})
 			if len(mcpRefs) > 0 || len(access) > 0 {
 				// MCP servers and tools are checked with the whole config, as
 				// the gateway will load it.
@@ -142,6 +148,7 @@ func newKeysCreate(app *App) *cobra.Command {
 	cmd.Flags().StringSliceVar(&mcpRefs, "mcp", nil, "restrict the key to these MCP servers or server/tool (repeatable)")
 	cmd.Flags().StringSliceVar(&apis, "api", nil, "restrict the key to these API Gateway APIs (repeatable)")
 	cmd.Flags().StringVar(&control, "control", "none", "PromptGate's own MCP tools: none, read or write")
+	cmd.Flags().StringVar(&approve, "approve", "off", "hold MCP tool calls that write or delete until a person says yes: off, write or delete")
 	cmd.Flags().StringArrayVar(&accessFlags, "access", nil, "what the key may do: \"*=read\", \"mcp:github=write\", \"api:crm=read\" (repeatable; read, write or full)")
 	cmd.Flags().StringVar(&users, "users", "optional",
 		"user ids: optional, required (reject requests without one) or ignore (key held by end users)")

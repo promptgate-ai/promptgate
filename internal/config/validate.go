@@ -157,6 +157,9 @@ func validateKeys(keys []Key) []error {
 		if err := validateAccess(k.Access); err != nil {
 			errs = append(errs, fmt.Errorf("keys[%d] (%s): access: %w", i, k.Name, err))
 		}
+		if err := k.Approve.ValidateApprove(); err != nil {
+			errs = append(errs, fmt.Errorf("keys[%d] (%s): approve: %w", i, k.Name, err))
+		}
 	}
 	return errs
 }

@@ -147,6 +147,7 @@ func keysView(_ context.Context, c *Control, _ Caller, args jsontext.Value) (any
 		MCP       []string                      `json:"mcp,omitzero"`
 		APIs      []string                      `json:"apis,omitzero"`
 		Access    map[string]config.AccessLevel `json:"access,omitzero"`
+		Approve   string                        `json:"approve,omitzero"`
 		Control   string                        `json:"control,omitzero"`
 		Users     string                        `json:"users,omitzero"`
 		Disabled  bool                          `json:"disabled,omitzero"`
@@ -157,7 +158,7 @@ func keysView(_ context.Context, c *Control, _ Caller, args jsontext.Value) (any
 		if slices.ContainsFunc(fileKeys, func(f config.Key) bool { return f.Name == k.Name }) {
 			src = "keys_file"
 		}
-		out = append(out, row{k.Name, src, k.Providers, k.Endpoints, k.MCP, k.APIs, k.Access, string(k.Control), string(k.Users), k.Disabled})
+		out = append(out, row{k.Name, src, k.Providers, k.Endpoints, k.MCP, k.APIs, k.Access, string(k.Approve), string(k.Control), string(k.Users), k.Disabled})
 	}
 	return map[string]any{"keys": out}, nil
 }

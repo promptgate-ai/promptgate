@@ -26,6 +26,7 @@ type keyForm struct {
 	APIs                 []choiceBox // API Gateway APIs, those of the key checked
 	MCPTools, Control    string      // single tools as server/tool, comma-separated; the control level
 	Access, AccessMore   string      // the "*" level (full: unset); the other entries, ref=level, comma-separated
+	Approve              string      // off, write or delete
 	Row                  keyRow
 	GatewayURL, Secret   string // Secret: a new key, shown once
 	Rotated              bool
@@ -66,7 +67,7 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 	apis := slices.Sorted(maps.Keys(snap.Config.APIs))
 	f := keyForm{New: k == nil, Users: string(config.UsersOptional), GatewayURL: u.opts.GatewayURL,
 		Providers: boxes(providers, nil), Endpoints: boxes(endpoints, nil), MCP: boxes(servers, nil), APIs: boxes(apis, nil),
-		Control: string(config.ControlNone), Access: string(config.AccessFull)}
+		Control: string(config.ControlNone), Access: string(config.AccessFull), Approve: string(config.ApproveOff)}
 	if k != nil {
 		f.Name, f.Users = k.Name, usersPolicy(k.Users)
 		f.Providers, f.Endpoints, f.MCP = boxes(providers, k.Providers), boxes(endpoints, k.Endpoints), boxes(servers, k.MCP)
@@ -90,6 +91,9 @@ func (u *UI) keyForm(k *config.Key) keyForm {
 			}
 		}
 		f.AccessMore = strings.Join(more, ", ")
+		if k.Approve != "" {
+			f.Approve = string(k.Approve)
+		}
 	}
 	return f
 }
@@ -157,6 +161,9 @@ func (u *UI) keySave(w http.ResponseWriter, r *http.Request, s *session) {
 	}
 	access, accessErr := postedAccess(r)
 	k.Access = access
+	if a := config.AccessClass(r.PostFormValue("approve")); a != config.ApproveOff {
+		k.Approve = a
+	}
 	f := u.keyForm(&k)
 	f.New = isNew
 	if accessErr != nil {

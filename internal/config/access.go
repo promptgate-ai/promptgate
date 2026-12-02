@@ -157,3 +157,29 @@ func AccessEntries(access map[string]AccessLevel) []string {
 	}
 	return out
 }
+
+// ApproveOff turns approvals off, like leaving approve unset.
+const ApproveOff AccessClass = "off"
+
+// ValidateApprove reports an approve setting other than write, delete,
+// off or unset.
+func (c AccessClass) ValidateApprove() error {
+	switch c {
+	case "", ApproveOff, ClassWrite, ClassDelete:
+		return nil
+	}
+	return fmt.Errorf("%q is not one of write, delete, off", c)
+}
+
+// Needs reports whether a call of class c waits for a person's yes under
+// the approve setting a: write holds writes and deletes, delete only
+// deletes.
+func (a AccessClass) Needs(c AccessClass) bool {
+	switch a {
+	case ClassWrite:
+		return c == ClassWrite || c == ClassDelete
+	case ClassDelete:
+		return c == ClassDelete
+	}
+	return false
+}

@@ -56,18 +56,19 @@ func classOf(def jsontext.Value) config.AccessClass {
 }
 
 // checkAccess refuses a call of a tool the key's access level doesn't
-// cover; nil lets it through. Keys without access levels skip it.
-func (g *Gateway) checkAccess(ctx context.Context, rq *req, c *call, srv servers.Server, tool, name string) *mcp.Message {
+// cover; nil lets it through. It returns the tool's class when the key
+// has a level or approvals to apply, "" otherwise.
+func (g *Gateway) checkAccess(ctx context.Context, rq *req, c *call, srv servers.Server, tool, name string) (config.AccessClass, *mcp.Message) {
 	level := rq.key.ToolLevel(srv.Name, tool)
-	if level == config.AccessFull {
-		return nil
+	if level == config.AccessFull && rq.key.Approve == "" {
+		return "", nil
 	}
 	class := g.toolClass(ctx, rq, srv, tool)
 	if level.Permits(class) {
-		return nil
+		return class, nil
 	}
 	c.status, c.guard = http.StatusForbidden, "access: blocked "+string(class)
-	return fail(codeAccessDenied, "Access denied: %s %ss, and this key may only %s it (access: %s).",
+	return class, fail(codeAccessDenied, "Access denied: %s %ss, and this key may only %s it (access: %s).",
 		name, class, verb(level), level)
 }
 

@@ -40,12 +40,17 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 		c.server, c.name = "", p.Name // not a server's tool: log the name as sent
 		return fail(mcp.CodeInvalidParams, "Unknown tool: %s", p.Name)
 	}
-	if rej := g.checkAccess(ctx, rq, c, srv, tool, p.Name); rej != nil {
+	class, rej := g.checkAccess(ctx, rq, c, srv, tool, p.Name)
+	if rej != nil {
 		return rej
 	}
 	params, err := rename(m.Params, "name", tool)
 	if err != nil {
 		return fail(mcp.CodeInvalidParams, "invalid params: %v", err)
+	}
+	approved, rej := g.approve(ctx, rq, c, p.Name, class, &params)
+	if rej != nil {
+		return rej
 	}
 	gd, rej := g.guards(ctx, rq, server)
 	if rej != nil {
@@ -65,7 +70,7 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 	if rej := g.admit(rq, c, server, tool); rej != nil {
 		return rej
 	}
-	return gd.done(c, mcp.MethodToolsCall, g.forward(ctx, rq, c, srv, mcp.MethodToolsCall, params, h))
+	return g.wrap(approved, gd.done(c, mcp.MethodToolsCall, g.forward(ctx, rq, c, srv, mcp.MethodToolsCall, params, h)))
 }
 
 // getPrompt routes prompts/get <server><sep><prompt>.

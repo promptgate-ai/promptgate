@@ -69,7 +69,7 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.
 		Bridge:  mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount),
-		Control: tools})
+		Control: tools, Audit: auditOf(m.audit)})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
 	srv.OnReload(func(next *snapshot.Snapshot) {
 		set.SetExtras(serverExtras(next.Config, m.tokens))
@@ -116,4 +116,12 @@ func (p mcpPanel) Restart(server string) error { return p.gw.Restart(server) }
 func guardLLM(pool *proxy.Pool) func(*snapshot.Snapshot) guard.LLM {
 	fwd := proxy.NewForwarder(pool)
 	return func(s *snapshot.Snapshot) guard.LLM { return pipeline.GuardLLM(fwd, s.Providers) }
+}
+
+// auditOf is the trail's Record, nil without a trail.
+func auditOf(l *audit.Log) func(context.Context, audit.Entry) error {
+	if l == nil {
+		return nil
+	}
+	return l.Record
 }

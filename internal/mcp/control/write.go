@@ -29,6 +29,7 @@ func init() {
 			`"apis":{"type":"array","items":{"type":"string"},"description":"API Gateway APIs"},` +
 			`"access":{"type":"object","additionalProperties":{"enum":["read","write","full"]},` +
 			`"description":"what the key may do per \"*\", \"mcp:server\", \"mcp:server/tool\" or \"api:name\"; unset is full"},` +
+			`"approve":{"type":"string","enum":["off","write","delete"],"description":"hold MCP tool calls that write or delete until a person says yes"},` +
 			`"control":{"type":"string","enum":["none","read","write"]},` +
 			`"users":{"type":"string","enum":["optional","required","ignore"]}}}`,
 		run: keyCreate})
@@ -46,7 +47,7 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 	var a struct {
 		Name                            string
 		Providers, Endpoints, MCP, APIs []string
-		Control, Users                  string
+		Control, Users, Approve         string
 		Access                          map[string]config.AccessLevel
 	}
 	if err := decode(args, &a); err != nil {
@@ -67,7 +68,11 @@ func keyCreate(ctx context.Context, c *Control, who Caller, args jsontext.Value)
 		return nil, err
 	}
 	k := config.Key{Name: a.Name, Hash: hash, Providers: a.Providers, Endpoints: a.Endpoints, MCP: a.MCP, APIs: a.APIs,
-		Control: config.ControlLevel(a.Control), Users: config.UserPolicy(a.Users), Access: a.Access}
+		Control: config.ControlLevel(a.Control), Users: config.UserPolicy(a.Users), Access: a.Access,
+		Approve: config.AccessClass(a.Approve)}
+	if k.Approve == config.ApproveOff {
+		k.Approve = ""
+	}
 	if k.Control == config.ControlNone {
 		k.Control = "" // the default stays out of the file
 	}

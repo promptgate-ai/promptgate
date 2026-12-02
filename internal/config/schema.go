@@ -135,6 +135,9 @@ type Key struct {
 	// server or tool ("mcp:github", "mcp:github/merge_pull_request"), per
 	// API ("api:crm") and for everything else ("*"); unset is full.
 	Access map[string]AccessLevel `yaml:"access,omitempty"`
+	// Approve holds MCP tool calls that write (write) or delete (delete)
+	// until a person says yes; unset or off: never.
+	Approve AccessClass `yaml:"approve,omitempty"`
 	// Users is what the key does with user ids: optional (default),
 	// required or ignore.
 	Users UserPolicy `yaml:"users,omitempty"`

@@ -48,6 +48,9 @@
       <select name="access" aria-label="Access level">{{$a := .Access}}{{range (list "full" "write" "read")}}<option{{if eq . $a}} selected{{end}}>{{.}}</option>{{end}}</select>
       <input class="input mono" name="access_more" value="{{.AccessMore}}" placeholder="mcp:github=write, mcp:github/merge_pull_request=full, api:crm=read" aria-label="Access per server, tool or API">
       <span class="field-hint">read: only tools and calls that read; write: also those that change; full: delete too. Exceptions per server, tool or API override it.</span></fieldset>{{end}}
+    {{if .MCP}}<label class="field narrow"><span class="field-label">Ask a person before MCP tools that</span>
+      <select name="approve" {{if .Row.Inline}}disabled{{end}}>{{$p := .Approve}}{{range (list "off" "write" "delete")}}<option{{if eq . $p}} selected{{end}}>{{.}}</option>{{end}}</select>
+      <span class="field-hint">The agent's client asks its user (MCP elicitation); a client that can't ask gets the call refused.</span></label>{{end}}
     <label class="field narrow"><span class="field-label">PromptGate's own MCP tools</span>
       <select name="control" {{if .Row.Inline}}disabled{{end}}>{{$c := .Control}}{{range (list "none" "read" "write")}}<option{{if eq . $c}} selected{{end}}>{{.}}</option>{{end}}</select>
       <span class="field-hint">read: stats, logs, config; write: also keys, endpoints, limits, budgets — every change audited.</span></label>

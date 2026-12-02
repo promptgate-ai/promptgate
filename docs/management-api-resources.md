@@ -129,6 +129,7 @@ Generated from the tools the API serves (`go run ./tools/genapiref`). Keys, page
 | `keys` | list of objects | always |
 | `keys[].access` | object | when set |
 | `keys[].apis` | list of strings | when set |
+| `keys[].approve` | string | when set |
 | `keys[].control` | string | when set |
 | `keys[].disabled` | boolean | when set |
 | `keys[].endpoints` | list of strings | when set |

@@ -24,6 +24,7 @@ type keyRow struct {
 	APIs      []string                      `json:"apis"`
 	Control   string                        `json:"control"`
 	Access    map[string]config.AccessLevel `json:"access,omitempty"`
+	Approve   string                        `json:"approve,omitempty"`
 	Users     string                        `json:"users"`
 	Status    string                        `json:"status"`
 }
@@ -62,7 +63,7 @@ func newKeysList(app *App) *cobra.Command {
 					control = string(config.ControlNone)
 				}
 				rows = append(rows, keyRow{Name: k.Name, Source: src, Providers: k.Providers, Endpoints: k.Endpoints, MCP: k.MCP, APIs: k.APIs,
-					Control: control, Access: k.Access, Users: users, Status: status})
+					Control: control, Access: k.Access, Approve: string(k.Approve), Users: users, Status: status})
 			}
 			if asJSON {
 				return json.NewEncoder(app.Out).Encode(rows)
@@ -75,7 +76,7 @@ func newKeysList(app *App) *cobra.Command {
 			fmt.Fprintln(w, "NAME\tSTATUS\tPROVIDERS\tENDPOINTS\tMCP\tAPIS\tACCESS\tCONTROL\tUSERS\tSOURCE")
 			for _, r := range rows {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Status, allOr(r.Providers), allOr(r.Endpoints), allOr(r.MCP),
-					allOr(r.APIs), accessText(r.Access), r.Control, r.Users, r.Source)
+					allOr(r.APIs), accessText(r.Access, r.Approve), r.Control, r.Users, r.Source)
 			}
 			return w.Flush()
 		},
@@ -93,10 +94,15 @@ func parseAccess(flags []string) (map[string]config.AccessLevel, error) {
 	return access, nil
 }
 
-// accessText is a key's access map in one column: full when unset.
-func accessText(access map[string]config.AccessLevel) string {
-	if len(access) == 0 {
-		return string(config.AccessFull)
+// accessText is a key's access map and approvals in one column: full
+// when unset.
+func accessText(access map[string]config.AccessLevel, approve string) string {
+	s := string(config.AccessFull)
+	if len(access) > 0 {
+		s = strings.Join(config.AccessEntries(access), ",")
 	}
-	return strings.Join(config.AccessEntries(access), ",")
+	if approve != "" && approve != string(config.ApproveOff) {
+		s += " approve:" + approve
+	}
+	return s
 }
