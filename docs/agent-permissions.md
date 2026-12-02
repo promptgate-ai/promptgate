@@ -113,17 +113,21 @@ the calls that delete, `write` those that write or delete, `off` (the
 default) none. The access level comes first — a call it refuses is
 never asked about.
 
-PromptGate asks through the agent's own client, the way the
-[2026-07-28 protocol](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation)
-lets a server ask its user: the call is answered with a question
-(`input_required`, an `elicitation/create` form) — "PromptGate: allow
-github__merge_pull_request (deletes) for key "agent"? Arguments: …" —
-and the client shows it. With yes, the client sends the call again and
-PromptGate passes it on; with no, the agent gets a tool error, "The user
-did not approve …", and the server never sees the call.
+PromptGate asks through the agent's own client, the way MCP lets a
+server ask its user
+([elicitation](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation)):
+"PromptGate: allow github__merge_pull_request (deletes) for key
+"agent"? Arguments: …", and the client shows it. With yes the call goes
+on; with no the agent gets a tool error, "The user did not approve …",
+and the server never sees the call.
 
-- **Bound to the call:** the question carries a sealed state with the
-  key, the tool and the arguments. Other arguments, a changed state or
+| client | how it is asked |
+|---|---|
+| 2026-07-28 (stateless) | the call is answered with `input_required` and an `elicitation/create` form; the client sends the call again with the answer |
+| 2025-06-18 and 2025-11-25 sessions | PromptGate sends `elicitation/create` on the call's event stream and waits for the client's answer, up to 10 minutes |
+
+- **Bound to the call:** a stateless question carries a sealed state
+  with the key, the tool and the arguments. Other arguments, a changed state or
   one sent twice are asked about again; a question is open for 10
   minutes, and a restart of PromptGate asks again.
 - **The server's own questions** after a yes (a login, a choice) pass
@@ -131,9 +135,9 @@ did not approve …", and the server never sees the call.
 - **Audit trail:** every answer is an entry, `tool.approved` or
   `tool.declined`, with the key, the tool and the agent's address
   ([audit](audit.md)).
-- **Clients that can't ask** — those that declare no `elicitation`, and
-  agents on the earlier session protocol versions for now — get such
-  calls refused (error `-32021`, missing client capability), never
+- **Clients that can't ask** — those that declare no `elicitation`,
+  2025-03-26 sessions, and requests that accept no event stream — get
+  such calls refused (error `-32021`, missing client capability), never
   passed unasked. The API Gateway has no client to ask: `approve`
   doesn't apply to it; use `access` there.
 

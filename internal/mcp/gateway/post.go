@@ -29,6 +29,9 @@ type req struct {
 	era                     mcp.Era
 	sess                    *session // legacy only
 	notify                  func(*mcp.Message)
+	// stream sends a message of PromptGate's own on the response's SSE
+	// stream; nil when the agent accepts none.
+	stream func(*mcp.Message) bool
 	// trace is the POST's place in a trace; nil while telemetry is off.
 	trace *tracectx.Context
 }
@@ -76,9 +79,12 @@ func (g *Gateway) post(w http.ResponseWriter, r *http.Request, rq *req, body []b
 			requests = append(requests, m)
 		case mcp.KindNotification:
 			g.notified(rq, m)
+		case mcp.KindResult, mcp.KindError:
+			// The answer to one of PromptGate's own requests (an approval).
+			if rq.sess != nil {
+				rq.sess.deliver(m)
+			}
 		}
-		// Responses: PromptGate sends agents no requests, so there is
-		// nothing to match them to.
 	}
 	switch {
 	case len(requests) == 0:
@@ -129,6 +135,7 @@ func (g *Gateway) classify(r *http.Request, rq *req, m *mcp.Message) *mcp.Error 
 func (g *Gateway) respond(w http.ResponseWriter, r *http.Request, rq *req, m *mcp.Message) {
 	out := &responder{w: w}
 	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+		rq.stream = out.send
 		if rm, _ := mcp.ReadMeta(m.Params); rm.ProgressToken != nil {
 			out.sse = true
 			rq.notify = out.notify

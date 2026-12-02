@@ -35,6 +35,19 @@ func (r *responder) notify(m *mcp.Message) {
 	r.event(m)
 }
 
+// send writes one of PromptGate's own messages (a request to the
+// agent) ahead of the response, opening the stream; false once the
+// response is out.
+func (r *responder) send(m *mcp.Message) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.done {
+		return false
+	}
+	r.event(m)
+	return true
+}
+
 // finish writes the response.
 func (r *responder) finish(resp *mcp.Message, status int) {
 	r.mu.Lock()

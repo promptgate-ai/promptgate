@@ -116,7 +116,7 @@ func TestApprovals(t *testing.T) {
 		!strings.Contains(trail[0].Detail, "docs__drop (delete)") {
 		t.Errorf("audit: %+v", trail)
 	}
-	// Legacy sessions can't be asked yet.
+	// A legacy session whose client declared no elicitation can't be asked.
 	sid := h.initialize(plain, mcp.Version20250618)
 	if a := h.legacy(plain, sid, "tools/call", `{"name":"docs__drop"}`); errCode(a) != mcp.CodeMissingRequiredClientCapability || called() != "" {
 		t.Errorf("legacy: %s", a.body)

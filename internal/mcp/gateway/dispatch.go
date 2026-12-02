@@ -87,6 +87,7 @@ func (g *Gateway) initialize(w http.ResponseWriter, rq *req, m *mcp.Message) {
 	}
 	v := mcp.NegotiateLegacy(p.ProtocolVersion)
 	s := g.sessions.create(rq.key.Name, v, p.ClientInfo)
+	s.elicit = v != mcp.Version20250326 && elicitsForm(p.Capabilities) // before its id is out
 	resp := result(mcp.InitializeResult{ProtocolVersion: v, Capabilities: capabilities, ServerInfo: upstream.Client})
 	resp.ID = m.ID
 	w.Header().Set(mcp.HeaderSessionID, s.id)

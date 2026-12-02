@@ -29,9 +29,44 @@ type session struct {
 	version string
 	client  mcp.Implementation
 	used    time.Time // guarded by sessions.mu
+	// elicit: the client can be asked (form elicitation, 2025-06-18 on).
+	elicit bool
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
+	asks     map[string]chan *mcp.Message // PromptGate's own requests to the client, by id
+}
+
+// await registers one of PromptGate's requests to the client; its
+// answer arrives through deliver.
+func (s *session) await(key string) chan *mcp.Message {
+	ch := make(chan *mcp.Message, 1)
+	s.mu.Lock()
+	s.asks[key] = ch
+	s.mu.Unlock()
+	return ch
+}
+
+func (s *session) forget(key string) {
+	s.mu.Lock()
+	delete(s.asks, key)
+	s.mu.Unlock()
+}
+
+// deliver hands the client's response to the request waiting for it;
+// responses to nothing are dropped.
+func (s *session) deliver(m *mcp.Message) {
+	k, ok := mcp.IDKey(m.ID)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	ch := s.asks[k]
+	delete(s.asks, k)
+	s.mu.Unlock()
+	if ch != nil {
+		ch <- m
+	}
 }
 
 func (s *session) track(id string, cancel context.CancelFunc) {
@@ -78,7 +113,7 @@ func (ss *sessions) create(key, version string, client mcp.Implementation) *sess
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	s := &session{id: hex.EncodeToString(b[:]), key: key, version: version, client: client,
-		inflight: map[string]context.CancelFunc{}}
+		inflight: map[string]context.CancelFunc{}, asks: map[string]chan *mcp.Message{}}
 	ss.mu.Lock()
 	defer ss.mu.Unlock()
 	now := ss.now()

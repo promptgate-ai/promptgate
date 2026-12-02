@@ -123,12 +123,14 @@ func (g *Gateway) approve(ctx context.Context, rq *req, c *call, name string, cl
 			return g.answered(ctx, rq, c, name, class, st, params)
 		}
 	}
-	rm, _ := mcp.ReadMeta(*params)
-	if rq.era != mcp.EraModern || !elicitsForm(rm.ClientCapabilities) {
-		c.status, c.guard = 403, "approval: blocked "+string(class)
-		return nil, mcp.NewError(nil, mcp.Errorf(mcp.CodeMissingRequiredClientCapability,
-			"%s needs a person's approval (approve: %s), and this client can't ask: it declares no elicitation", name, rq.key.Approve).
-			WithData(map[string]any{"requiredCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}}}))
+	if rq.era != mcp.EraModern {
+		if rq.sess != nil && rq.sess.elicit && rq.stream != nil {
+			return nil, g.askSession(ctx, rq, c, name, class, member(*params, "arguments"))
+		}
+		return nil, cantAsk(rq, c, name, class)
+	}
+	if rm, _ := mcp.ReadMeta(*params); !elicitsForm(rm.ClientCapabilities) {
+		return nil, cantAsk(rq, c, name, class)
 	}
 	c.status, c.guard = 202, "approval: asked "+string(class)
 	return nil, result(map[string]any{"resultType": mcp.ResultInputRequired,
@@ -136,6 +138,14 @@ func (g *Gateway) approve(ctx context.Context, rq *req, c *call, name string, cl
 			"mode": "form", "message": approvalMessage(name, class, rq.key.Name, member(*params, "arguments")),
 			"requestedSchema": map[string]any{"type": "object", "properties": map[string]any{}}}}},
 		"requestState": g.approvals.seal(approvalState{Key: rq.key.Name, Tool: name, Args: digest})})
+}
+
+// cantAsk refuses a call that needs an approval the client can't give.
+func cantAsk(rq *req, c *call, name string, class config.AccessClass) *mcp.Message {
+	c.status, c.guard = 403, "approval: blocked "+string(class)
+	return mcp.NewError(nil, mcp.Errorf(mcp.CodeMissingRequiredClientCapability,
+		"%s needs a person's approval (approve: %s), and this client can't ask: it declares no elicitation", name, rq.key.Approve).
+		WithData(map[string]any{"requiredCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}}}))
 }
 
 // answered handles a call that carries one of PromptGate's states: the
@@ -195,7 +205,7 @@ func (g *Gateway) auditAnswer(ctx context.Context, rq *req, name string, class c
 	if action != "accept" {
 		act = "tool.declined"
 	}
-	_ = g.opts.Audit(ctx, audit.Entry{Actor: "mcp:" + rq.key.Name, Action: act, IP: rq.ip.String(),
+	_ = g.opts.Audit(context.WithoutCancel(ctx), audit.Entry{Actor: "mcp:" + rq.key.Name, Action: act, IP: rq.ip.String(),
 		Detail: name + " (" + string(class) + "), answer " + action})
 }
 

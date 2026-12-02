@@ -29,9 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is sealed to the key, the tool and its arguments, opens once and
   expires after 10 minutes; a server's own round trips after a yes keep
   it. Answers go into the audit trail (`tool.approved`,
-  `tool.declined`). Clients without elicitation, and for now the
-  session protocol versions, get such calls refused (`-32021`)
-  ([approvals](docs/agent-permissions.md#approvals)).
+  `tool.declined`). Agents in a 2025-06-18 or 2025-11-25 session are
+  asked on the call's event stream instead, and PromptGate waits up to
+  10 minutes for the answer. Clients without elicitation get such calls
+  refused (`-32021`) ([approvals](docs/agent-permissions.md#approvals)).
 
 ## [0.11.1] - 2026-12-02
 
