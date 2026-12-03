@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asked on the call's event stream instead, and PromptGate waits up to
   10 minutes for the answer. Clients without elicitation get such calls
   refused (`-32021`) ([approvals](docs/agent-permissions.md#approvals)).
+- Quality gate: `mcp-permissions` — a read-only key lists and reaches
+  only tools that read (a tool whose annotations claim read-only is
+  classified by the config), and calls held for approval reach the
+  server only after a yes: not unasked, not with a tampered state, not
+  twice for one yes, not for other arguments, not after a decline, in
+  both protocol eras; 35 stages ([quality gate](docs/quality-gate.md)).
 
 ## [0.11.1] - 2026-12-02
 

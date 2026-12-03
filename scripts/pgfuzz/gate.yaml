@@ -146,6 +146,13 @@ stages:
     token2: ${PG_TOKEN_MCP}
     expect: protocol
     min_recall: 1
+  - name: mcp-permissions
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    token2: ${PG_TOKEN_MCP_READ} # access: { "*": read }
+    token3: ${PG_TOKEN_MCP_APPROVE} # approve: delete
+    expect: permissions # write and delete never reach the server under read; deletes only after a yes, once
+    min_recall: 1
   - name: mcp-size
     kind: mcp
     target: ${PG_MCP_TARGET}

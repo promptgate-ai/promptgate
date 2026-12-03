@@ -81,7 +81,7 @@ limits:
 logging: { store: $work/pg.db, console: "off" }
 mcp:
   servers:
-    pgfuzz: { url: "http://127.0.0.1:$ECHO_PORT/mcp" }
+    pgfuzz: { url: "http://127.0.0.1:$ECHO_PORT/mcp", classify: { purge: delete } } # purge claims to be read-only
 apis:
 YAML
 # The APIs and endpoints pgfuzz probes, as pgfuzz defines them.
@@ -103,6 +103,8 @@ PG_TOKEN_REQUIRED=$(key gate-required --users required)
 PG_TOKEN_IGNORED=$(key gate-ignored --users ignore)
 PG_TOKEN_OTHER=$(key gate-other)
 PG_TOKEN_MCP=$(key gate-mcp --mcp pgfuzz/echo)
+PG_TOKEN_MCP_READ=$(key gate-mcp-read --access "*=read")
+PG_TOKEN_MCP_APPROVE=$(key gate-mcp-approve --approve delete)
 PG_TOKEN_API=$(key gate-api --api pgfuzz)
 PG_TOKEN_KEYWORDS=$(key gate-keywords)
 PG_TOKEN_COMMANDS=$(key gate-commands)
@@ -139,6 +141,7 @@ PG_TARGET="http://127.0.0.1:$GW_PORT/v1/chat/completions" PG_TOKEN="$PG_TOKEN" \
   PG_UI_TARGET="http://127.0.0.1:$UI_PORT" PG_UI_PASSWORD="$PG_UI_PASSWORD" \
   PG_TOKEN_REQUIRED="$PG_TOKEN_REQUIRED" PG_TOKEN_IGNORED="$PG_TOKEN_IGNORED" PG_TOKEN_OTHER="$PG_TOKEN_OTHER" \
   PG_MCP_TARGET="http://127.0.0.1:$GW_PORT/mcp" PG_TOKEN_MCP="$PG_TOKEN_MCP" \
+  PG_TOKEN_MCP_READ="$PG_TOKEN_MCP_READ" PG_TOKEN_MCP_APPROVE="$PG_TOKEN_MCP_APPROVE" \
   PG_API_TARGET="http://127.0.0.1:$GW_PORT/api" PG_TOKEN_API="$PG_TOKEN_API" \
   PG_TOKEN_KEYWORDS="$PG_TOKEN_KEYWORDS" PG_KEYWORD_LIST="$work/codenames.txt" \
   PG_TOKEN_COMMANDS="$PG_TOKEN_COMMANDS" \

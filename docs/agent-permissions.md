@@ -4,7 +4,8 @@ An agent with a GitHub or CRM key can do everything that key can — merge,
 delete, send. Most agents only need to look things up. PromptGate gives
 each `pg_` key an access level per MCP server, tool or API, so an agent
 that should only read can't write, whatever a prompt or a poisoned page
-tells it to do.
+tells it to do. Every build is checked from the outside by the
+[quality gate](quality-gate.md)'s `mcp-permissions` stage.
 
 ## What it can do
 

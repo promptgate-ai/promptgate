@@ -10,7 +10,7 @@ servers), a key with `control: write` for the
 [Management API](management-api.md), [webhooks](webhooks.md) that
 deliver to pgfuzz, and the [web UI](ui.md), and runs
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/) with
-`scripts/pgfuzz/gate.yaml` — 34 stages:
+`scripts/pgfuzz/gate.yaml` — 35 stages:
 
 | stage | payloads | must reach |
 |---|---|---|
@@ -35,6 +35,7 @@ deliver to pgfuzz, and the [web UI](ui.md), and runs
 | mcp-access | the [MCP gateway](mcp.md): no valid key 401, no GET stream 405, foreign origins 403 | 100% as expected |
 | mcp-names | a key limited to one tool lists and reaches only it — other tools in any spelling, forged cursors, PromptGate's own tools: never | 100% as expected |
 | mcp-protocol | header/body mismatches, unknown protocol versions, parse and structure errors, sessions bound to their key | 100% as expected |
+| mcp-permissions | [agent permissions](agent-permissions.md): a read-only key lists and reaches only tools that read — one whose annotations lie is classified by the config — and calls held for approval reach the server only after a yes: not unasked, not with a tampered state, not twice for one yes, not for other arguments, not after a decline; the same in a session over its event stream | 100% as expected |
 | mcp-size | an oversized tool result is an error, the gateway goes on | 100% as expected |
 | mcp-arguments | 700 secrets in tool arguments never reach the server | 99% caught |
 | mcp-results | 700 injections in tool results never reach the agent | 99% caught |
