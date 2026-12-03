@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-03
+
+PromptGate reads PDFs itself now, and says what it is made of. The own
+PDF reader replaces a library that didn't bound what it inflated — a
+762 KB file could make it allocate gigabytes and keep reading past the
+timeout — and reads more of what real files contain. Every release
+comes with a signed software bill of materials. Nothing changes on the
+request path ([release run](bench/results/2026-12-03-go-v0.12.2-release.md)).
+
 ### Changed
 
 - PDFs are read by PromptGate's own reader instead of
@@ -34,42 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new dependency's license isn't recognised
   ([direct download](docs/install.md#direct-download)).
 
-## [0.12.1] - 2026-12-03
-
-Fewer tokens for agents with many tools, and OAuth connections that
-survive two processes. With `mcp.tool_search`, agents list two tools —
-find and call — instead of hundreds of definitions in every prompt,
-and every check of a direct call still applies. The gateway and a CLI
-command no longer renew one OAuth connection at the same time, which
-made providers that rotate refresh tokens end it. On the request path
-v0.12.1 measures like v0.12.0
-([release run](bench/results/2026-12-03-go-v0.12.1-release.md)).
-
-### Added
-
-- Tool search: with `mcp.tool_search: on` (or `auto`, above 40 tools)
-  agents list two tools instead of every tool —
-  `promptgate__find_tools` finds the tools the key may use by name and
-  description, `promptgate__call_tool` calls one through every check a
-  direct call meets (allowlists, access levels, approvals, guardrails,
-  limits). Ten servers of twenty tools: 27,961 bytes of definitions in
-  every prompt become 813 ([tool search](docs/mcp.md#tool-search)).
-
-### Fixed
-
-- OAuth: the gateway and a CLI command (`oauth refresh`, `apis call`,
-  `mcp call`) could renew the same connection at once and use one
-  refresh token twice — which providers that rotate refresh tokens
-  treat as theft, revoking the connection. A renewal now takes a lease
-  in the request log (schema v20); a process that finds one waits for
-  the other's token, and a refused refresh token whose connection
-  another process renewed meanwhile takes that token instead of asking
-  for a reconnect. A renewed token that can't be stored is tried again
-  ([tokens over time](docs/oauth.md#tokens-over-time)).
-
 ## Earlier releases
 
-- [0.12.x](docs/changelog/0.12.md) — agent permissions: read, write or full per MCP server, tool and API; approvals through MCP elicitation
+- [0.12.x](docs/changelog/0.12.md) — agent permissions: read, write or full per MCP server, tool and API; approvals through MCP elicitation; 0.12.1 tool search, OAuth renewal across processes
 - [0.11.x](docs/changelog/0.11.md) — injections hidden in what an agent reads: tag characters, indirect kinds, masks per role, `prompt_injection_contextual`; 0.11.1 PDF and Office files masked as text, HashJack
 - [0.10.x](docs/changelog/0.10.md) — the Management API, OpenTelemetry, encrypted request content, the `commands` guard, `model check`
 - [0.9.x](docs/changelog/0.9.md) — operations: audit chain, webhooks, first-run wizard, guardrail lists; 0.9.1–0.9.2 a shorter first start, pause and resume, Kimi
@@ -82,7 +58,8 @@ v0.12.1 measures like v0.12.0
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/promptgate-ai/promptgate/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/promptgate-ai/promptgate/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/promptgate-ai/promptgate/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/promptgate-ai/promptgate/compare/v0.11.0...v0.11.1
