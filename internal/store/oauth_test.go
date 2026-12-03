@@ -83,3 +83,39 @@ func TestOAuthPending(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuthLease(t *testing.T) {
+	st, err := OpenOAuth(filepath.Join(t.TempDir(), "log.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx, now := t.Context(), time.Now()
+	soon := now.Add(30 * time.Second)
+	for _, c := range []struct {
+		holder string
+		at     time.Time
+		want   bool
+	}{
+		{"gateway", now, true},
+		{"cli", now, false},                  // the gateway holds it
+		{"gateway", now, true},               // its own again
+		{"cli", soon.Add(time.Second), true}, // run out
+		{"gateway", soon.Add(time.Second), false},
+	} {
+		got, err := st.LeaseToken(ctx, "github", c.holder, c.at.Add(30*time.Second), c.at)
+		if err != nil || got != c.want {
+			t.Errorf("%s at %v: %v %v", c.holder, c.at.Sub(now), got, err)
+		}
+	}
+	if err := st.ReleaseToken(ctx, "github", "gateway"); err != nil { // not its lease: nothing happens
+		t.Fatal(err)
+	}
+	if got, _ := st.LeaseToken(ctx, "github", "gateway", soon.Add(2*time.Second), soon.Add(time.Second)); got {
+		t.Error("released another's lease")
+	}
+	_ = st.ReleaseToken(ctx, "github", "cli")
+	if got, _ := st.LeaseToken(ctx, "github", "gateway", soon, now); !got {
+		t.Error("a released lease is free")
+	}
+}

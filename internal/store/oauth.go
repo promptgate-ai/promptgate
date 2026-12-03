@@ -128,6 +128,26 @@ func (s *OAuthStore) MarkToken(ctx context.Context, connection, state, errText s
 	return nil
 }
 
+// LeaseToken lets holder renew a connection's token until the given
+// time; false when another holder's lease hasn't run out.
+func (s *OAuthStore) LeaseToken(ctx context.Context, connection, holder string, until, now time.Time) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO oauth_leases (connection, holder, until) VALUES (?, ?, ?)
+		ON CONFLICT (connection) DO UPDATE SET holder = excluded.holder, until = excluded.until
+		WHERE oauth_leases.until < ? OR oauth_leases.holder = excluded.holder`,
+		connection, holder, until.UnixMilli(), now.UnixMilli())
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// ReleaseToken ends holder's lease on a connection.
+func (s *OAuthStore) ReleaseToken(ctx context.Context, connection, holder string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM oauth_leases WHERE connection = ? AND holder = ?`, connection, holder)
+	return err
+}
+
 // DeleteToken forgets a connection's token; unknown ones are fine.
 func (s *OAuthStore) DeleteToken(ctx context.Context, connection string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM oauth_tokens WHERE connection = ?`, connection)

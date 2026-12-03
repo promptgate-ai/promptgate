@@ -156,13 +156,13 @@ func (m *Manager) refresh(ctx context.Context, name string, c config.OAuthConnec
 	}
 	tr, err := m.post(ctx, c, c.RefreshURL, form)
 	if invalidGrant(err) {
-		return m.reconnect(ctx, name, err.Error())
+		return m.refused(ctx, name, row, err)
 	}
 	if err != nil {
 		return Token{}, fmt.Errorf("OAuth connection %q: refresh: %w", name, err)
 	}
 	m.o.Log.Info("oauth token refreshed", "connection", name)
-	return m.save(ctx, name, tr, row.Refresh)
+	return m.saveRefreshed(ctx, name, tr, row.Refresh)
 }
 
 // clientCredentials fetches a token for the client itself.
@@ -197,14 +197,16 @@ func (m *Manager) Refresh(ctx context.Context, name string) error {
 		_, err = m.clientCredentials(ctx, name, c)
 		return err
 	}
-	row, err := m.o.Store.Token(ctx, name)
-	if errors.Is(err, store.ErrNoToken) {
-		return fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
-	}
-	if err != nil {
-		return err
-	}
-	_, err = m.refresh(ctx, name, c, row)
+	_, err = m.leased(ctx, name, true, func() (Token, error) {
+		row, err := m.o.Store.Token(ctx, name)
+		if errors.Is(err, store.ErrNoToken) {
+			return Token{}, fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
+		}
+		if err != nil {
+			return Token{}, err
+		}
+		return m.refresh(ctx, name, c, row)
+	})
 	return err
 }
 

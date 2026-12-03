@@ -139,13 +139,18 @@ registration need a named connection with your own OAuth app and
 
 - **Renewal:** a token is renewed a minute before it expires, by the
   first request that needs it — concurrent requests wait for that one
-  renewal instead of each refreshing (providers that rotate refresh
-  tokens would void all but one). A token without an expiry is used
-  until an upstream answers 401; then it is renewed once.
+  renewal instead of each refreshing. That holds across processes too:
+  the gateway and a CLI command (`oauth refresh`, `apis call`, `mcp
+  call`) take a lease in the request log before they renew, and one
+  that finds a lease waits for the other's token. A refresh token is
+  never used twice — providers that rotate them treat a second use as
+  theft and end the connection. A token without an expiry is used until
+  an upstream answers 401; then it is renewed once.
 - **Reconnect:** when the provider refuses the refresh token
-  (`invalid_grant`, a revoked app) or the token can't be decrypted (the
-  secret key changed), the connection shows as *needs reconnect* with
-  the reason, and requests that need it fail with a clear error until
+  (`invalid_grant`, a revoked app) — unless another process renewed it
+  meanwhile, whose token is then used — or the token can't be decrypted
+  (the secret key changed), the connection shows as *needs reconnect*
+  with the reason, and requests that need it fail with a clear error until
   someone runs `connect` again.
 - **Disconnect:** `promptgate oauth disconnect <name>` revokes the
   refresh and access token where the provider supports RFC 7009

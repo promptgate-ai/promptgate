@@ -26,6 +26,8 @@ type env struct {
 	m   *Manager
 	as  *oauthtest.Server
 	st  *store.OAuthStore
+	box *secretbox.Box
+	cfg *config.Config
 	now time.Time
 	mu  sync.Mutex
 }
@@ -59,7 +61,7 @@ func newEnv(t *testing.T, mutate ...func(*oauthtest.Server, *config.OAuthConnect
 	}
 	t.Cleanup(func() { st.Close() })
 	box, _ := secretbox.Load(t.TempDir(), func(string) string { return "" })
-	e := &env{as: as, st: st, now: time.Now()}
+	e := &env{as: as, st: st, box: box, cfg: cfg, now: time.Now()}
 	e.m = New(Options{Config: func() *config.Config { return cfg }, Store: st, Box: box, Now: e.clock})
 	return e
 }

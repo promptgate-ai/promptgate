@@ -124,4 +124,13 @@ var gatewayMigrations = []string{
 	// only those, not the whole log.
 	`CREATE INDEX requests_plain ON requests (id)
 		WHERE sealed = 0 AND (request_body IS NOT NULL OR response_body IS NOT NULL);`,
+
+	// v20: one renewal of an OAuth token at a time across processes (the
+	// gateway and a CLI command): a refresh token used twice can make a
+	// provider that rotates them revoke the connection.
+	`CREATE TABLE oauth_leases (
+		connection TEXT    PRIMARY KEY,
+		holder     TEXT    NOT NULL,
+		until      INTEGER NOT NULL                -- unix ms
+	) WITHOUT ROWID;`,
 }

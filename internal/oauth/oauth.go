@@ -11,6 +11,7 @@ package oauth
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -62,6 +63,7 @@ type Manager struct {
 	stale   map[string]string // connection → access token a 401 rejected
 	boxOnce sync.Once
 	boxErr  error
+	holder  string // this process, for leases other processes respect
 }
 
 // box returns the secret box, opening it on first use.
@@ -85,7 +87,8 @@ func New(o Options) *Manager {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	return &Manager{o: o, locks: map[string]*sync.Mutex{}, clients: map[string]*http.Client{}, stale: map[string]string{}}
+	return &Manager{o: o, locks: map[string]*sync.Mutex{}, clients: map[string]*http.Client{}, stale: map[string]string{},
+		holder: rand.Text()}
 }
 
 // Token is what goes upstream.
@@ -126,16 +129,19 @@ func (m *Manager) Token(ctx context.Context, name string) (Token, error) {
 	if t, ok, err := m.current(ctx, name); err != nil || ok {
 		return t, err
 	}
-	row, err := m.o.Store.Token(ctx, name)
-	switch {
-	case c.Grant == config.GrantClientCredentials:
+	if c.Grant == config.GrantClientCredentials {
 		return m.clientCredentials(ctx, name, c)
-	case errors.Is(err, store.ErrNoToken) || (err == nil && len(row.Access) == 0):
-		return Token{}, fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
-	case err != nil:
-		return Token{}, err
 	}
-	return m.refresh(ctx, name, c, row)
+	return m.leased(ctx, name, false, func() (Token, error) {
+		row, err := m.o.Store.Token(ctx, name)
+		switch {
+		case errors.Is(err, store.ErrNoToken) || (err == nil && len(row.Access) == 0):
+			return Token{}, fmt.Errorf("OAuth connection %q is %w", name, ErrNotConnected)
+		case err != nil:
+			return Token{}, err
+		}
+		return m.refresh(ctx, name, c, row)
+	})
 }
 
 // current returns the stored token when it is still good.

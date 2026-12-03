@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   limits). Ten servers of twenty tools: 27,961 bytes of definitions in
   every prompt become 813 ([tool search](docs/mcp.md#tool-search)).
 
+### Fixed
+
+- OAuth: the gateway and a CLI command (`oauth refresh`, `apis call`,
+  `mcp call`) could renew the same connection at once and use one
+  refresh token twice — which providers that rotate refresh tokens
+  treat as theft, revoking the connection. A renewal now takes a lease
+  in the request log (schema v20); a process that finds one waits for
+  the other's token, and a refused refresh token whose connection
+  another process renewed meanwhile takes that token instead of asking
+  for a reconnect. A renewed token that can't be stored is tried again
+  ([tokens over time](docs/oauth.md#tokens-over-time)).
+
 ## [0.12.0] - 2026-12-03
 
 What an agent may do, not only what it may reach. A key's access level

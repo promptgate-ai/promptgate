@@ -33,8 +33,12 @@ type Server struct {
 	// Rotate issues a new refresh token on every refresh and voids the
 	// old one.
 	Rotate bool
+	// RevokeOnReuse treats a rotated-out refresh token used again as
+	// theft: every token issued is revoked, as strict providers do.
+	RevokeOnReuse bool
 
 	mu       sync.Mutex
+	spent    map[string]bool  // rotated-out refresh tokens
 	codes    map[string]grant // code → what it was issued for
 	refresh  map[string]bool  // valid refresh tokens
 	access   map[string]bool  // valid access tokens
@@ -52,7 +56,7 @@ type grant struct{ redirect, challenge string }
 // New starts a server for one client.
 func New() *Server {
 	s := &Server{ClientID: "client-1", ClientSecret: "s3cret/+&", TTL: time.Hour,
-		codes: map[string]grant{}, refresh: map[string]bool{}, access: map[string]bool{}, Counts: map[string]int{}, public: map[string]bool{}}
+		codes: map[string]grant{}, refresh: map[string]bool{}, spent: map[string]bool{}, access: map[string]bool{}, Counts: map[string]int{}, public: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /authorize", s.authorize)
 	mux.HandleFunc("POST /token", s.token)
@@ -139,11 +143,16 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	case "refresh_token":
 		rt := r.PostForm.Get("refresh_token")
 		if !s.refresh[rt] {
+			if s.RevokeOnReuse && s.spent[rt] {
+				clear(s.refresh)
+				clear(s.access)
+			}
 			fail(w, http.StatusBadRequest, "invalid_grant")
 			return
 		}
 		if s.Rotate {
 			delete(s.refresh, rt)
+			s.spent[rt] = true
 		}
 		s.issue(w, s.Rotate)
 	case "client_credentials":
