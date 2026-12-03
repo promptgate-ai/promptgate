@@ -34,7 +34,18 @@ type MCP struct {
 	// Endpoints serves the AI Gateway endpoints as tools named
 	// endpoint<separator><slug>; on unless false.
 	Endpoints *bool `yaml:"endpoints,omitempty"`
+	// ToolSearch offers agents two tools — find and call — instead of
+	// every tool: off (default), on, or auto (above ToolSearchAuto tools).
+	ToolSearch string `yaml:"tool_search,omitempty"`
 }
+
+// Tool search modes, and the list size from which auto searches.
+const (
+	ToolSearchOff  = "off"
+	ToolSearchOn   = "on"
+	ToolSearchAuto = "auto"
+	ToolSearchMin  = 40
+)
 
 // MCPEndpoints is the name endpoint tools appear under, like a server;
 // no server may take it.
@@ -42,31 +53,6 @@ const MCPEndpoints = "endpoint"
 
 // MCPControl is where PromptGate's own tools appear, like a server.
 const MCPControl = "promptgate"
-
-// ControlLevel is what a key may do with PromptGate's own tools.
-type ControlLevel string
-
-// Control levels; "" is none.
-const (
-	ControlNone  ControlLevel = "none"
-	ControlRead  ControlLevel = "read"
-	ControlWrite ControlLevel = "write"
-)
-
-// Validate reports a level other than none, read, write or unset.
-func (l ControlLevel) Validate() error {
-	switch l {
-	case "", ControlNone, ControlRead, ControlWrite:
-		return nil
-	}
-	return fmt.Errorf("%q is not one of none, read, write", l)
-}
-
-// Reads reports whether the level allows the read tools.
-func (l ControlLevel) Reads() bool { return l == ControlRead || l == ControlWrite }
-
-// Writes reports whether the level allows the write tools.
-func (l ControlLevel) Writes() bool { return l == ControlWrite }
 
 // EndpointTools reports whether endpoints are served as tools.
 func (m MCP) EndpointTools() bool { return m.Endpoints == nil || *m.Endpoints }
@@ -172,6 +158,11 @@ func (c *Config) validateMCP() []error {
 	}
 	if m.ListTTL < 0 || m.MaxResultBytes < 0 {
 		add("mcp.list_ttl, mcp.max_result_bytes: must not be negative")
+	}
+	switch m.ToolSearch {
+	case "", ToolSearchOff, ToolSearchOn, ToolSearchAuto:
+	default:
+		add("mcp.tool_search: %q is not one of off, on, auto", m.ToolSearch)
 	}
 	for _, name := range sortedKeys(m.Servers) {
 		where := "mcp.servers." + name

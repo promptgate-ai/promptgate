@@ -31,6 +31,13 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 	switch {
 	case ok && server == config.MCPEndpoints:
 		return g.callEndpoint(ctx, rq, c, p.Name, tool, p.Arguments)
+	case ok && server == config.MCPControl && (tool == findTools || tool == callTool) && rq.snap.Config.MCP.ToolSearch != "" &&
+		rq.snap.Config.MCP.ToolSearch != config.ToolSearchOff:
+		if tool == findTools {
+			c.server, c.name = config.MCPControl, tool
+			return g.findTools(ctx, rq, c, p.Arguments)
+		}
+		return g.callFound(ctx, rq, c, m, p.Arguments)
 	case ok && server == config.MCPControl:
 		return g.callControl(ctx, rq, c, p.Name, tool, p.Arguments)
 	}

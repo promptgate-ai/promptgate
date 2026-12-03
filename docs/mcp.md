@@ -25,6 +25,7 @@ Tools are renamed `<server>__<tool>` — `github__create_issue`,
 | tool allowlists | per server `tools.allow` / `deny`; per key, servers or single tools | [below](#keys-limits-and-guardrails) |
 | read, write, delete | per key and server or tool: an agent that should only read sees and calls only the read tools | [agent permissions](agent-permissions.md) |
 | approvals | `approve: delete`: tool calls that delete wait until the agent's user says yes in their client | [approvals](agent-permissions.md#approvals) |
+| tool search | `mcp.tool_search`: two tools — find and call — instead of hundreds of definitions in every prompt | [below](#tool-search) |
 | limits | per server or per tool, shared by every key — protects the server | [below](#keys-limits-and-guardrails) |
 | guardrails in both directions | tool arguments, results, prompts, resources — and tool definitions ("tool poisoning") | [below](#guardrails) |
 | OAuth | tokens for remote servers, renewed by PromptGate, also discovered from the server (`oauth: auto`) | [OAuth](oauth.md) |
@@ -125,6 +126,29 @@ What agents get:
   and opens a new one, as the protocol intends.
 - Browsers: a request with an `Origin` header must come from the
   gateway's own host or a page on this machine (DNS rebinding).
+
+## Tool search
+
+Every tool definition the agent lists goes into every prompt. Ten
+servers are easily hundreds of tools and tens of thousands of tokens —
+paid on each turn, and some agents refuse more than a few dozen tools.
+With `mcp.tool_search`, agents list two tools instead:
+
+| tool | does |
+|---|---|
+| `promptgate__find_tools` | `{query, limit}` — the tools the key may use that match best by name and description (default 8, at most 25), with their input schemas |
+| `promptgate__call_tool` | `{name, arguments}` — calls the tool it names, exactly as a direct call: allowlists, [access levels and approvals](agent-permissions.md), guardrails, limits, log rows under the tool's own name |
+
+| `mcp.tool_search` | lists |
+|---|---|
+| `off` (default) | every tool |
+| `on` | the two search tools |
+| `auto` | the two search tools when the key may use more than 40 tools, else every tool |
+
+Ten servers of twenty small tools list 27,961 bytes of definitions;
+with `tool_search: on`, 813, and a search returns about 1 KB. Searching
+runs in PromptGate over the cached lists, without a model and without
+calling a server. Tools the key may not use are never found.
 
 ## Keys, limits and guardrails
 

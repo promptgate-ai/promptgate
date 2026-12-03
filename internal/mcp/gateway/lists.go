@@ -33,6 +33,33 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 	if p.Cursor != "" {
 		return fail(mcp.CodeInvalidParams, "invalid params: unknown cursor")
 	}
+	items, down := g.merged(ctx, rq, c, k)
+	if k == servers.Tools && g.searching(rq, len(items)) {
+		items = searchTools(rq.snap.Config.MCP.Separator)
+	}
+	// Written out directly: the items are valid JSON already, and a
+	// merged list holds hundreds of them.
+	var b bytes.Buffer
+	b.WriteString(`{"` + k.Field + `":[`)
+	for i, it := range items {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.Write(it)
+	}
+	b.WriteByte(']')
+	if down != nil {
+		meta, _ := json.Marshal(map[string]any{metaUnavailable: down})
+		b.WriteString(`,"_meta":`)
+		b.Write(meta)
+	}
+	b.WriteByte('}')
+	return result(jsontext.Value(b.Bytes()))
+}
+
+// merged is what the key may see of every server's list, endpoint and
+// PromptGate's own tools included, and the servers that failed.
+func (g *Gateway) merged(ctx context.Context, rq *req, c *call, k servers.Kind) ([]jsontext.Value, []string) {
 	all := g.opts.Servers.All()
 	g.lists.prune(all)
 	parts := make([][]jsontext.Value, len(all))
@@ -65,24 +92,7 @@ func (g *Gateway) list(ctx context.Context, rq *req, c *call, m *mcp.Message, k 
 		items = append(items, g.endpointTools(rq)...)
 		items = append(items, g.controlTools(rq)...)
 	}
-	// Written out directly: the items are valid JSON already, and a
-	// merged list holds hundreds of them.
-	var b bytes.Buffer
-	b.WriteString(`{"` + k.Field + `":[`)
-	for i, it := range items {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.Write(it)
-	}
-	b.WriteByte(']')
-	if down != nil {
-		meta, _ := json.Marshal(map[string]any{metaUnavailable: down})
-		b.WriteString(`,"_meta":`)
-		b.Write(meta)
-	}
-	b.WriteByte('}')
-	return result(jsontext.Value(b.Bytes()))
+	return items, down
 }
 
 // serverList is one server's part of a merged list, renamed for agents.

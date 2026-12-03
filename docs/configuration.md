@@ -46,6 +46,7 @@ setting (`config set limits.providers.openai 50/s`) without opening it. Unknown 
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents reach the [MCP gateway](mcp.md); restart to apply |
 | `mcp.servers.<name>` | — | MCP servers behind the gateway: remote (`url`, `headers`, `oauth`) or a local program (`command`, `args`, `env`, `dir`, `start`, `idle_stop`), `timeout`, `tools.allow`/`deny`, `disabled` — see [MCP gateway](mcp.md) |
 | `mcp.separator` / `mcp.list_ttl` / `mcp.max_result_bytes` | `__` / `5m` / 4 MiB | tool names `<server>__<tool>`, list cache, largest message from a server or an agent |
+| `mcp.tool_search` | `off` | `on`, `auto`: agents list two tools, find and call, instead of every tool ([tool search](mcp.md#tool-search)) |
 | `mcp.endpoints` | `true` | serve the AI Gateway endpoints as MCP tools `endpoint__<slug>` — see [endpoint tools](mcp-endpoints.md) |
 | `surfaces.api_gateway.mount` | `/api` | where the [API Gateway](api-gateway.md) serves `<mount>/<api>/<path>`; restart to apply |
 | `surfaces.management.mount` | `/control` | where the [Management API](management-api.md) answers (`<mount>/v1/…`); restart to apply |

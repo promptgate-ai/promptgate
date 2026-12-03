@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tool search: with `mcp.tool_search: on` (or `auto`, above 40 tools)
+  agents list two tools instead of every tool —
+  `promptgate__find_tools` finds the tools the key may use by name and
+  description, `promptgate__call_tool` calls one through every check a
+  direct call meets (allowlists, access levels, approvals, guardrails,
+  limits). Ten servers of twenty tools: 27,961 bytes of definitions in
+  every prompt become 813 ([tool search](docs/mcp.md#tool-search)).
+
 ## [0.12.0] - 2026-12-03
 
 What an agent may do, not only what it may reach. A key's access level

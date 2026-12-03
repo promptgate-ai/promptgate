@@ -183,3 +183,28 @@ func (a AccessClass) Needs(c AccessClass) bool {
 	}
 	return false
 }
+
+// ControlLevel is what a key may do with PromptGate's own tools.
+type ControlLevel string
+
+// Control levels; "" is none.
+const (
+	ControlNone  ControlLevel = "none"
+	ControlRead  ControlLevel = "read"
+	ControlWrite ControlLevel = "write"
+)
+
+// Validate reports a level other than none, read, write or unset.
+func (l ControlLevel) Validate() error {
+	switch l {
+	case "", ControlNone, ControlRead, ControlWrite:
+		return nil
+	}
+	return fmt.Errorf("%q is not one of none, read, write", l)
+}
+
+// Reads reports whether the level allows the read tools.
+func (l ControlLevel) Reads() bool { return l == ControlRead || l == ControlWrite }
+
+// Writes reports whether the level allows the write tools.
+func (l ControlLevel) Writes() bool { return l == ControlWrite }

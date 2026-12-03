@@ -32,6 +32,7 @@ Settings for all servers:
 |---|---|---|
 | `mcp.separator` | `__` | joins server and tool names |
 | `mcp.list_ttl` | `5m` | how long tool, prompt and resource lists are cached; a server's own shorter time wins |
+| `mcp.tool_search` | `off` | `on` or `auto` (above 40 tools): agents list a find and a call tool instead of every tool — [tool search](mcp.md#tool-search) |
 | `mcp.max_result_bytes` | `4194304` (4 MiB) | largest message accepted from a server or an agent |
 | `surfaces.mcp_gateway.mount` | `/mcp` | where agents connect |
 

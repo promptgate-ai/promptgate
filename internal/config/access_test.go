@@ -73,3 +73,14 @@ func TestValidateAccess(t *testing.T) {
 		t.Errorf("valid: %v", err)
 	}
 }
+
+func TestValidateToolSearch(t *testing.T) {
+	for mode, ok := range map[string]bool{"": true, "off": true, "on": true, "auto": true, "sometimes": false} {
+		cfg := Default()
+		cfg.MCP.ToolSearch = mode
+		err := cfg.Validate()
+		if bad := err != nil && strings.Contains(err.Error(), "mcp.tool_search"); bad == ok {
+			t.Errorf("%q: %v", mode, err)
+		}
+	}
+}
