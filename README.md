@@ -171,8 +171,6 @@ and in every binary (`promptgate licenses`):
   detection rules, converted by `tools/gensecrets`
 - [LiteLLM](https://github.com/BerriAI/litellm) (MIT) — model prices,
   converted by `tools/genpricing`
-- [ledongthuc/pdf](https://github.com/ledongthuc/pdf) (BSD-3-Clause) — PDF
-  text extraction for attachment inspection
 
 Guardrail recall and false positives are measured with
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/), PromptGate's recall

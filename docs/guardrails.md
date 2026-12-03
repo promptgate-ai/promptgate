@@ -274,11 +274,11 @@ headed `[PromptGate: this PDF file was replaced by its text …]`; logged
 `attachments: logged rewritten_pdf`) — without the file's images and
 layout. `masked: block` refuses such requests instead.
 
-Reading runs in-process with limits: archives may unpack to 64 MB,
-text is capped at 4 MB, PDFs at 2,000 pages and 5 s, and PDF parsing
-runs isolated so a malformed file can't take the gateway down. A
-10-page PDF takes about 0.7 ms, a 10-page docx 0.2 ms. Images are not
-OCR'd; a vision-model check may follow.
+Reading runs in-process with limits: archives and PDFs may unpack to
+64 MB (a PDF stream to 16 MB), text is capped at 4 MB, PDFs at 2,000
+pages and 5 s, checked inside PromptGate's own PDF reader — a file built
+to inflate or keep it busy stops within milliseconds. A 10-page PDF or
+docx takes about 0.1 ms. Images are not OCR'd.
 
 Files uploaded beforehand through a provider's Files API arrive as a
 `file_id` only — their content never passes PromptGate: unreadable.

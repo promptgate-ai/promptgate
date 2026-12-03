@@ -4,91 +4,56 @@
 package extract
 
 import (
-	"bytes"
+	"context"
 	"errors"
 	"runtime"
 	"strings"
-	"time"
 
-	"github.com/ledongthuc/pdf"
+	"github.com/promptgate-ai/promptgate/internal/guard/extract/pdfread"
 )
 
 // ErrTimeout means extraction took longer than Limits.Timeout.
 var ErrTimeout = errors.New("attachment took too long to read")
 
 // pdfSlots bounds concurrent PDF extractions, so crafted files that
-// keep a parser busy can't pile up beyond the CPUs.
+// keep the reader busy can't pile up beyond the CPUs.
 var pdfSlots = make(chan struct{}, runtime.GOMAXPROCS(0))
 
-// pdf extracts the text layer page by page within the limits. Scanned
+// pdf extracts the text layer of every page within the limits. Scanned
 // PDFs have none and encrypted ones can't be read: both are
-// ErrUnreadable. The parser is third-party code fed untrusted input: it
-// runs on its own goroutine under a deadline, and a panic is reported
-// as unreadable rather than taking the gateway down.
+// ErrUnreadable, as is a file that hits a limit (a stream that inflates
+// past MaxUnpacked). The reader checks the deadline inside its loops,
+// so a slot is free again within milliseconds of it; a panic counts as
+// unreadable rather than taking the gateway down.
 func (l Limits) pdf(b []byte) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), l.Timeout)
+	defer cancel()
 	select {
 	case pdfSlots <- struct{}{}:
-	case <-time.After(l.Timeout):
+	case <-ctx.Done():
 		return "", ErrTimeout
 	}
-	type result struct {
-		text string
-		err  error
-	}
-	done := make(chan result, 1)
-	deadline := time.Now().Add(l.Timeout)
-	go func() {
-		defer func() { <-pdfSlots }()
-		defer func() {
-			if recover() != nil {
-				done <- result{"", ErrUnreadable}
-			}
-		}()
-		s, err := l.pdfPages(b, deadline)
-		done <- result{s, err}
-	}()
-	select {
-	case r := <-done:
-		return r.text, r.err
-	case <-time.After(time.Until(deadline)):
-		return "", ErrTimeout // the goroutine stops at its next page
-	}
+	defer func() { <-pdfSlots }()
+	return l.pdfText(ctx, b)
 }
 
-func (l Limits) pdfPages(b []byte, deadline time.Time) (string, error) {
-	r, err := pdf.NewReader(bytes.NewReader(b), int64(len(b)))
-	if err != nil {
+func (l Limits) pdfText(ctx context.Context, b []byte) (text string, err error) {
+	defer func() {
+		if recover() != nil {
+			text, err = "", ErrUnreadable
+		}
+	}()
+	lim := pdfread.DefaultLimits
+	lim.MaxPages, lim.MaxText = l.MaxPages, l.MaxText
+	lim.Total, lim.Stream = int(l.MaxUnpacked), min(lim.Stream, int(l.MaxUnpacked))
+	s, err := pdfread.Text(ctx, b, lim)
+	switch {
+	case ctx.Err() != nil:
+		return "", ErrTimeout
+	case err != nil:
 		return "", ErrUnreadable
-	}
-	pages := r.NumPage()
-	if pages > l.MaxPages {
-		pages = l.MaxPages
-	}
-	var out strings.Builder
-	fonts := map[string]*pdf.Font{}
-	for i := 1; i <= pages && out.Len() < l.MaxText; i++ {
-		if time.Now().After(deadline) {
-			return "", ErrTimeout
-		}
-		p := r.Page(i)
-		if p.V.IsNull() {
-			continue
-		}
-		for _, name := range p.Fonts() { // parse each font's charmap once
-			if _, ok := fonts[name]; !ok {
-				font := p.Font(name)
-				fonts[name] = &font
-			}
-		}
-		text, err := p.GetPlainText(fonts)
-		if err != nil {
-			return "", ErrUnreadable
-		}
-		out.WriteString(text)
-		out.WriteByte('\n')
-	}
-	if strings.TrimSpace(out.String()) == "" {
+	case strings.TrimSpace(s) == "":
 		return "", ErrUnreadable // scanned: the pages are images
 	}
-	return out.String(), nil
+	return s, nil
 }

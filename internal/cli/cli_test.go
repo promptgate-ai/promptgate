@@ -188,7 +188,7 @@ func TestNewApp(t *testing.T) {
 
 func TestLicenses(t *testing.T) {
 	h := newHarness(t, nil)
-	if code := h.run("licenses"); code != 0 || !strings.Contains(h.out.String(), "gitleaks") || !strings.Contains(h.out.String(), "github.com/ledongthuc/pdf") {
+	if code := h.run("licenses"); code != 0 || !strings.Contains(h.out.String(), "gitleaks") || !strings.Contains(h.out.String(), "modernc.org/sqlite") {
 		t.Errorf("licenses: %d %.200s", code, h.out)
 	}
 }

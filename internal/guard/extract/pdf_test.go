@@ -4,6 +4,7 @@
 package extract
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -15,9 +16,11 @@ import (
 // in milliseconds, and a tiny PDF parses within one tick.
 func TestPDFTimeout(t *testing.T) {
 	l := Limits{MaxText: 1 << 20, MaxUnpacked: 1 << 20, MaxPages: 100, Timeout: 20 * time.Millisecond}
-	// A deadline already passed stops before the next page.
-	if _, err := l.pdfPages(extracttest.MakePDF("x"), time.Now().Add(-time.Second)); !errors.Is(err, ErrTimeout) {
-		t.Errorf("page deadline: %v", err)
+	// A deadline already passed stops the reader.
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	if _, err := l.pdfText(ctx, extracttest.MakePDF("x")); !errors.Is(err, ErrTimeout) {
+		t.Errorf("deadline: %v", err)
 	}
 	// With every parser slot taken, a request gives up after Timeout.
 	for range cap(pdfSlots) {

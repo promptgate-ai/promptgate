@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PDFs are read by PromptGate's own reader instead of
+  `github.com/ledongthuc/pdf`: one dependency fewer, and the limits are
+  checked inside the reader. A PDF whose streams inflate past 16 MB (64
+  MB per file) is refused at once — before, a 762 KB file that inflated
+  to 512 MB made the library allocate 2.6 GB and keep reading past the
+  5-second timeout, holding one of the PDF slots. The reader also reads
+  what the library couldn't: words it glued together (LaTeX, Word),
+  files with broken cross-reference tables, LZW streams, PDFs with
+  object streams it missed. 2.7 times faster (0.11 ms for 10 pages),
+  with a quarter of the memory
+  ([attachments](docs/guardrails.md#attachments)).
+
 ## [0.12.1] - 2026-12-03
 
 Fewer tokens for agents with many tools, and OAuth connections that
