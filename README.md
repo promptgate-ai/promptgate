@@ -1,15 +1,30 @@
 # PromptGate
 
-**The self-hosted AI gateway as a single binary.** One OpenAI- and
-Anthropic-compatible endpoint in front of every provider — routing, keys,
-budgets, guardrails and logs, with sub-millisecond overhead.
+**A self-hosted gateway between your agents and everything they touch —
+models, MCP tools and APIs — in one binary.** It keeps keys, budgets and
+logs, and it stops what an agent shouldn't do: run a command a poisoned
+model wrote, follow an instruction hidden in a mail it read, delete what
+it should only read. One OpenAI- and Anthropic-compatible endpoint in
+front of every provider, with sub-millisecond overhead.
+
+- **Injections in what agents read** — white text in a PDF, an HTML
+  comment in a mail, a URL fragment ("HashJack"), Unicode tag
+  characters: masked before the model sees them, the visible text kept
+  ([details](docs/guard-injection.md)).
+- **Read, write, delete — and ask first** — each key's access level per
+  MCP server, tool and API; calls that delete wait for a person's yes in
+  the agent's own client ([agent permissions](docs/agent-permissions.md)).
+- **Poisoned models** — answers that would make a coding agent download
+  and run code are refused before the agent sees them
+  ([agent safety](docs/agent-safety.md)).
+- **Measured, not claimed** — every build runs 35 stages of
+  [pgfuzz](https://github.com/promptgate-ai/pgfuzz), our open test
+  suite, against the real binary ([quality gate](docs/quality-gate.md)).
 
 > **Status: pre-1.0.** Releases are signed and tested on Linux, macOS and
 > Windows, and PromptGate is ready for daily use. Until 1.0 the config format
 > can still change between minor versions; the [changelog](CHANGELOG.md) says
-> what changed and how to update. The previous Laravel implementation (v1.x)
-> lives on as a functional reference at
-> [promptgate-ai/promptgate-laravel](https://github.com/promptgate-ai/promptgate-laravel).
+> what changed and how to update.
 
 ## Quick start
 
@@ -33,7 +48,7 @@ promptgate mcp setup claude-code --write                     # MCP: tools throug
 ```
 
 More: [installation](docs/install.md) · [configuration](docs/configuration.md) ·
-[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [agent safety](docs/agent-safety.md) · [operations](docs/operations.md) · [metrics](docs/metrics.md) · [telemetry](docs/telemetry.md) · [events](docs/events.md) · [webhooks](docs/webhooks.md) · [audit trail](docs/audit.md) · [Management API](docs/management-api.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
+[routing and keys](docs/routing.md) · [end users](docs/users.md) · [AI Gateway endpoints](docs/endpoints.md) · [MCP gateway](docs/mcp.md) · [API Gateway](docs/api-gateway.md) · [OAuth connections](docs/oauth.md) · [formats](docs/formats.md) · [rate limits](docs/limits.md) · [budgets](docs/budgets.md) · [guardrails](docs/guardrails.md) · [agent safety](docs/agent-safety.md) · [agent permissions](docs/agent-permissions.md) · [operations](docs/operations.md) · [metrics](docs/metrics.md) · [telemetry](docs/telemetry.md) · [events](docs/events.md) · [webhooks](docs/webhooks.md) · [audit trail](docs/audit.md) · [Management API](docs/management-api.md) · [web UI](docs/ui.md) · [CLI](docs/cli.md) · [releasing](docs/releasing.md)
 
 ## What it does
 
@@ -70,12 +85,20 @@ More: [installation](docs/install.md) · [configuration](docs/configuration.md) 
   sends them for APIs and MCP servers — remote MCP servers with
   `oauth: auto` are discovered and registered by themselves
   ([OAuth](docs/oauth.md)).
+- **Agent permissions** — a key reads, writes or may do everything, per
+  MCP server, tool and API; tools above its level aren't even listed.
+  Calls that delete (or write) can wait for a person's yes, asked in the
+  agent's own client through MCP elicitation. With many servers, tool
+  search gives agents two tools — find and call — instead of hundreds of
+  definitions in every prompt ([agent permissions](docs/agent-permissions.md),
+  [tool search](docs/mcp.md#tool-search)).
 - **Guardrails** — keywords, length, a secret scanner (PromptGate rules
   plus 221 gitleaks formats), a PII filter (e-mail, phone, IBAN, card,
   SSN, IP with checksums; names and addresses via a model you choose)
-  and prompt-injection detection (English and German) inspect messages,
-  tool results and attachments (text, Office, PDF) before any provider
-  sees them: block, mask, redact reversibly or log
+  and prompt-injection detection (English and German — also hidden in
+  what the agent reads, and with a model of your choice for paraphrases)
+  inspect messages, tool results and attachments (text, Office, PDF)
+  before any provider sees them: block, mask, redact reversibly or log
   ([guardrails](docs/guardrails.md)).
   Keys can be limited to networks and office hours
   ([access rules](docs/guard-access.md)).
@@ -155,10 +178,23 @@ Guardrail recall and false positives are measured with
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/), PromptGate's recall
 suite, on every build ([quality gate](docs/quality-gate.md)).
 
+## Contributing and security
+
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md);
+contributions need a signed [Contributor License Agreement](CLA.md).
+Report vulnerabilities privately to security@promptgate.dev, not in an
+issue ([SECURITY.md](SECURITY.md)). Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
-Business Source License 1.1 — see [LICENSE](LICENSE). Converts to the Apache
-License 2.0 four years after each release. Third-party components keep
-their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+PromptGate is **source-available** under the Business Source License 1.1
+([LICENSE](LICENSE)): run it in production, at any size, for your own
+company — free. What you can't do is offer it to others as a hosted or
+embedded service that competes with Akyros Labs' own. Every version
+becomes Apache License 2.0 four years after its release. The test suite,
+[pgfuzz](https://github.com/promptgate-ai/pgfuzz), is Apache 2.0 today.
+Third-party components keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Copyright © 2026 Akyros Labs LLC. All rights reserved.

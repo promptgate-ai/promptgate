@@ -1,0 +1,37 @@
+name: Guardrail miss or false positive
+description: A guard let something through it should catch, or caught something it shouldn't.
+labels: [guardrail]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the miss lets an attacker get past a promise the docs make, report it privately to security@promptgate.dev instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `promptgate version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which way
+      options: [Missed — it should have been caught, False positive — it should have passed]
+    validations:
+      required: true
+  - type: textarea
+    id: guard
+    attributes:
+      label: Guard and settings
+      description: The guardrails part of the config, e.g. `prompt_injection: { roles: { user: block, tool: mask } }`.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: The text
+      description: The smallest text that shows it, and where it was (typed by the user, a tool result, an attachment). Remove anything private.
+    validations:
+      required: true

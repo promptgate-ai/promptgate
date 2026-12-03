@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: mailto:security@promptgate.dev
+    about: Report vulnerabilities privately by e-mail, never in an issue.
+  - name: Documentation
+    url: https://docs.promptgate.dev
+    about: Installation, configuration and every feature.
