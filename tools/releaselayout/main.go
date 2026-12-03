@@ -4,7 +4,8 @@
 // Command releaselayout assembles the install.promptgate.dev bucket
 // contents for one GoReleaser build:
 //
-//	<out>/<tag>/promptgate-<os>-<arch>[.exe], checksums.txt, checksums.txt.sig
+//	<out>/<tag>/promptgate-<os>-<arch>[.exe], checksums.txt, checksums.txt.sig,
+//	            and the -extra files (promptgate.cdx.json, the SBOM)
 //	<out>/latest/   (same files)
 //	<out>/version.json
 //	<out>/install.sh, <out>/install.ps1
@@ -44,6 +45,7 @@ type artifact struct {
 
 type options struct {
 	dist, out, base, repo, scripts string
+	extra                          []string // more files for the version folder, e.g. the SBOM
 }
 
 func layout(o options) (*update.Manifest, error) {
@@ -72,6 +74,9 @@ func layout(o options) (*update.Manifest, error) {
 		case a.Type == "Checksum" || a.Type == "Signature":
 			files[a.Name] = a.Path
 		}
+	}
+	for _, e := range o.extra {
+		files[filepath.Base(e)] = e
 	}
 	if len(m.Platforms) == 0 || files["checksums.txt"] == "" || files["checksums.txt.sig"] == "" {
 		return nil, errors.New("dist lacks binaries, checksums.txt or checksums.txt.sig")
@@ -137,8 +142,12 @@ func run(args []string) error {
 	fs.StringVar(&o.base, "base", "https://install.promptgate.dev", "public base URL of the bucket")
 	fs.StringVar(&o.repo, "repo", "https://github.com/promptgate-ai/promptgate", "repository URL")
 	fs.StringVar(&o.scripts, "scripts", "scripts", "directory holding install.sh and install.ps1")
+	extra := fs.String("extra", "", "comma-separated files to publish next to the binaries (the SBOM)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *extra != "" {
+		o.extra = strings.Split(*extra, ",")
 	}
 	_, err := layout(o)
 	return err

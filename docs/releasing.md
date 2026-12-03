@@ -25,8 +25,10 @@ git push origin v0.1.0
 
 `.github/workflows/release.yml` then:
 
-1. builds all six platforms with GoReleaser (`.goreleaser.yaml`),
-2. signs `checksums.txt` with the Ed25519 release key (`tools/signrelease`),
+1. writes the SBOM (`tools/gensbom`, CycloneDX 1.6, `sbom/promptgate.cdx.json`)
+   and builds all six platforms with GoReleaser (`.goreleaser.yaml`),
+2. signs `checksums.txt` — the binaries and the SBOM — with the Ed25519
+   release key (`tools/signrelease`),
 3. pushes the multi-arch image to `ghcr.io/promptgate-ai/promptgate`,
 4. assembles the bucket layout (`tools/releaselayout`) and uploads it to
    Cloudflare R2 behind `install.promptgate.dev` (`scripts/publish-r2.sh`):

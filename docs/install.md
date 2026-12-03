@@ -61,9 +61,12 @@ user.
 
 Every release lives at `https://install.promptgate.dev/<tag>/` and the
 newest at `https://install.promptgate.dev/latest/`:
-`promptgate-<os>-<arch>` (`.exe` on Windows), `checksums.txt` and
-`checksums.txt.sig`. `https://install.promptgate.dev/version.json` lists
-all URLs.
+`promptgate-<os>-<arch>` (`.exe` on Windows), `checksums.txt`,
+`checksums.txt.sig` and `promptgate.cdx.json` — the software bill of
+materials (CycloneDX 1.6): every Go module in the binaries with its
+version, license and source hash, the Go version, and the embedded data
+and fonts. `checksums.txt` lists it, so the release signature covers it.
+`https://install.promptgate.dev/version.json` lists all URLs.
 
 ## First start
 

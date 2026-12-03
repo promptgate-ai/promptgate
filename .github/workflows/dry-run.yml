@@ -43,7 +43,7 @@ jobs:
           GORELEASER_CURRENT_TAG: v0.0.0-ci
 
       - name: Bucket layout
-        run: go run ./tools/releaselayout -dist dist -out dist/publish
+        run: go run ./tools/releaselayout -dist dist -out dist/publish -extra sbom/promptgate.cdx.json
 
       - name: Upload (dry run)
         run: sh scripts/publish-r2.sh dist/publish

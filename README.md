@@ -172,6 +172,9 @@ and in every binary (`promptgate licenses`):
 - [LiteLLM](https://github.com/BerriAI/litellm) (MIT) — model prices,
   converted by `tools/genpricing`
 
+Every release comes with a software bill of materials, `promptgate.cdx.json`
+(CycloneDX 1.6, signed with the binaries; [download](docs/install.md#direct-download)).
+
 Guardrail recall and false positives are measured with
 [pgfuzz](https://docs.promptgate.dev/pgfuzz/), PromptGate's recall
 suite, on every build ([quality gate](docs/quality-gate.md)).

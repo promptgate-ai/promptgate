@@ -45,10 +45,14 @@ func fixture(t *testing.T, withSig bool) (dist, scripts string) {
 func TestLayout(t *testing.T) {
 	dist, scripts := fixture(t, true)
 	out := filepath.Join(t.TempDir(), "publish")
-	if err := run([]string{"-dist", dist, "-out", out, "-scripts", scripts, "-base", "https://cdn.test/"}); err != nil {
+	sbom := filepath.Join(t.TempDir(), "promptgate.cdx.json")
+	if err := os.WriteFile(sbom, []byte(`{"bomFormat":"CycloneDX"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"install.sh", "install.ps1", "version.json",
+	if err := run([]string{"-dist", dist, "-out", out, "-scripts", scripts, "-base", "https://cdn.test/", "-extra", sbom}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"install.sh", "install.ps1", "version.json", "v0.1.0/promptgate.cdx.json", "latest/promptgate.cdx.json",
 		"v0.1.0/promptgate-linux-amd64", "v0.1.0/promptgate-windows-amd64.exe", "v0.1.0/checksums.txt", "v0.1.0/checksums.txt.sig",
 		"latest/promptgate-linux-amd64", "latest/checksums.txt.sig"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {

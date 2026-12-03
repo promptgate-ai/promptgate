@@ -60,7 +60,7 @@ jobs:
           PROMPTGATE_SIGNING_KEY: ${{ secrets.PROMPTGATE_SIGNING_KEY }}
 
       - name: Assemble bucket layout
-        run: go run ./tools/releaselayout -dist dist -out dist/publish
+        run: go run ./tools/releaselayout -dist dist -out dist/publish -extra sbom/promptgate.cdx.json
 
       - name: Verify signature with the compiled-in key
         run: |

@@ -11,6 +11,9 @@ project_name: promptgate
 before:
   hooks:
     - go mod tidy
+    # The software bill of materials (CycloneDX); checksums.txt lists it,
+    # so the release signature covers it too.
+    - go run ./tools/gensbom -version {{ .Version }} -date {{ .CommitDate }} -out sbom/promptgate.cdx.json
 
 builds:
   - id: promptgate
@@ -40,6 +43,8 @@ archives:
 checksum:
   name_template: checksums.txt
   algorithm: sha256
+  extra_files:
+    - glob: ./sbom/promptgate.cdx.json
 
 # Ed25519 signature over checksums.txt; the public key is compiled into
 # every binary (internal/update/release.pub) and checked by `update`.
@@ -91,6 +96,8 @@ release:
   # The repository is private; the GitHub release is the internal record.
   # Public downloads come from install.promptgate.dev (Cloudflare R2).
   prerelease: auto
+  extra_files:
+    - glob: ./sbom/promptgate.cdx.json
 
 changelog:
   sort: asc

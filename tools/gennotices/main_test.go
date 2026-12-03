@@ -8,21 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/promptgate-ai/promptgate/tools/internal/thirdparty"
 )
 
-func TestLicenseText(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := licenseText(dir); err == nil {
-		t.Error("missing license must fail")
-	}
-	_ = os.WriteFile(filepath.Join(dir, "COPYING"), []byte("  BSD text \n"), 0o600)
-	if s, err := licenseText(dir); err != nil || s != "BSD text" {
-		t.Errorf("%q %v", s, err)
-	}
-}
-
 func TestRender(t *testing.T) {
-	out := string(render([]module{{path: "example.com/a", version: "v1.0.0"}}, map[string]string{"example.com/a": "MIT A"}, []string{"OFL SG", "OFL JBM"}))
+	out := string(render([]thirdparty.Module{{Path: "example.com/a", Version: "v1.0.0"}}, map[string]string{"example.com/a": "MIT A"}, []string{"OFL SG", "OFL JBM"}))
 	for _, want := range []string{"# Third-party notices", "**gitleaks**", "**LiteLLM**", "### example.com/a v1.0.0", "```\nMIT A\n```", "### Space Grotesk", "```\nOFL JBM\n```"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)

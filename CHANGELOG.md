@@ -21,6 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a quarter of the memory
   ([attachments](docs/guardrails.md#attachments)).
 
+### Added
+
+- A software bill of materials with every release:
+  `promptgate.cdx.json` (CycloneDX 1.6) next to the binaries on
+  install.promptgate.dev and in the release, listed in `checksums.txt`
+  so the release signature covers it. Every Go module the binaries link
+  with its version, SPDX license, the SHA-256 of its source archive and
+  the platforms it is linked on, the Go version, and the embedded data
+  and fonts. Written by `tools/gensbom` — no extra tool in the build —
+  from the same module list as `THIRD_PARTY_NOTICES.md`; CI fails when a
+  new dependency's license isn't recognised
+  ([direct download](docs/install.md#direct-download)).
+
 ## [0.12.1] - 2026-12-03
 
 Fewer tokens for agents with many tools, and OAuth connections that
