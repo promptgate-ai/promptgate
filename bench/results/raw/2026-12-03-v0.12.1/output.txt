@@ -1,0 +1,42 @@
+== start, rss
+v12 ready=123ms rss=61MB
+v121 ready=63ms rss=60MB
+v12 ready=66ms rss=81MB
+v121 ready=66ms rss=80MB
+v12 ready=64ms rss=80MB
+v121 ready=65ms rss=82MB
+== proxy
+r1 c=1 v12 plain: requests 135695  errors 0  rps 9046.0   latency  p50 0.10ms    p90 0.12ms    p99 0.26ms    max 4.69ms 
+r1 c=1 v121 plain: requests 143384  errors 0  rps 9558.9   latency  p50 0.10ms    p90 0.11ms    p99 0.16ms    max 1.06ms 
+r1 c=1 v12 tool:  requests 81335  errors 0  rps 5422.3   latency  p50 0.18ms    p90 0.19ms    p99 0.30ms    max 2.25ms 
+r1 c=1 v121 tool:  requests 81172  errors 0  rps 5411.4   latency  p50 0.18ms    p90 0.19ms    p99 0.29ms    max 1.12ms 
+r1 c=16 v12 plain: requests 705518  errors 0  rps 47034.3   latency  p50 0.29ms    p90 0.49ms    p99 1.13ms    max 69.91ms 
+r1 c=16 v121 plain: requests 726140  errors 0  rps 48409.0   latency  p50 0.29ms    p90 0.48ms    p99 1.05ms    max 21.36ms 
+r1 c=16 v12 tool:  requests 450374  errors 0  rps 30024.8   latency  p50 0.45ms    p90 0.82ms    p99 1.84ms    max 42.60ms 
+r1 c=16 v121 tool:  requests 435081  errors 0  rps 29005.1   latency  p50 0.47ms    p90 0.85ms    p99 1.96ms    max 23.39ms 
+r2 c=1 v12 plain: requests 142499  errors 0  rps 9499.9   latency  p50 0.10ms    p90 0.11ms    p99 0.18ms    max 2.06ms 
+r2 c=1 v121 plain: requests 143691  errors 0  rps 9579.3   latency  p50 0.10ms    p90 0.11ms    p99 0.14ms    max 2.19ms 
+r2 c=1 v12 tool:  requests 79135  errors 0  rps 5275.6   latency  p50 0.18ms    p90 0.20ms    p99 0.32ms    max 3.24ms 
+r2 c=1 v121 tool:  requests 79708  errors 0  rps 5313.8   latency  p50 0.18ms    p90 0.20ms    p99 0.31ms    max 2.03ms 
+r2 c=16 v12 plain: requests 653343  errors 0  rps 43555.8   latency  p50 0.30ms    p90 0.55ms    p99 1.38ms    max 61.19ms 
+r2 c=16 v121 plain: requests 702740  errors 0  rps 46849.0   latency  p50 0.29ms    p90 0.51ms    p99 1.17ms    max 48.88ms 
+r2 c=16 v12 tool:  requests 406119  errors 0  rps 27074.4   latency  p50 0.47ms    p90 0.92ms    p99 2.40ms    max 65.68ms 
+r2 c=16 v121 tool:  requests 415323  errors 0  rps 27688.0   latency  p50 0.48ms    p90 0.90ms    p99 2.15ms    max 84.47ms 
+== mcp
+r1 c=1 v12 call: requests 137425  errors 0  rps 9161.6   latency  p50 0.10ms    p90 0.12ms    p99 0.20ms    max 13.37ms 
+r1 c=1 v12 list: requests 86544  errors 0  rps 5769.6   latency  p50 0.16ms    p90 0.18ms    p99 0.44ms    max 6.09ms 
+r1 c=1 v121 call: requests 114175  errors 0  rps 7611.6   latency  p50 0.10ms    p90 0.15ms    p99 0.59ms    max 16.27ms 
+r1 c=1 v121 list: requests 85519  errors 0  rps 5701.2   latency  p50 0.16ms    p90 0.18ms    p99 0.50ms    max 9.66ms 
+r1 c=16 v12 call: requests 659804  errors 0  rps 43986.6   latency  p50 0.30ms    p90 0.55ms    p99 1.41ms    max 143.33ms 
+r1 c=16 v12 list: requests 370291  errors 0  rps 24685.8   latency  p50 0.50ms    p90 1.16ms    p99 2.75ms    max 41.54ms 
+r1 c=16 v121 call: requests 613255  errors 0  rps 40883.4   latency  p50 0.32ms    p90 0.59ms    p99 1.58ms    max 60.15ms 
+r1 c=16 v121 list: requests 376397  errors 0  rps 25092.9   latency  p50 0.49ms    p90 1.14ms    p99 2.63ms    max 30.64ms 
+r2 c=1 v12 call: requests 119345  errors 0  rps 7956.3   latency  p50 0.11ms    p90 0.15ms    p99 0.39ms    max 19.20ms 
+r2 c=1 v12 list: requests 85419  errors 0  rps 5694.6   latency  p50 0.16ms    p90 0.18ms    p99 0.47ms    max 19.67ms 
+r2 c=1 v121 call: requests 133311  errors 0  rps 8887.4   latency  p50 0.10ms    p90 0.12ms    p99 0.28ms    max 6.85ms 
+r2 c=1 v121 list: requests 85279  errors 0  rps 5685.2   latency  p50 0.16ms    p90 0.18ms    p99 0.50ms    max 7.10ms 
+r2 c=16 v12 call: requests 620168  errors 0  rps 41344.0   latency  p50 0.31ms    p90 0.58ms    p99 1.56ms    max 71.20ms 
+r2 c=16 v12 list: requests 409110  errors 0  rps 27273.9   latency  p50 0.46ms    p90 1.05ms    p99 2.30ms    max 41.30ms 
+r2 c=16 v121 call: requests 603597  errors 0  rps 40239.2   latency  p50 0.32ms    p90 0.61ms    p99 1.58ms    max 73.59ms 
+r2 c=16 v121 list: requests 352208  errors 0  rps 23480.3   latency  p50 0.51ms    p90 1.22ms    p99 3.16ms    max 44.59ms 
+== load average: 16.78 11.87 7.95
