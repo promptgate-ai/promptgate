@@ -1,0 +1,21 @@
+# Copyright © 2026 Akyros Labs LLC. All rights reserved.
+# SPDX-License-Identifier: BUSL-1.1
+#
+# install.promptgate.dev: the release bucket, served and counted.
+# Deploy: wrangler deploy (from this directory). The worker runs as a
+# route in front of the bucket's custom domain, which stays connected:
+# removing the route goes back to serving the bucket directly.
+name = "promptgate-install"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+routes = [{ pattern = "install.promptgate.dev/*", zone_name = "promptgate.dev" }]
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "promptgate-install"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "promptgate-downloads"
+database_id = "2dd29b1f-0500-430b-bfd2-fab36d65dc0e"

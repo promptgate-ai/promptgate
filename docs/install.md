@@ -68,6 +68,11 @@ version, license and source hash, the Go version, and the embedded data
 and fonts. `checksums.txt` lists it, so the release signature covers it.
 `https://install.promptgate.dev/version.json` lists all URLs.
 
+Downloads are counted per day — product, version, file, platform, how it
+was fetched (install script, Homebrew, `promptgate update`, browser) and
+the country. No IP address, no User-Agent, nothing that identifies a
+person is stored.
+
 ## First start
 
 ```bash

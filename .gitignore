@@ -27,3 +27,5 @@ pgfuzz-report.json
 
 # JSON Schema test suite (CI checks it out for internal/jsonschema)
 /.jsts/
+/.wrangler/
+/deploy/install-worker/.wrangler/

@@ -65,9 +65,21 @@ R2 bucket with public access through the custom domain
 the install scripts — is uploaded by the release workflow; nothing is
 copied by hand.
 
-Optional: a URL rewrite rule `/` → `/install.sh` (Rules → Transform Rules)
-also enables the shorter `curl -fsSL https://install.promptgate.dev | sh`.
-The documented command names the file and needs no rule.
+A worker (`deploy/install-worker`) runs as a route in front of the
+custom domain: it serves the bucket unchanged — ETag, caching headers,
+ranges, conditional requests — and counts downloads per day in the D1
+database `promptgate-downloads` (product, version, file, platform,
+channel, country; no IP, no User-Agent). The count is written after the
+response; if it fails, the download isn't affected. It also serves
+`install.sh` for `/`, so `curl -fsSL https://install.promptgate.dev | sh`
+works. Removing the route serves the bucket directly again.
+
+- Deploy: `cd deploy/install-worker && wrangler deploy` (schema:
+  `wrangler d1 execute promptgate-downloads --remote --file schema.sql`)
+- Tests: `node --test deploy/install-worker/test/*.test.js` (CI runs them)
+- Numbers: `node deploy/install-worker/stats.mjs [days]` — by version,
+  channel, platform, country and day, plus GitHub's per-release asset
+  counts for promptgate and pgfuzz
 
 ## Docs site
 

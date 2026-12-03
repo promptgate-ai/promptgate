@@ -49,6 +49,9 @@ jobs:
       - name: shellcheck
         run: shellcheck -s sh scripts/*.sh
 
+      - name: Download counter (install worker)
+        run: node --test deploy/install-worker/test/*.test.js
+
       - name: Test (race + coverage)
         run: go test -race -count=1 -coverprofile=coverage.out ./...
 
