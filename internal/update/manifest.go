@@ -26,7 +26,9 @@ type Manifest struct {
 	Version    string    `json:"version"` // tag, e.g. "v0.1.0"
 	ReleasedAt time.Time `json:"released_at"`
 	Repo       string    `json:"repo"`
-	Install    string    `json:"install"`
+	// Headline is one line about this release, for promptgate.dev.
+	Headline string `json:"headline,omitempty"`
+	Install  string `json:"install"`
 	// Platforms maps "<os>/<arch>" to the binary of this version.
 	Platforms map[string]string `json:"platforms"`
 	Checksums string            `json:"checksums"`

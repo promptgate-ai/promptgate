@@ -49,10 +49,11 @@ func TestLayout(t *testing.T) {
 	if err := os.WriteFile(sbom, []byte(`{"bomFormat":"CycloneDX"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{"-dist", dist, "-out", out, "-scripts", scripts, "-base", "https://cdn.test/", "-extra", sbom}); err != nil {
+	notes := writeFile(t, "- version: v0.1.0\n  date: 2026-10-16\n  title: First.\n  items: [a proxy]\n")
+	if err := run([]string{"-dist", dist, "-out", out, "-scripts", scripts, "-base", "https://cdn.test/", "-extra", sbom, "-notes", notes}); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"install.sh", "install.ps1", "version.json", "v0.1.0/promptgate.cdx.json", "latest/promptgate.cdx.json",
+	for _, f := range []string{"install.sh", "install.ps1", "version.json", "releases.json", "v0.1.0/promptgate.cdx.json", "latest/promptgate.cdx.json",
 		"v0.1.0/promptgate-linux-amd64", "v0.1.0/promptgate-windows-amd64.exe", "v0.1.0/checksums.txt", "v0.1.0/checksums.txt.sig",
 		"latest/promptgate-linux-amd64", "latest/checksums.txt.sig"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
@@ -77,6 +78,9 @@ func TestLayout(t *testing.T) {
 		m.Latest["windows/amd64"] != "https://cdn.test/latest/promptgate-windows-amd64.exe" ||
 		m.Checksums != "https://cdn.test/v0.1.0/checksums.txt" || m.Latest["signature"] != "https://cdn.test/latest/checksums.txt.sig" {
 		t.Errorf("urls = %+v", m)
+	}
+	if m.Headline != "First." {
+		t.Errorf("headline = %q, want the title", m.Headline)
 	}
 	if m.Install != "curl -fsSL https://cdn.test/install.sh | sh" {
 		t.Errorf("install = %q", m.Install)

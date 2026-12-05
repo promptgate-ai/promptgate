@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every release publishes `releases.json` next to `version.json` on
+  install.promptgate.dev, and `version.json` carries a one-line
+  `headline`: both from `docs/releases.yaml`, so promptgate.dev shows a
+  new release without a deploy of its own
+  ([releasing](docs/releasing.md)).
+
 ## [0.12.2] - 2026-12-03
 
 PromptGate reads PDFs itself now, and says what it is made of. The own

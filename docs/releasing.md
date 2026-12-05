@@ -18,6 +18,14 @@ release; when a release is cut, the one before moves to
 unreleased changes alone need the room. (GoReleaser's own release notes
 come from the commit log.)
 
+Add the release to the top of `docs/releases.yaml` too: a one-line
+`headline` for the banner on promptgate.dev, a `title` and one to four
+short `items` for its changelog page. The release publishes the file as
+`releases.json` and the headline in `version.json`; the site reads both
+on every page view, so a release needs no deploy of the site. A tag
+without an entry fails the release, and `go test ./tools/releaselayout`
+fails when the CHANGELOG names a version the file doesn't.
+
 ```bash
 git tag -a v0.1.0 -m "v0.1.0"
 git push origin v0.1.0
@@ -33,7 +41,8 @@ git push origin v0.1.0
 4. assembles the bucket layout (`tools/releaselayout`) and uploads it to
    Cloudflare R2 behind `install.promptgate.dev` (`scripts/publish-r2.sh`):
    the immutable `<tag>/` folder first, then `latest/`, the install
-   scripts, and `version.json` last. A published tag is never overwritten.
+   scripts, `releases.json`, and `version.json` last. A published tag is
+   never overwritten.
 5. writes the Homebrew cask (`scripts/cask.sh`) into
    `promptgate-ai/homebrew-tap` — last, so it never points at binaries
    that aren't uploaded yet; prereleases skip it.

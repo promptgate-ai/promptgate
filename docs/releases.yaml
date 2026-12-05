@@ -1,0 +1,137 @@
+# What promptgate.dev shows for each release, newest first: the banner
+# headline (one line), and a title and one to four short points for the
+# changelog page. The full notes are CHANGELOG.md.
+#
+# tools/releaselayout publishes this as releases.json next to
+# version.json (and the headline in version.json); a release whose tag
+# has no entry here fails. Write the entry together with the CHANGELOG.
+
+- version: v0.12.2
+  date: 2026-12-03
+  headline: "Our own PDF reader, and a signed bill of materials with every release."
+  title: "Our own PDF reader, and a bill of materials."
+  items:
+    - "PDFs read by PromptGate's own reader: limits on every stream, 2.7× faster, a quarter of the memory"
+    - "A CycloneDX SBOM with every release, signed with the binaries"
+
+- version: v0.12.1
+  date: 2026-12-03
+  headline: "Tool search: hundreds of tools, two in the prompt."
+  title: "Hundreds of tools, two in the prompt."
+  items:
+    - "Tool search: agents list find and call instead of every tool definition, every check still applies"
+    - "OAuth connections renewed by one process at a time"
+
+- version: v0.12.0
+  date: 2026-12-03
+  headline: "Agent permissions: read, write or full per tool, with approvals."
+  title: "What an agent may do, not only what it may reach."
+  items:
+    - "Access levels read, write or full per MCP server, tool and API"
+    - "Approvals in the agent's own client through MCP elicitation"
+    - "A pgfuzz stage that checks both from the outside"
+
+- version: v0.11.1
+  date: 2026-12-02
+  headline: "Masked PDFs and Office files go out as their masked text."
+  title: "Two holes in what v0.11 reads."
+  items:
+    - "Masked PDFs and Office files go out as their masked text"
+    - "Instructions percent-escaped after the # of a URL are read too"
+
+- version: v0.11.0
+  date: 2026-12-02
+  headline: "Indirect prompt injection: PromptGate now reads what your agent reads."
+  title: "Hidden instructions in what agents read."
+  items:
+    - "Injection guard reads tool results and attachments, with five kinds only text that is read can trigger"
+    - "Per-role actions: block what you type, mask what the agent reads"
+    - "prompt_injection_contextual: a model of your choice checks read text"
+
+- version: v0.10.0
+  date: 2026-11-30
+  title: "Operations, part two."
+  items:
+    - "Management API with OpenAPI 3.1, ETag and If-Match"
+    - "OpenTelemetry traces, metrics and logs, encoder written in house"
+    - "Request bodies sealed with AES-256-GCM"
+    - "commands guard and promptgate model check for poisoned local models"
+
+- version: v0.9.2
+  date: 2026-11-26
+  title: "Runs in the background from the first start."
+  items:
+    - "A third first-run question installs and starts the service"
+
+- version: v0.9.1
+  date: 2026-11-25
+  title: "The first minutes."
+  items:
+    - "Two questions on first start, config get and set, pause and resume"
+    - "Homebrew tap and a Kimi preset"
+
+- version: v0.9.0
+  date: 2026-11-25
+  title: "Operations."
+  items:
+    - "Hash-chained audit log with verify and export"
+    - "Webhooks with a durable queue and signed deliveries"
+    - "Guardrail lists from files and URLs"
+
+- version: v0.8.1
+  date: 2026-11-20
+  title: "Claude subscriptions."
+  items:
+    - "Claude Code signed in with Pro or Max works through the gateway"
+
+- version: v0.8.0
+  date: 2026-10-23
+  title: "API gateway."
+  items:
+    - "Any HTTP API behind PromptGate, with header policies and guards on both bodies"
+    - "SSRF checks at dial time, 30 OAuth connection presets"
+
+- version: v0.7.0
+  date: 2026-10-21
+  title: "MCP."
+  items:
+    - "One /mcp address for all servers, local and remote"
+    - "Guards on tool definitions, arguments and results"
+
+- version: v0.6.0
+  date: 2026-10-21
+  title: "Web UI."
+  items:
+    - "Dashboard, logs, costs, playground, endpoints, keys and policies inside the binary"
+
+- version: v0.5.0
+  date: 2026-10-20
+  title: "Endpoints."
+  items:
+    - "Prompts with typed variables, schema checks, routing rules, sessions, cache and evals"
+
+- version: v0.4.0
+  date: 2026-10-19
+  title: "End users."
+  items:
+    - "User ids per request, with limits and budgets per user"
+
+- version: v0.3.0
+  date: 2026-10-19
+  title: "Guardrails."
+  items:
+    - "Secrets, PII, injection, redaction, token saver, attachments"
+    - "pgfuzz gate in CI"
+
+- version: v0.2.0
+  date: 2026-10-18
+  title: "Teams."
+  items:
+    - "Format translation across OpenAI, Anthropic, Gemini and Cohere"
+    - "Aliases, rate limits, budgets, fallbacks, Prometheus"
+
+- version: v0.1.0
+  date: 2026-10-16
+  title: "A proxy in one binary."
+  items:
+    - "OpenAI and Anthropic APIs, zero-buffer streaming, pg_ keys, request log and costs"

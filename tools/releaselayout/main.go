@@ -7,7 +7,8 @@
 //	<out>/<tag>/promptgate-<os>-<arch>[.exe], checksums.txt, checksums.txt.sig,
 //	            and the -extra files (promptgate.cdx.json, the SBOM)
 //	<out>/latest/   (same files)
-//	<out>/version.json
+//	<out>/version.json  (with the headline from docs/releases.yaml)
+//	<out>/releases.json (docs/releases.yaml, for promptgate.dev)
 //	<out>/install.sh, <out>/install.ps1
 //
 //	go run ./tools/releaselayout -dist dist -out dist/publish
@@ -44,8 +45,8 @@ type artifact struct {
 }
 
 type options struct {
-	dist, out, base, repo, scripts string
-	extra                          []string // more files for the version folder, e.g. the SBOM
+	dist, out, base, repo, scripts, notes string
+	extra                                 []string // more files for the version folder, e.g. the SBOM
 }
 
 func layout(o options) (*update.Manifest, error) {
@@ -96,6 +97,11 @@ func layout(o options) (*update.Manifest, error) {
 			return nil, err
 		}
 	}
+	headline, err := writeNotes(o.notes, o.out, meta.Tag)
+	if err != nil {
+		return nil, err
+	}
+	m.Headline = headline
 	raw, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return nil, err
@@ -142,6 +148,7 @@ func run(args []string) error {
 	fs.StringVar(&o.base, "base", "https://install.promptgate.dev", "public base URL of the bucket")
 	fs.StringVar(&o.repo, "repo", "https://github.com/promptgate-ai/promptgate", "repository URL")
 	fs.StringVar(&o.scripts, "scripts", "scripts", "directory holding install.sh and install.ps1")
+	fs.StringVar(&o.notes, "notes", "docs/releases.yaml", "release notes for promptgate.dev")
 	extra := fs.String("extra", "", "comma-separated files to publish next to the binaries (the SBOM)")
 	if err := fs.Parse(args); err != nil {
 		return err

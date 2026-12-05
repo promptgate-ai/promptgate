@@ -11,7 +11,7 @@
 # AWS_SECRET_ACCESS_KEY. DRY_RUN=1 prints the commands instead.
 #
 # Order matters: the immutable version folder first, then latest/, then the
-# install scripts, and version.json last — clients never see a manifest
+# install scripts and releases.json (promptgate.dev), and version.json last — clients never see a manifest
 # that points at files which are not uploaded yet.
 set -eu
 
@@ -40,6 +40,7 @@ if [ -z "$tag" ] || [ "$(printf '%s\n' "$tag" | wc -l)" -ne 1 ]; then
 	exit 1
 fi
 [ -f "$SRC/version.json" ] || { echo "publish-r2: $SRC/version.json missing" >&2; exit 1; }
+[ -f "$SRC/releases.json" ] || { echo "publish-r2: $SRC/releases.json missing" >&2; exit 1; }
 
 # A published version is immutable: never overwrite it.
 if [ -z "${DRY_RUN:-}" ] && s3 ls "$DEST/$tag/checksums.txt" >/dev/null 2>&1; then
@@ -59,6 +60,8 @@ s3 cp "$SRC/install.sh" "$DEST/install.sh" \
 	--content-type "text/plain; charset=utf-8" --cache-control "public, max-age=300"
 s3 cp "$SRC/install.ps1" "$DEST/install.ps1" \
 	--content-type "text/plain; charset=utf-8" --cache-control "public, max-age=300"
+s3 cp "$SRC/releases.json" "$DEST/releases.json" \
+	--content-type "application/json" --cache-control "public, max-age=60"
 s3 cp "$SRC/version.json" "$DEST/version.json" \
 	--content-type "application/json" --cache-control "public, max-age=60"
 echo "Published $tag."
