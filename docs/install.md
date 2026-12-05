@@ -6,10 +6,12 @@ arm64). Pick any of these:
 ## Install script (Linux, macOS)
 
 ```bash
-curl -fsSL https://install.promptgate.dev/install.sh | sh
+curl -fsSL https://promptgate.sh | sh
 ```
 
-Downloads the binary for your platform, verifies its SHA-256 against
+`promptgate.sh` is the short address of
+`https://install.promptgate.dev/install.sh`; both serve the same script.
+It downloads the binary for your platform, verifies its SHA-256 against
 `checksums.txt` and installs it to `/usr/local/bin` (if writable) or
 `~/.local/bin`. When that directory isn't on your PATH yet, the script
 adds it to your shell's profile — `~/.zshrc`, `~/.bashrc`
@@ -26,8 +28,10 @@ and tells you how to use it in the open terminal.
 ## Windows (PowerShell)
 
 ```powershell
-irm https://install.promptgate.dev/install.ps1 | iex
+irm https://promptgate.sh/ps1 | iex
 ```
+
+(the same as `https://install.promptgate.dev/install.ps1`)
 
 Installs to `%LOCALAPPDATA%\Programs\promptgate` and adds it to your user
 PATH, and to the PATH of the open PowerShell, so `promptgate` works at once.

@@ -1,14 +1,15 @@
 // Copyright © 2026 Akyros Labs LLC. All rights reserved.
 // SPDX-License-Identifier: BUSL-1.1
 //
-// install.promptgate.dev: serves the release bucket (R2) as its custom
-// domain did — ETag, Last-Modified, Cache-Control, ranges, HEAD,
+// install.promptgate.dev (and promptgate.sh, see short.js): serves the
+// release bucket (R2) as its custom domain did — ETag, Last-Modified, Cache-Control, ranges, HEAD,
 // conditional requests — and counts downloads per day in D1. The count
 // is written after the answer (waitUntil); when it fails the download
 // isn't affected.
 
 import { channel, counts, describe } from "./count.js";
 import { latestVersion } from "./latest.js";
+import { SHORT_HOSTS, short } from "./short.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,7 +17,17 @@ export default {
       return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
     }
     const url = new URL(request.url);
-    const key = decodeURIComponent(url.pathname.replace(/^\/+/, "")) || "install.sh";
+    // A script piped into a shell must not travel unencrypted.
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 301);
+    }
+    let key = decodeURIComponent(url.pathname.replace(/^\/+/, "")) || "install.sh";
+    if (SHORT_HOSTS.has(url.hostname)) {
+      const s = short(request);
+      if (s instanceof Response) return s;
+      key = s;
+    }
     const res = await serve(request, env, key);
     if (counts(request.method, res.status, request.headers.get("range"))) {
       ctx.waitUntil(record(env, request, "/" + key).catch(() => {}));

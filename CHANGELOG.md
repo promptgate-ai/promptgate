@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `promptgate.x86_64.rpm`, `promptgate_x86_64.apk`), so they install
   without GitHub; the docs name the command for each package manager
   ([install](docs/install.md#linux-packages)).
+- `promptgate.sh`, the short install address:
+  `curl -fsSL https://promptgate.sh | sh` and
+  `irm https://promptgate.sh/ps1 | iex` serve the same scripts as
+  install.promptgate.dev, which stays the home of every release
+  ([install](docs/install.md)).
 
 ## [0.12.2] - 2026-12-03
 

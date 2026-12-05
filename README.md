@@ -29,8 +29,8 @@ front of every provider, with sub-millisecond overhead.
 ## Quick start
 
 ```bash
-curl -fsSL https://install.promptgate.dev/install.sh | sh    # or: brew install promptgate-ai/tap/promptgate
-promptgate start                                             # first start: three questions, then it runs
+curl -fsSL https://promptgate.sh | sh    # or: brew install promptgate-ai/tap/promptgate
+promptgate start                         # first start: three questions, then it runs
 ```
 
 The first start asks which guardrails to apply (ready-made levels —

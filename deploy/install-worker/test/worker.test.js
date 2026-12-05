@@ -128,3 +128,22 @@ test("latest/ is counted under the release it holds", async () => {
   assert.equal(reads, 1, "cached for a minute");
   resetLatest();
 });
+
+test("promptgate.sh serves the install scripts, browsers go to the install page", async () => {
+  const e = env({ "install.sh": "#!/bin/sh", "install.ps1": "# ps" });
+  const at = (path, init) => worker.fetch(new Request("https://promptgate.sh" + path, init), e, { waitUntil: () => {} });
+  assert.equal(await (await at("/", { headers: { "user-agent": "curl/8.7.1" } })).text(), "#!/bin/sh");
+  assert.equal(await (await at("/ps1")).text(), "# ps");
+  assert.equal(await (await at("/install.sh/")).text(), "#!/bin/sh");
+  let res = await at("/", { headers: { accept: "text/html,application/xhtml+xml" } });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "https://promptgate.dev/install");
+  res = await at("/v0.12.2/promptgate-linux-amd64");
+  assert.equal(res.status, 301, "only the scripts live here");
+});
+
+test("plain http is sent to https", async () => {
+  const res = await worker.fetch(new Request("http://promptgate.sh/"), env({}), { waitUntil: () => {} });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("location"), "https://promptgate.sh/");
+});

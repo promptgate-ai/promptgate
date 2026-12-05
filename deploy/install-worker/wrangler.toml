@@ -9,7 +9,13 @@ name = "promptgate-install"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
-routes = [{ pattern = "install.promptgate.dev/*", zone_name = "promptgate.dev" }]
+routes = [
+  { pattern = "install.promptgate.dev/*", zone_name = "promptgate.dev" },
+  # promptgate.sh: the short install address (src/short.js), as custom
+  # domains — wrangler creates their DNS records and certificates.
+  { pattern = "promptgate.sh", custom_domain = true },
+  { pattern = "www.promptgate.sh", custom_domain = true },
+]
 
 [[r2_buckets]]
 binding = "BUCKET"
