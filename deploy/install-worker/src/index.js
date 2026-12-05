@@ -8,6 +8,7 @@
 // isn't affected.
 
 import { channel, counts, describe } from "./count.js";
+import { latestVersion } from "./latest.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -72,6 +73,7 @@ export function parseRange(v) {
 // record adds one download to today's count.
 async function record(env, request, path) {
   const d = describe(path);
+  if (d.product === "promptgate" && d.version === "latest") d.version = await latestVersion(env.BUCKET);
   const day = new Date().toISOString().slice(0, 10);
   const country = (request.cf && request.cf.country) || "";
   await env.DB.prepare(

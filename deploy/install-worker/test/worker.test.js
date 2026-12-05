@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { channel, counts, describe } from "../src/count.js";
 import worker, { parseRange } from "../src/index.js";
+import { latestVersion, resetLatest } from "../src/latest.js";
 
 test("describe", () => {
   assert.deepEqual(describe("/v0.12.2/promptgate-linux-amd64"),
@@ -56,6 +57,7 @@ function env(objects) {
       size: data.length, httpEtag: `"e-${key}"`, uploaded: new Date(0), body: new Blob([body]).stream(),
       range: range && { offset: range.offset ?? data.length - range.suffix, length: body.length },
       writeHttpMetadata: (h) => h.set("cache-control", "public, max-age=60"),
+      text: async () => data,
     };
   };
   return {
@@ -64,8 +66,8 @@ function env(objects) {
       head: async (key) => (key in objects ? { ...obj(key, objects[key]), body: undefined } : null),
       get: async (key, opts) => {
         if (!(key in objects)) return null;
-        if (opts.onlyIf.get("if-none-match") === `"e-${key}"`) return { ...obj(key, objects[key]), body: undefined };
-        return obj(key, objects[key], opts.range);
+        if (opts?.onlyIf?.get("if-none-match") === `"e-${key}"`) return { ...obj(key, objects[key]), body: undefined };
+        return obj(key, objects[key], opts?.range);
       },
     },
     DB: { prepare: () => ({ bind: (...args) => ({ run: async () => rows.push(args) }) }) },
@@ -111,4 +113,18 @@ test("a failing count doesn't fail the download", async () => {
   const res = await fetchVia(e, "/install.sh");
   assert.equal(res.status, 200);
   assert.equal(await res.text(), "#!/bin/sh");
+});
+
+test("latest/ is counted under the release it holds", async () => {
+  resetLatest();
+  const e = env({ "latest/promptgate-linux-amd64": "BIN", "version.json": JSON.stringify({ version: "v0.12.2" }) });
+  await fetchVia(e, "/latest/promptgate-linux-amd64");
+  assert.equal(e.rows[0][2], "v0.12.2");
+  resetLatest();
+  let reads = 0;
+  const bucket = { get: async () => { reads++; return { text: async () => "{not json" }; } };
+  assert.equal(await latestVersion(bucket, 0), "latest");
+  await latestVersion(bucket, 30e3);
+  assert.equal(reads, 1, "cached for a minute");
+  resetLatest();
 });
