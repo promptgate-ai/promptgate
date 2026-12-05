@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `headline`: both from `docs/releases.yaml`, so promptgate.dev shows a
   new release without a deploy of its own
   ([releasing](docs/releasing.md)).
+- The `.deb`, `.rpm` and `.apk` packages are published on
+  install.promptgate.dev too, in the version folder and in `latest/`
+  under names without the version (`promptgate_amd64.deb`,
+  `promptgate.x86_64.rpm`, `promptgate_x86_64.apk`), so they install
+  without GitHub; the docs name the command for each package manager
+  ([install](docs/install.md#linux-packages)).
 
 ## [0.12.2] - 2026-12-03
 

@@ -5,8 +5,10 @@
 // contents for one GoReleaser build:
 //
 //	<out>/<tag>/promptgate-<os>-<arch>[.exe], checksums.txt, checksums.txt.sig,
-//	            and the -extra files (promptgate.cdx.json, the SBOM)
-//	<out>/latest/   (same files)
+//	            the Linux packages (.deb, .rpm, .apk) and the -extra files
+//	            (promptgate.cdx.json, the SBOM)
+//	<out>/latest/   (same files; packages under names without the version,
+//	                 e.g. promptgate_amd64.deb, so links to them never change)
 //	<out>/version.json  (with the headline from docs/releases.yaml)
 //	<out>/releases.json (docs/releases.yaml, for promptgate.dev)
 //	<out>/install.sh, <out>/install.ps1
@@ -64,7 +66,8 @@ func layout(o options) (*update.Manifest, error) {
 		Install:   "curl -fsSL " + base + "/install.sh | sh",
 		Platforms: map[string]string{}, Latest: map[string]string{},
 	}
-	files := map[string]string{} // published name → local path
+	files := map[string]string{}  // published name → local path
+	latest := map[string]string{} // name in latest/ where it differs
 	prefix := meta.ProjectName + "-"
 	for _, a := range arts {
 		switch {
@@ -74,6 +77,12 @@ func layout(o options) (*update.Manifest, error) {
 			m.Latest[a.Goos+"/"+a.Goarch] = base + "/latest/" + a.Name
 		case a.Type == "Checksum" || a.Type == "Signature":
 			files[a.Name] = a.Path
+		case a.Type == "Linux Package":
+			name := packageAlias(meta.ProjectName, a)
+			if name == "" {
+				return nil, fmt.Errorf("unknown package %s", a.Name)
+			}
+			files[a.Name], latest[a.Name] = a.Path, name
 		}
 	}
 	for _, e := range o.extra {
@@ -87,6 +96,9 @@ func layout(o options) (*update.Manifest, error) {
 
 	for _, dir := range []string{meta.Tag, "latest"} {
 		for name, src := range files {
+			if alias, ok := latest[name]; ok && dir == "latest" {
+				name = alias
+			}
 			if err := copyFile(src, filepath.Join(o.out, dir, name)); err != nil {
 				return nil, err
 			}
@@ -107,6 +119,22 @@ func layout(o options) (*update.Manifest, error) {
 		return nil, err
 	}
 	return m, os.WriteFile(filepath.Join(o.out, "version.json"), append(raw, '\n'), 0o644)
+}
+
+// packageAlias names a Linux package in latest/ without its version:
+// <project>_<arch>.deb, <project>.<arch>.rpm, <project>_<arch>.apk, with
+// each format's own name for the architecture. "" for anything else.
+func packageAlias(project string, a artifact) string {
+	rpmArch := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[a.Goarch]
+	switch {
+	case strings.HasSuffix(a.Name, ".deb") && (a.Goarch == "amd64" || a.Goarch == "arm64"):
+		return project + "_" + a.Goarch + ".deb"
+	case strings.HasSuffix(a.Name, ".rpm") && rpmArch != "":
+		return project + "." + rpmArch + ".rpm"
+	case strings.HasSuffix(a.Name, ".apk") && rpmArch != "":
+		return project + "_" + rpmArch + ".apk"
+	}
+	return ""
 }
 
 func readJSON(path string, v any) error {

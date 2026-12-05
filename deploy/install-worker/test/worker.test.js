@@ -17,6 +17,10 @@ test("describe", () => {
   assert.equal(describe("/latest/checksums.txt.sig").kind, "checksums");
   assert.equal(describe("/v0.12.2/promptgate.cdx.json").kind, "sbom");
   assert.equal(describe("/v0.12.2/promptgate_0.12.2_amd64.deb").kind, "package");
+  for (const [f, want] of [["/latest/promptgate_arm64.deb", "linux/arm64"], ["/latest/promptgate.x86_64.rpm", "linux/amd64"],
+    ["/v0.12.2/promptgate-0.12.2-1.aarch64.rpm", "linux/arm64"], ["/latest/promptgate_x86_64.apk", "linux/amd64"]]) {
+    assert.deepEqual([describe(f).kind, describe(f).platform], ["package", want], f);
+  }
 });
 
 test("channel", () => {

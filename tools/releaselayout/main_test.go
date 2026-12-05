@@ -27,11 +27,17 @@ func fixture(t *testing.T, withSig bool) (dist, scripts string) {
 	write(filepath.Join(dist, "build_linux", "promptgate"), "LINUX")
 	write(filepath.Join(dist, "build_win", "promptgate.exe"), "WIN")
 	write(filepath.Join(dist, "checksums.txt"), "sums")
+	write(filepath.Join(dist, "promptgate_0.1.0_amd64.deb"), "DEB")
+	write(filepath.Join(dist, "promptgate-0.1.0-1.aarch64.rpm"), "RPM")
+	write(filepath.Join(dist, "promptgate_0.1.0_x86_64.apk"), "APK")
 	arts := `[
 		{"name":"promptgate","path":"` + filepath.ToSlash(filepath.Join(dist, "build_linux", "promptgate")) + `","type":"Binary","goos":"linux","goarch":"amd64"},
 		{"name":"promptgate-linux-amd64","path":"` + filepath.ToSlash(filepath.Join(dist, "build_linux", "promptgate")) + `","type":"Binary","goos":"linux","goarch":"amd64"},
 		{"name":"promptgate-windows-amd64.exe","path":"` + filepath.ToSlash(filepath.Join(dist, "build_win", "promptgate.exe")) + `","type":"Binary","goos":"windows","goarch":"amd64"},
-		{"name":"checksums.txt","path":"` + filepath.ToSlash(filepath.Join(dist, "checksums.txt")) + `","type":"Checksum"}`
+		{"name":"checksums.txt","path":"` + filepath.ToSlash(filepath.Join(dist, "checksums.txt")) + `","type":"Checksum"},
+		{"name":"promptgate_0.1.0_amd64.deb","path":"` + filepath.ToSlash(filepath.Join(dist, "promptgate_0.1.0_amd64.deb")) + `","type":"Linux Package","goos":"linux","goarch":"amd64"},
+		{"name":"promptgate-0.1.0-1.aarch64.rpm","path":"` + filepath.ToSlash(filepath.Join(dist, "promptgate-0.1.0-1.aarch64.rpm")) + `","type":"Linux Package","goos":"linux","goarch":"arm64"},
+		{"name":"promptgate_0.1.0_x86_64.apk","path":"` + filepath.ToSlash(filepath.Join(dist, "promptgate_0.1.0_x86_64.apk")) + `","type":"Linux Package","goos":"linux","goarch":"amd64"}`
 	if withSig {
 		write(filepath.Join(dist, "checksums.txt.sig"), "sig")
 		arts += `,{"name":"checksums.txt.sig","path":"` + filepath.ToSlash(filepath.Join(dist, "checksums.txt.sig")) + `","type":"Signature"}`
@@ -55,13 +61,21 @@ func TestLayout(t *testing.T) {
 	}
 	for _, f := range []string{"install.sh", "install.ps1", "version.json", "releases.json", "v0.1.0/promptgate.cdx.json", "latest/promptgate.cdx.json",
 		"v0.1.0/promptgate-linux-amd64", "v0.1.0/promptgate-windows-amd64.exe", "v0.1.0/checksums.txt", "v0.1.0/checksums.txt.sig",
-		"latest/promptgate-linux-amd64", "latest/checksums.txt.sig"} {
+		"latest/promptgate-linux-amd64", "latest/checksums.txt.sig",
+		"v0.1.0/promptgate_0.1.0_amd64.deb", "v0.1.0/promptgate-0.1.0-1.aarch64.rpm", "v0.1.0/promptgate_0.1.0_x86_64.apk",
+		"latest/promptgate_amd64.deb", "latest/promptgate.aarch64.rpm", "latest/promptgate_x86_64.apk"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 			t.Errorf("missing %s", f)
 		}
 	}
 	if b, _ := os.ReadFile(filepath.Join(out, "latest", "promptgate-windows-amd64.exe")); string(b) != "WIN" {
 		t.Errorf("windows binary content = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "latest", "promptgate.aarch64.rpm")); string(b) != "RPM" {
+		t.Errorf("rpm content = %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(out, "latest", "promptgate_0.1.0_amd64.deb")); err == nil {
+		t.Error("latest/ holds packages only under their names without the version")
 	}
 	if _, err := os.Stat(filepath.Join(out, "latest", "promptgate")); err == nil {
 		t.Error("the unrenamed build binary must not be published")

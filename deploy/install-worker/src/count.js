@@ -37,10 +37,14 @@ export function kind(file) {
 }
 
 // platform finds os/arch in a file name: promptgate-linux-amd64,
-// pgfuzz_v0.2.0_darwin_arm64.tar.gz, install.ps1 (windows).
+// pgfuzz_v0.2.0_darwin_arm64.tar.gz, Linux packages in each format's
+// own arch names (promptgate_arm64.deb, promptgate.x86_64.rpm,
+// promptgate_0.12.2_aarch64.apk), install.ps1 (windows).
 export function platform(file) {
   const m = file.match(/(linux|darwin|windows)[-_](amd64|arm64)/);
   if (m) return m[1] + "/" + m[2];
+  const p = file.match(/[._](amd64|arm64|x86_64|aarch64)\.(deb|rpm|apk)$/);
+  if (p) return "linux/" + ({ x86_64: "amd64", aarch64: "arm64" }[p[1]] || p[1]);
   if (file === "install.ps1") return "windows";
   if (file === "install.sh") return "unix";
   return "";
