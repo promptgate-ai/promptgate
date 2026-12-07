@@ -6,6 +6,16 @@
 # version.json (and the headline in version.json); a release whose tag
 # has no entry here fails. Write the entry together with the CHANGELOG.
 
+- version: v0.12.3
+  date: 2026-12-07
+  headline: "PromptGate is public: the source, pgfuzz and a one-line install at promptgate.sh."
+  title: "Out in the open."
+  items:
+    - "The repositories, pgfuzz and the container image are public"
+    - "curl -fsSL https://promptgate.sh | sh, the short install address"
+    - "Linux packages on install.promptgate.dev, installable without GitHub"
+    - "Release notes travel with each release, so promptgate.dev follows on its own"
+
 - version: v0.12.2
   date: 2026-12-03
   headline: "Our own PDF reader, and a signed bill of materials with every release."

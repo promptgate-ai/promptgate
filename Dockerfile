@@ -11,13 +11,15 @@
 # Data (request log): mount a volume at /data
 
 FROM busybox:1.37 AS dirs
-RUN mkdir -p /config/promptgate /data
+# The request log holds what passes through the gateway: owner only.
+# Built under /out and copied as a whole, so /data keeps its mode (COPY of
+# a directory copies its contents and would create /data with 0755).
+RUN mkdir -p /out/config/promptgate /out/data && chmod 700 /out/data
 
 # Distroless: CA certificates and tzdata, no shell, runs as uid 65532.
 FROM gcr.io/distroless/static-debian12:nonroot
 ARG TARGETPLATFORM
-COPY --from=dirs --chown=65532:65532 /config /config
-COPY --from=dirs --chown=65532:65532 /data /data
+COPY --from=dirs --chown=65532:65532 /out/ /
 COPY $TARGETPLATFORM/promptgate /usr/bin/promptgate
 
 ENV XDG_CONFIG_HOME=/config \

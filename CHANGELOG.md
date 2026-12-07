@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
+The release that goes public. PromptGate's repositories, pgfuzz and the
+container image are open, and every way to install it works without a
+GitHub account: the short `curl -fsSL https://promptgate.sh | sh`,
+Linux packages straight from install.promptgate.dev, Homebrew and the
+image. Releases now carry their own notes for promptgate.dev, so the
+site shows a new version without a deploy. Nothing changes on the
+request path ([release run](bench/results/2026-12-07-go-v0.12.3-release.md)).
+
 ### Added
 
 - Every release publishes `releases.json` next to `version.json` on
@@ -26,45 +36,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install.promptgate.dev, which stays the home of every release
   ([install](docs/install.md)).
 
-## [0.12.2] - 2026-12-03
-
-PromptGate reads PDFs itself now, and says what it is made of. The own
-PDF reader replaces a library that didn't bound what it inflated — a
-762 KB file could make it allocate gigabytes and keep reading past the
-timeout — and reads more of what real files contain. Every release
-comes with a signed software bill of materials. Nothing changes on the
-request path ([release run](bench/results/2026-12-03-go-v0.12.2-release.md)).
-
 ### Changed
 
-- PDFs are read by PromptGate's own reader instead of
-  `github.com/ledongthuc/pdf`: one dependency fewer, and the limits are
-  checked inside the reader. A PDF whose streams inflate past 16 MB (64
-  MB per file) is refused at once — before, a 762 KB file that inflated
-  to 512 MB made the library allocate 2.6 GB and keep reading past the
-  5-second timeout, holding one of the PDF slots. The reader also reads
-  what the library couldn't: words it glued together (LaTeX, Word),
-  files with broken cross-reference tables, LZW streams, PDFs with
-  object streams it missed. 2.7 times faster (0.11 ms for 10 pages),
-  with a quarter of the memory
-  ([attachments](docs/guardrails.md#attachments)).
+- The container image is labelled with its source repository
+  (`org.opencontainers.image.source`) and a description, so
+  ghcr.io/promptgate-ai/promptgate links to this repository.
 
-### Added
+### Fixed
 
-- A software bill of materials with every release:
-  `promptgate.cdx.json` (CycloneDX 1.6) next to the binaries on
-  install.promptgate.dev and in the release, listed in `checksums.txt`
-  so the release signature covers it. Every Go module the binaries link
-  with its version, SPDX license, the SHA-256 of its source archive and
-  the platforms it is linked on, the Go version, and the embedded data
-  and fonts. Written by `tools/gensbom` — no extra tool in the build —
-  from the same module list as `THIRD_PARTY_NOTICES.md`; CI fails when a
-  new dependency's license isn't recognised
-  ([direct download](docs/install.md#direct-download)).
+- The container image creates `/data`, the request log's directory, for
+  its owner only (0700). Before, it was 0755 and PromptGate warned at
+  every start that other users could list it. A named volume made by an
+  earlier image keeps its mode until you change it:
+  `docker run --rm -u 0 -v <volume>:/data busybox chmod 700 /data`.
 
 ## Earlier releases
 
-- [0.12.x](docs/changelog/0.12.md) — agent permissions: read, write or full per MCP server, tool and API; approvals through MCP elicitation; 0.12.1 tool search, OAuth renewal across processes
+- [0.12.x](docs/changelog/0.12.md) — agent permissions: read, write or full per MCP server, tool and API; approvals through MCP elicitation; 0.12.1 tool search, OAuth renewal across processes; 0.12.2 own PDF reader, SBOM
 - [0.11.x](docs/changelog/0.11.md) — injections hidden in what an agent reads: tag characters, indirect kinds, masks per role, `prompt_injection_contextual`; 0.11.1 PDF and Office files masked as text, HashJack
 - [0.10.x](docs/changelog/0.10.md) — the Management API, OpenTelemetry, encrypted request content, the `commands` guard, `model check`
 - [0.9.x](docs/changelog/0.9.md) — operations: audit chain, webhooks, first-run wizard, guardrail lists; 0.9.1–0.9.2 a shorter first start, pause and resume, Kimi
@@ -77,7 +65,8 @@ request path ([release run](bench/results/2026-12-03-go-v0.12.2-release.md)).
 - [0.2.x](docs/changelog/0.2.md)
 - [0.1.x](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/promptgate-ai/promptgate/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/promptgate-ai/promptgate/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/promptgate-ai/promptgate/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/promptgate-ai/promptgate/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/promptgate-ai/promptgate/compare/v0.11.1...v0.12.0
