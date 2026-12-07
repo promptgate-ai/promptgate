@@ -71,7 +71,9 @@ promptgate mcp accept github         # every changed tool of the server
 promptgate mcp unpin github          # forget the pins; the next listing pins afresh
 ```
 
-A running gateway applies an accept within two seconds; accepts and
+The web UI shows the same on the server's page, with the change as a
+diff and an **Accept** button ([web UI](ui-pages.md#mcp-servers)). A
+running gateway applies an accept within two seconds; accepts and
 unpins are recorded in the [audit trail](audit.md) (`tool.accepted`,
 `tool.unpinned`). A server that goes back to the pinned definition is
 served again without an accept. Pins need the request log

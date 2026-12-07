@@ -78,6 +78,10 @@ func (g *Gateway) changed(ctx context.Context, srv servers.Server, tool, hash st
 	return g.changedLocked(ctx, srv, tool, hash, def)
 }
 
+// PinStore is where the gateway keeps its tool pins; nil when pinning
+// is off.
+func (g *Gateway) PinStore() Pins { return g.opts.Pins }
+
 // withheld lists which of a server's tools are held back - their
 // definition changed and the pin is on - checking all of them under one
 // lock (lists of many servers are built in parallel). nil: none.

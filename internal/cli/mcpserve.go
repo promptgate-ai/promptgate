@@ -5,7 +5,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/admin"
 	"github.com/promptgate-ai/promptgate/internal/audit"
@@ -131,6 +133,36 @@ func (p mcpPanel) Tools(ctx context.Context, server string) ([]ui.MCPTool, error
 }
 
 func (p mcpPanel) Restart(server string) error { return p.gw.Restart(server) }
+
+func (p mcpPanel) Pins(ctx context.Context, server string) ([]ui.MCPPin, error) {
+	st, ok := p.gw.PinStore().(*store.PinStore)
+	if !ok {
+		return nil, nil
+	}
+	pins, err := st.Pins(ctx, server)
+	out := make([]ui.MCPPin, 0, len(pins))
+	for _, pin := range pins {
+		u := ui.MCPPin{Server: pin.Server, Tool: pin.Tool, Seen: pin.Seen, Accepted: pin.Accepted, AcceptedBy: pin.AcceptedBy,
+			Pinned: pin.Definition}
+		if pin.Pending != "" {
+			u.Changed, u.ChangedAt = pin.PendingDef, pin.PendingAt
+		}
+		out = append(out, u)
+	}
+	return out, err
+}
+
+func (p mcpPanel) AcceptPin(ctx context.Context, server, tool, by string) ([]string, error) {
+	st, ok := p.gw.PinStore().(*store.PinStore)
+	if !ok {
+		return nil, ui.ErrNothingWaiting
+	}
+	tools, err := st.Accept(ctx, server, tool, by, time.Now())
+	if errors.Is(err, store.ErrNothingPending) {
+		return nil, ui.ErrNothingWaiting
+	}
+	return tools, err
+}
 
 // guardLLM lets the MCP gateway's guardrails ask a model, through the
 // providers of the live config, like the model pipeline's do.

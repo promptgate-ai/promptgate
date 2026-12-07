@@ -130,6 +130,12 @@ tools.
   on its next call; **Disable**, **Enable**, **Delete**; links to its
   logs and to *What applies*. Its definition shows `${ENV}` references;
   literal header and env values are hidden.
+- [Tool pinning](mcp-servers.md#tool-pinning): the list marks a server
+  whose tools changed their definition (`2 changed`). The server's page
+  has a **Pinned definitions** card — every pinned tool, its state and
+  since when — and for a changed tool the pinned definition against the
+  one the server serves now, as a diff. **Accept** takes one change,
+  **Accept all** every one of the server; both go into the audit trail.
 
 The [API Gateway's](api-gateway.md) pages — **APIs** and **Connections**
 — are described in [Web UI: APIs and connections](ui-apis.md).

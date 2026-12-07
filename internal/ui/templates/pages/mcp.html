@@ -11,11 +11,11 @@
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Server</th><th>Transport</th><th>Status</th><th>Protocol</th><th class="num">Tools</th></tr></thead>
       <tbody>
-      {{range .Servers}}
+      {{$changed := .Changed}}{{range .Servers}}
       <tr>
         <td><a class="mono" href="{{link "/mcp/"}}{{.Name}}">{{.Name}}</a><div class="muted small mono truncate">{{.Target}}</div></td>
         <td class="small">{{.Transport}}</td>
-        <td>{{template "mcp-status" .}}</td>
+        <td>{{template "mcp-status" .}}{{with index $changed .Name}} {{template "status" dict "Status" "warn" "Label" (printf "%d changed" .)}}{{end}}</td>
         <td class="mono small">{{if .Version}}{{.Version}} <span class="muted">({{.Era}})</span>{{else}}—{{end}}</td>
         <td class="num mono">{{if ge .Tools 0}}{{.Tools}}{{else}}—{{end}}</td>
       </tr>

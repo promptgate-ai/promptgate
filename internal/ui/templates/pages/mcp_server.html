@@ -34,6 +34,12 @@
   </div>
   {{end}}
   {{if and .Status.Error (not .Status.Connected)}}<div class="alert err">{{.Status.Error}}</div>{{end}}
+  {{if .Pins.Waiting}}{{$srv := .Name}}
+  <div class="alert {{if eq .Pins.Mode "on"}}err{{else}}warn{{end}} row wrap">
+    <span class="grow"><strong>{{.Pins.Waiting}} tool{{if gt .Pins.Waiting 1}}s{{end}} changed {{if gt .Pins.Waiting 1}}their{{else}}its{{end}} definition</strong> since {{if gt .Pins.Waiting 1}}they were{{else}}it was{{end}} pinned{{if eq .Pins.Mode "on"}} and {{if gt .Pins.Waiting 1}}are{{else}}is{{end}} held back until accepted{{else}} — still served (pin: log){{end}}. Check the change below before accepting it.</span>
+    <form method="post" action="{{link "/mcp/"}}{{$srv}}/accept" data-confirm="Accept every changed tool of {{$srv}}?" data-confirm-body="Their new definitions become the pinned ones; with pin: on agents get them back." data-confirm-ok="Accept all">{{template "csrf" $p}}<button class="btn sm">Accept all</button></form>
+  </div>
+  {{end}}
   <div class="card">
     <div class="card-head"><h2 class="card-title grow">Tools</h2>
       {{if not .Status.Disabled}}<a class="btn sm" href="{{link "/mcp/"}}{{.Name}}?tools=1">{{if .Loaded}}Reload{{else}}Load tools{{end}}</a>{{end}}</div>
@@ -46,6 +52,26 @@
     {{else if .Loaded}}{{template "empty" dict "Title" "No tools" "Text" "The server lists none — or its tools.allow / tools.deny leave none."}}
     {{else}}{{template "empty" dict "Title" "Not loaded" "Text" "Loading connects to the server — a local program starts."}}{{end}}
   </div>
+  {{with .Pins}}{{if .Live}}{{$srv := $p.Data.Name}}
+  <div class="card">
+    <div class="card-head"><h2 class="card-title grow">Pinned definitions</h2><span class="chip">pin: {{.Mode}}</span></div>
+    {{if .Error}}<div class="pad"><div class="alert err">{{.Error}}</div></div>
+    {{else if .Rows}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Tool</th><th>State</th><th>Since</th><th></th></tr></thead>
+      <tbody>{{range .Rows}}
+      <tr>
+        <td class="mono small">{{.Tool}}</td>
+        <td>{{if .Waiting}}{{template "status" dict "Status" (or (and (eq $p.Data.Pins.Mode "on") "err") "warn") "Label" (or (and (eq $p.Data.Pins.Mode "on") "changed · held back") "changed")}}{{else}}<span class="small muted">{{.State}}</span>{{end}}</td>
+        <td class="small muted" title="{{.Full}}">{{.Since}}</td>
+        <td class="num">{{if .Waiting}}<form method="post" action="{{link "/mcp/"}}{{$srv}}/accept">{{template "csrf" $p}}<input type="hidden" name="tool" value="{{.Tool}}"><button class="btn sm primary">Accept</button></form>{{end}}</td>
+      </tr>
+      {{if .Waiting}}<tr><td colspan="4"><div class="field-hint">Pinned (−) against what the server serves now (+):</div>{{template "diff" .Diff}}</td></tr>{{end}}
+      {{end}}</tbody>
+    </table></div>
+    {{else}}{{template "empty" dict "Title" "Nothing pinned yet" "Text" "The gateway pins every tool the first time it lists the server's tools; a later change shows up here."}}{{end}}
+  </div>
+  {{end}}{{end}}
   <div class="card">
     <div class="card-head"><h2 class="card-title grow">Definition</h2><span class="field-hint">mcp.servers.{{.Name}} — values that aren't ${ENV} references are hidden</span></div>
     <div class="pad">{{template "code-block" .Definition}}</div>

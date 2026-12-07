@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mcp.servers.<name>.pin: on` the tool is also withheld and its calls
   refused until `promptgate mcp accept <server>/<tool>`. `mcp pins`
   shows the pins and the changes side by side, `mcp unpin` starts over;
-  accepts are in the audit trail. pgfuzz stage `mcp-pin` checks it
+  the web UI's server page shows the change as a diff with an Accept
+  button; accepts are in the audit trail. pgfuzz stage `mcp-pin` checks it
   ([tool pinning](docs/mcp-servers.md#tool-pinning)).
 
 ### Changed

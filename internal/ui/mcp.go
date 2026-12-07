@@ -40,6 +40,7 @@ type mcpPage struct {
 	GatewayURL             string
 	EndpointTools, Control int // endpoints served as tools; keys with control
 	Live                   bool
+	Changed                map[string]int // per server, tools whose definition changed since pinned
 }
 
 func (u *UI) mcpList(w http.ResponseWriter, r *http.Request, s *session) {
@@ -48,6 +49,18 @@ func (u *UI) mcpList(w http.ResponseWriter, r *http.Request, s *session) {
 	p := mcpPage{GatewayURL: strings.TrimSuffix(u.opts.GatewayURL, "/") + cfg.Surfaces.MCPGateway.Mount, Live: u.opts.MCP != nil}
 	if u.opts.MCP != nil {
 		p.Servers = u.opts.MCP.Status()
+		if pp, ok := u.opts.MCP.(MCPPins); ok {
+			if pins, err := pp.Pins(r.Context(), ""); err == nil {
+				for _, pin := range pins {
+					if pin.Changed != nil {
+						if p.Changed == nil {
+							p.Changed = map[string]int{}
+						}
+						p.Changed[pin.Server]++
+					}
+				}
+			}
+		}
 	} else {
 		for name, sc := range cfg.MCP.Servers {
 			p.Servers = append(p.Servers, MCPStatus{Name: name, Transport: transport(sc), Target: sc.URL + sc.Command, Disabled: sc.Disabled, Tools: -1})
@@ -86,6 +99,7 @@ type mcpServerPage struct {
 	Separator  string
 	Notice     string
 	Connection *oauth.Status // the OAuth connection's state, if the server uses one
+	Pins       pinsSection
 }
 
 func (u *UI) mcpServer(w http.ResponseWriter, r *http.Request, s *session) {
@@ -131,7 +145,10 @@ func (u *UI) mcpServer(w http.ResponseWriter, r *http.Request, s *session) {
 			}
 		}
 	}
+	p.Pins = u.mcpPins(r.Context(), name, sc)
 	switch r.URL.Query().Get("done") {
+	case "accept":
+		p.Notice = "Accepted: the new definition is the pinned one; a running gateway serves it within two seconds."
 	case "restart":
 		p.Notice = "Reconnected: the server's next call opens a new connection" + map[bool]string{true: " and starts the program again.", false: "."}[sc.Stdio()]
 	}
@@ -173,6 +190,10 @@ func (u *UI) mcpAction(w http.ResponseWriter, r *http.Request, s *session) {
 	name, action := r.PathValue("name"), r.PathValue("action")
 	if _, ok := u.opts.Snapshot().Config.MCP.Servers[name]; !ok {
 		u.notFound(w, r, s)
+		return
+	}
+	if action == "accept" {
+		u.mcpAccept(w, r, s, name)
 		return
 	}
 	if action == "restart" {
