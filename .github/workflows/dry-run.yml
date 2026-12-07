@@ -32,7 +32,10 @@ jobs:
       - name: Throwaway signing key
         run: |
           go run ./tools/signrelease keygen -pub "$RUNNER_TEMP/ci.pub" -priv "$RUNNER_TEMP/ci.key"
-          echo "PROMPTGATE_SIGNING_KEY=$(cat "$RUNNER_TEMP/ci.key")" >> "$GITHUB_ENV"
+          key=$(cat "$RUNNER_TEMP/ci.key")
+          # Throwaway, but a private key never shows in a public log.
+          echo "::add-mask::$key"
+          echo "PROMPTGATE_SIGNING_KEY=$key" >> "$GITHUB_ENV"
 
       - name: GoReleaser snapshot
         uses: goreleaser/goreleaser-action@v7

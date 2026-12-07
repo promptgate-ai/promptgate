@@ -1,7 +1,13 @@
 # Contributing to PromptGate
 
-Thanks for helping. Bug reports, guardrail misses, docs fixes and code
-are all welcome.
+Thanks for helping. Bug reports, guardrail misses, docs errors and ideas
+are all welcome as issues.
+
+**We don't accept pull requests from outside contributors yet.** The
+Contributor License Agreement that will make that possible is still
+being reviewed. Until it is in place, please open an issue instead: a
+clear report with a reproduction is the most useful contribution there
+is. Pull requests opened in the meantime are closed with a pointer here.
 
 ## Before you start
 
@@ -12,14 +18,14 @@ are all welcome.
 - **Larger changes:** open an issue first and describe what you want to
   change and why, so we can agree on the approach before you write it.
 
-## The Contributor License Agreement
+## Why a Contributor License Agreement
 
 PromptGate is source-available under the Business Source License 1.1,
 and each version becomes Apache 2.0 four years after its release. To
-keep that possible, every contribution needs a signed
-[Contributor License Agreement](CLA.md): you keep the copyright to what
-you wrote and grant Akyros Labs the rights to use and license it. The
-CLA Assistant asks you on your first pull request; it takes a minute.
+keep that possible, code contributions will need a signed Contributor
+License Agreement: you keep the copyright to what you wrote and grant
+Akyros Labs the rights to use and license it. We'll open pull requests
+once it is ready.
 
 ## Building and checking
 
@@ -71,7 +77,7 @@ Markdown, one topic per page, opening with what the feature does) and a
 line in `CHANGELOG.md` under *Unreleased*. New docs pages are added to
 the sidebar of the docs site by a maintainer.
 
-## Pull requests
+## Pull requests (once the CLA is in place)
 
 - One topic per pull request; a short description of what and why.
 - CI must be green: the same checks as above, on Linux; macOS and

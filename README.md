@@ -181,8 +181,8 @@ suite, on every build ([quality gate](docs/quality-gate.md)).
 
 ## Contributing and security
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md);
-contributions need a signed [Contributor License Agreement](CLA.md).
+Issues are welcome - bugs, guardrail misses, docs errors and ideas; we
+don't accept outside pull requests yet ([CONTRIBUTING.md](CONTRIBUTING.md)).
 Report vulnerabilities privately to security@promptgate.dev, not in an
 issue ([SECURITY.md](SECURITY.md)). Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md).
