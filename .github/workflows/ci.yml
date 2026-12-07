@@ -72,9 +72,8 @@ jobs:
         run: JSONSCHEMA_SUITE="$PWD/.jsts" go test -count=1 -run OfficialSuite -v ./internal/jsonschema
 
   # Recall of the content guardrails and their false-positive rate,
-  # measured with pgfuzz against the built binary. pgfuzz is a private
-  # repository: the job needs the read-only deploy key in the secret
-  # PGFUZZ_DEPLOY_KEY and is skipped, with a warning, without it.
+  # measured with pgfuzz (public, github.com/promptgate-ai/pgfuzz)
+  # against the built binary.
   guardrail-gate:
     name: Guardrail gate (pgfuzz)
     runs-on: ubuntu-24.04
@@ -82,31 +81,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: pgfuzz access
-        id: access
-        env:
-          KEY: ${{ secrets.PGFUZZ_DEPLOY_KEY }}
-        run: |
-          if [ -n "$KEY" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
-          else echo "::warning::PGFUZZ_DEPLOY_KEY is not set — guardrail gate skipped"; fi
-
-      - if: steps.access.outputs.ok == 'true'
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: promptgate-ai/pgfuzz
-          ssh-key: ${{ secrets.PGFUZZ_DEPLOY_KEY }}
           path: .pgfuzz
 
-      - if: steps.access.outputs.ok == 'true'
-        uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
       - name: Recall and false positives
-        if: steps.access.outputs.ok == 'true'
         run: PGFUZZ_DIR=.pgfuzz ./scripts/pgfuzz-gate.sh
 
-      - if: always() && steps.access.outputs.ok == 'true'
+      - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pgfuzz-report
