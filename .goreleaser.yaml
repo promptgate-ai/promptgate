@@ -91,6 +91,10 @@ dockers_v2:
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.url: https://promptgate.dev
+      # Links the ghcr.io package to this repository (it was first created
+      # by the archived Laravel version, which it would otherwise follow).
+      org.opencontainers.image.source: https://github.com/promptgate-ai/promptgate
+      org.opencontainers.image.description: The self-hosted AI gateway as a single binary.
 
 release:
   # The repository is private; the GitHub release is the internal record.
