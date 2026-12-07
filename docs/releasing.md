@@ -47,6 +47,15 @@ git push origin v0.1.0
    `promptgate-ai/homebrew-tap` — last, so it never points at binaries
    that aren't uploaded yet; prereleases skip it.
 
+Every upload is retried up to five times with a growing pause, since R2
+times out now and then. If the job still stops half way, re-run it in
+GitHub Actions: the build is reproducible (file dates from the commit),
+so it produces the same files, the GitHub release takes them again, and
+`publish-r2.sh` skips what is already in the version folder with the
+same SHA-256 (recorded with each upload) and uploads the rest. A file
+there with different content is refused, and once `version.json` names
+the tag the release counts as published and nothing is uploaded again.
+
 Every push runs the same pipeline as a dry run (snapshot build, throwaway
 key, upload printed not executed, `.github/workflows/dry-run.yml`) and
 installs the result with `install.sh` on Linux. `platforms.yml` runs the

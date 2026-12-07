@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Publishing a release retries every upload to install.promptgate.dev
+  and can be resumed: a re-run of the release job builds the same files
+  and uploads only what is missing ([releasing](docs/releasing.md)).
+
 ## [0.12.3] - 2026-12-07
 
 The release that goes public. PromptGate's repositories, pgfuzz and the

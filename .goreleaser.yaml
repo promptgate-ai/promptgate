@@ -65,6 +65,9 @@ nfpms:
     description: The self-hosted AI gateway as a single binary.
     license: BUSL-1.1
     formats: [deb, rpm, apk]
+    # File dates from the commit, so a re-run builds the same packages
+    # and scripts/publish-r2.sh can resume a release that stopped half way.
+    mtime: "{{ .CommitDate }}"
     bindir: /usr/bin
     contents:
       - src: THIRD_PARTY_NOTICES.md
@@ -97,9 +100,11 @@ dockers_v2:
       org.opencontainers.image.description: The self-hosted AI gateway as a single binary.
 
 release:
-  # The repository is private; the GitHub release is the internal record.
-  # Public downloads come from install.promptgate.dev (Cloudflare R2).
+  # Downloads point at install.promptgate.dev (Cloudflare R2); the GitHub
+  # release carries the same files.
   prerelease: auto
+  # A re-run of the release job replaces the assets with the same files.
+  replace_existing_artifacts: true
   extra_files:
     - glob: ./sbom/promptgate.cdx.json
 
