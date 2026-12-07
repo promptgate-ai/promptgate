@@ -56,6 +56,7 @@ type checkKey struct {
 // checkedItem is one definition after the guards.
 type checkedItem struct {
 	raw      jsontext.Value
+	hash     string // of the definition as the server sent it (pin.go)
 	blocked  bool
 	findings []guard.Finding
 }

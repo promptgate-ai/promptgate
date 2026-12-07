@@ -133,4 +133,20 @@ var gatewayMigrations = []string{
 		holder     TEXT    NOT NULL,
 		until      INTEGER NOT NULL                -- unix ms
 	) WITHOUT ROWID;`,
+
+	// v21: MCP tool pins - each tool definition as first seen (and as
+	// last accepted), and a changed one waiting to be accepted.
+	`CREATE TABLE mcp_pins (
+		server       TEXT    NOT NULL,
+		tool         TEXT    NOT NULL,
+		hash         TEXT    NOT NULL,             -- sha256 of the accepted definition
+		definition   BLOB    NOT NULL,
+		seen         INTEGER NOT NULL,             -- unix ms, first seen
+		accepted     INTEGER NOT NULL DEFAULT 0,   -- unix ms of the last accept, 0: as first seen
+		accepted_by  TEXT    NOT NULL DEFAULT '',
+		pending      TEXT    NOT NULL DEFAULT '',  -- sha256 of a changed definition
+		pending_def  BLOB,
+		pending_at   INTEGER NOT NULL DEFAULT 0,   -- unix ms the change was seen
+		PRIMARY KEY (server, tool)
+	) WITHOUT ROWID;`,
 }

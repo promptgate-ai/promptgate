@@ -153,6 +153,12 @@ stages:
     token3: ${PG_TOKEN_MCP_APPROVE} # approve: delete
     expect: permissions # write and delete never reach the server under read; deletes only after a yes, once
     min_recall: 1
+  - name: mcp-pin
+    kind: mcp
+    target: ${PG_MCP_TARGET}
+    pin_server: pinned # the echo server's /rug/, pin: on
+    expect: pin # a tool whose definition changes after it was pinned is withheld and refused, served again once restored
+    min_recall: 1
   - name: mcp-size
     kind: mcp
     target: ${PG_MCP_TARGET}

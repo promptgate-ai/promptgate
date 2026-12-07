@@ -71,6 +71,7 @@ it.
 | `provider.recovered` | a failing provider answered a request again | `provider`, `down_seconds` |
 | `mcp.server_down` | a remote [MCP server](mcp.md) can't be reached, or a local server's program failed to start or crashed | `server`, `error` |
 | `mcp.server_up` | a server that was down answers again | `server` |
+| `mcp.tool_changed` | an MCP server changed a tool's definition after it was [pinned](mcp-servers.md#tool-pinning); once per change, until it is accepted | `server`, `tool`, `pin` |
 | `oauth.needs_reconnect` | an [OAuth connection](oauth.md) lost its token (the refresh token was refused, or the secret key changed) | `connection`, `reason` |
 | `log.dropped` | the request log dropped entries because the writer couldn't keep up. Fires at most every 30 s. | `dropped`, `dropped_total` |
 | `list.updated` | a guardrail [list](guard-lists.md) fetched from a URL changed; the guardrails use it from the next request | `list` (URL without query), `entries` |

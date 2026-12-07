@@ -54,6 +54,8 @@ var changes = []Kind{
 	{"mcp_server.imported", GroupChange, "MCP servers were imported from agent configs"},
 	{"tool.approved", GroupChange, "a person approved an MCP tool call held by a key's approve"},
 	{"tool.declined", GroupChange, "a person declined (or dismissed) an MCP tool call held by a key's approve"},
+	{"tool.accepted", GroupChange, "a person accepted a changed MCP tool definition held by the server's pin"},
+	{"tool.unpinned", GroupChange, "a person dropped the pins of an MCP server or tool, to pin them afresh"},
 	{"oauth.created", GroupChange, "an OAuth connection was added"},
 	{"oauth.changed", GroupChange, "an OAuth connection was edited"},
 	{"oauth.deleted", GroupChange, "an OAuth connection was removed"},

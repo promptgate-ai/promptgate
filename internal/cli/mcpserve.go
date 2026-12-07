@@ -22,6 +22,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/proxy"
 	"github.com/promptgate-ai/promptgate/internal/server"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/store"
 	"github.com/promptgate-ai/promptgate/internal/ui"
 )
 
@@ -64,12 +65,21 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 	set.SetEvents(m.events)
 	set.SetExtras(serverExtras(snap.Config, m.tokens))
 	set.Apply(snap.Config.MCP)
+	// Tool pins live in the request log's database; without one,
+	// pinning is off.
+	var pins *store.PinStore
+	if m.logPath != "" {
+		if pins, err = store.OpenPins(m.logPath); err != nil {
+			set.Close()
+			return nil, nil, nil, err
+		}
+	}
 	gw = mcpgateway.New(mcpgateway.Options{Snapshot: srv.Current, Servers: set, Log: log, Observe: m.observe, Events: m.events,
 		GuardLLM: guardLLM(srv.Pool()),
 		// The plain handler: Wrap (metrics) comes later and counts the
 		// agent's request already.
 		Bridge:  mcpgateway.HandlerBridge(srv.Handler(), snap.Config.Surfaces.AIGateway.Mount),
-		Control: tools, Audit: auditOf(m.audit)})
+		Control: tools, Audit: auditOf(m.audit), Pins: pinsOf(pins)})
 	srv.Route(snap.Config.Surfaces.MCPGateway.Mount, gw)
 	srv.OnReload(func(next *snapshot.Snapshot) {
 		set.SetExtras(serverExtras(next.Config, m.tokens))
@@ -81,7 +91,18 @@ func mountMCP(srv *server.Server, snap *snapshot.Snapshot, log *slog.Logger, m m
 	return gw, tools, func() {
 		gw.Close()
 		set.Close()
+		if pins != nil {
+			pins.Close()
+		}
 	}, nil
+}
+
+// pinsOf keeps a nil store a nil interface, so the gateway sees "off".
+func pinsOf(p *store.PinStore) mcpgateway.Pins {
+	if p == nil {
+		return nil
+	}
+	return p
 }
 
 // mcpPanel shows the gateway's servers on the web UI's MCP pages.

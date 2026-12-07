@@ -31,6 +31,7 @@ const (
 	ProviderRecovered = "provider.recovered"
 	MCPServerDown     = "mcp.server_down"
 	MCPServerUp       = "mcp.server_up"
+	MCPToolChanged    = "mcp.tool_changed"
 	OAuthReconnect    = "oauth.needs_reconnect"
 	LogDropped        = "log.dropped"
 	ListUpdated       = "list.updated"
@@ -48,6 +49,7 @@ var catalogue = []Kind{
 	{ProviderRecovered, GroupHealth, "a failing provider answered again"},
 	{MCPServerDown, GroupHealth, "an MCP server could not be reached or its program exited"},
 	{MCPServerUp, GroupHealth, "an MCP server that was down answers again"},
+	{MCPToolChanged, GroupHealth, "an MCP server changed a tool's definition after it was pinned; once per change, until it is accepted"},
 	{OAuthReconnect, GroupHealth, "an OAuth connection lost its token and needs a person to connect it again"},
 	{LogDropped, GroupHealth, "the request log dropped entries because the writer could not keep up"},
 	{ListUpdated, GroupHealth, "a guardrail list fetched from a URL changed; the guardrails use it from the next request"},

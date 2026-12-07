@@ -82,6 +82,7 @@ logging: { store: $work/pg.db, console: "off" }
 mcp:
   servers:
     pgfuzz: { url: "http://127.0.0.1:$ECHO_PORT/mcp", classify: { purge: delete } } # purge claims to be read-only
+    pinned: { url: "http://127.0.0.1:$ECHO_PORT/rug/mcp", pin: on } # tools that change their definition (mcp-pin)
 apis:
 YAML
 # The APIs and endpoints pgfuzz probes, as pgfuzz defines them.

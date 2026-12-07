@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- MCP tool pinning: every tool is pinned with a hash of its definition
+  the first time the gateway lists it. A server that later changes a
+  tool's description, schemas or annotations ("rug pull") is reported
+  with a warning and an `mcp.tool_changed` event; with
+  `mcp.servers.<name>.pin: on` the tool is also withheld and its calls
+  refused until `promptgate mcp accept <server>/<tool>`. `mcp pins`
+  shows the pins and the changes side by side, `mcp unpin` starts over;
+  accepts are in the audit trail. pgfuzz stage `mcp-pin` checks it
+  ([tool pinning](docs/mcp-servers.md#tool-pinning)).
+
 ### Changed
 
 - Publishing a release retries every upload to install.promptgate.dev

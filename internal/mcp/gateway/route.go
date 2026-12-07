@@ -47,6 +47,9 @@ func (g *Gateway) callTool(ctx context.Context, rq *req, c *call, m *mcp.Message
 		c.server, c.name = "", p.Name // not a server's tool: log the name as sent
 		return fail(mcp.CodeInvalidParams, "Unknown tool: %s", p.Name)
 	}
+	if rej := g.checkPin(ctx, rq, c, srv, tool, p.Name); rej != nil {
+		return rej
+	}
 	class, rej := g.checkAccess(ctx, rq, c, srv, tool, p.Name)
 	if rej != nil {
 		return rej

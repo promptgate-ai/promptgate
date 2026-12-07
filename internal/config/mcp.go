@@ -85,6 +85,10 @@ type MCPServer struct {
 	// Classify says what tools do — read, write or delete — where the
 	// server's own annotations are missing or wrong.
 	Classify map[string]AccessClass `yaml:"classify,omitempty" json:"classify,omitempty"`
+	// Pin watches tool definitions for changes after they were first
+	// seen: "log" (default) reports a change, "on" also withholds the
+	// changed tool until it is accepted, "off" doesn't watch.
+	Pin string `yaml:"pin,omitempty" json:"pin,omitempty"`
 	// Disabled keeps the entry but serves nothing from it.
 	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 }
@@ -229,6 +233,11 @@ func (s MCPServer) validate() []error {
 		if err := s.Classify[t].Validate(); err != nil {
 			add("classify.%s: %v", t, err)
 		}
+	}
+	switch s.Pin {
+	case "", PinOff, PinLog, PinOn:
+	default:
+		add("pin: %q is not off, log or on", s.Pin)
 	}
 	return errs
 }

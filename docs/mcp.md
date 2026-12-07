@@ -27,6 +27,7 @@ Tools are renamed `<server>__<tool>` — `github__create_issue`,
 | approvals | `approve: delete`: tool calls that delete wait until the agent's user says yes in their client | [approvals](agent-permissions.md#approvals) |
 | tool search | `mcp.tool_search`: two tools — find and call — instead of hundreds of definitions in every prompt | [below](#tool-search) |
 | limits | per server or per tool, shared by every key — protects the server | [below](#keys-limits-and-guardrails) |
+| tool pinning | every tool's definition pinned when first seen; a later change is reported, or with `pin: on` withheld until accepted ("rug pull") | [tool pinning](mcp-servers.md#tool-pinning) |
 | guardrails in both directions | tool arguments, results, prompts, resources — and tool definitions ("tool poisoning") | [below](#guardrails) |
 | OAuth | tokens for remote servers, renewed by PromptGate, also discovered from the server (`oauth: auto`) | [OAuth](oauth.md) |
 | endpoint tools | every [AI Gateway endpoint](endpoints.md) is a tool, `endpoint__<slug>`, called through the model pipeline | [endpoint tools](mcp-endpoints.md) |

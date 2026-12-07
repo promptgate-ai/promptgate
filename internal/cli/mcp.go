@@ -32,7 +32,8 @@ func newMCPCommand(app *App) *cobra.Command {
 			"are started and stopped again — so they work without a running gateway.",
 	}
 	cmd.AddCommand(newMCPServersCommand(app), newMCPToolsCommand(app), newMCPCallCommand(app),
-		newMCPImportCommand(app), newMCPSetupCommand(app), newMCPConnectCommand(app))
+		newMCPImportCommand(app), newMCPSetupCommand(app), newMCPConnectCommand(app),
+		newMCPPinsCommand(app), newMCPAcceptCommand(app), newMCPUnpinCommand(app))
 	return cmd
 }
 

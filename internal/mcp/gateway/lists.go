@@ -110,6 +110,10 @@ func (g *Gateway) serverList(ctx context.Context, rq *req, srv servers.Server, k
 	}
 	checked := g.checkDefinitions(e, gd, srv, k, rq.snap.Config.MCP.Separator)
 	var found []guard.Finding
+	var held []bool
+	if k == servers.Tools {
+		held = g.withheld(ctx, srv, e.items, checked)
+	}
 	out := make([]jsontext.Value, 0, len(e.items))
 	for i, it := range e.items {
 		if k == servers.Tools && (!rq.key.AllowsMCPTool(srv.Name, it.Name) || !visible(rq, srv, it)) {
@@ -117,6 +121,9 @@ func (g *Gateway) serverList(ctx context.Context, rq *req, srv servers.Server, k
 		}
 		c := checked[i]
 		found = mergeFindings(found, c.findings)
+		if held != nil && held[i] {
+			continue
+		}
 		if !c.blocked {
 			out = append(out, c.raw)
 		}
@@ -142,6 +149,9 @@ func (g *Gateway) checkDefinitions(e *listEntry, gd *guarded, srv servers.Server
 	out := make([]checkedItem, len(e.items))
 	for i, it := range e.items {
 		c := checkedItem{raw: it.Raw}
+		if k == servers.Tools {
+			c.hash = defHash(it.Raw)
+		}
 		if k == servers.Tools && !headersValid(srv, e.info, it.Raw) {
 			c.blocked = true
 		}

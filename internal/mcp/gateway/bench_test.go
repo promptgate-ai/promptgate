@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/mcp/servers"
 	"github.com/promptgate-ai/promptgate/internal/provider/catalog"
 	"github.com/promptgate-ai/promptgate/internal/snapshot"
+	"github.com/promptgate-ai/promptgate/internal/store"
 )
 
 // benchGateway serves n mock servers through a gateway; requests go to
@@ -76,6 +78,18 @@ func BenchmarkToolsCall(b *testing.B) {
 // tools/list merged from 10 servers, all lists cached.
 func BenchmarkToolsListCached10(b *testing.B) {
 	h, key := benchGateway(b, 10)
+	benchRequest(b, h, key, "tools/list", "")
+}
+
+// The same with tool pinning on: every listed tool checked against its pin.
+func BenchmarkToolsListCached10Pinned(b *testing.B) {
+	h, key := benchGateway(b, 10)
+	st, err := store.OpenPins(filepath.Join(b.TempDir(), "log.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { st.Close() })
+	h.(*Gateway).opts.Pins = st
 	benchRequest(b, h, key, "tools/list", "")
 }
 

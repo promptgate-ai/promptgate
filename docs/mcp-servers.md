@@ -21,6 +21,7 @@ the [MCP gateway](mcp.md#what-the-mcp-gateway-can-do) page.
 | `tools.allow` | all | the tools served, by the server's own names; patterns like `list_*` |
 | `tools.deny` | — | tools never served; wins over `allow` |
 | `classify` | from annotations | what tools do — `read`, `write`, `delete` — for keys' [access levels](agent-permissions.md), where the server's annotations are missing or wrong |
+| `pin` | `log` | watch tool definitions for changes after they were first seen: `log` reports a change, `on` also withholds the changed tool until it is accepted, `off` doesn't watch — [tool pinning](#tool-pinning) |
 | `disabled` | `false` | keep the entry, serve nothing from it |
 
 A server has either `url` or `command`. Names are lowercase letters,
@@ -38,6 +39,43 @@ Settings for all servers:
 
 A config reload restarts only the servers whose settings changed; an
 unchanged local program keeps running.
+
+## Tool pinning
+
+A server can change a tool's description or schema after you approved
+it — the classic way to slip instructions into an agent later (a "rug
+pull"). PromptGate pins every tool the first time it lists it: a
+SHA-256 over the canonical JSON of its `name`, `title`, `description`,
+`inputSchema`, `outputSchema` and `annotations`, kept in the request
+log. When a server later serves a different definition:
+
+| `pin` | what happens |
+|---|---|
+| `log` (default) | the tool is served as before; a warning in the log and one [`mcp.tool_changed`](events.md#catalogue) event per change |
+| `on` | the same, and the tool is withheld from `tools/list` and its calls are refused (`-32028`, log guard `mcp: tool changed`) until it is accepted — with [tool search](mcp.md#tool-search) too |
+| `off` | nothing is pinned or compared |
+
+```yaml
+mcp:
+  servers:
+    github:
+      url: https://api.githubcopilot.com/mcp/
+      pin: on
+```
+
+```bash
+promptgate mcp pins                  # every pin; changed tools say CHANGED - waiting
+promptgate mcp pins github --json    # the accepted and the changed definition side by side
+promptgate mcp accept github/search  # the changed definition becomes the pinned one
+promptgate mcp accept github         # every changed tool of the server
+promptgate mcp unpin github          # forget the pins; the next listing pins afresh
+```
+
+A running gateway applies an accept within two seconds; accepts and
+unpins are recorded in the [audit trail](audit.md) (`tool.accepted`,
+`tool.unpinned`). A server that goes back to the pinned definition is
+served again without an accept. Pins need the request log
+(`logging.store`); without it nothing is pinned.
 
 ## Protocol versions
 

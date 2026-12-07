@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/promptgate-ai/promptgate/internal/audit"
 	"github.com/promptgate-ai/promptgate/internal/auth"
@@ -54,6 +55,9 @@ type Options struct {
 	Events *ops.Bus
 	// Audit records approvals of tool calls; nil records none.
 	Audit func(context.Context, audit.Entry) error
+	// Pins keeps the tool definitions servers were pinned with; nil
+	// (no request log) leaves pinning off.
+	Pins Pins
 }
 
 // Gateway serves the MCP endpoint. It is safe for concurrent use.
@@ -63,6 +67,7 @@ type Gateway struct {
 	lists     *lists
 	limiter   *ratelimit.Limiter // outlives snapshots: reloads keep counters
 	approvals *approvals
+	pins      *pinCache
 }
 
 // New returns a gateway; mount it with Handler.
@@ -70,7 +75,8 @@ func New(o Options) *Gateway {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	g := &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New(), approvals: newApprovals()}
+	g := &Gateway{opts: o, sessions: newSessions(), lists: newLists(), limiter: ratelimit.New(), approvals: newApprovals(),
+		pins: &pinCache{now: time.Now}}
 	g.limiter.OnDeny(o.Events.LimitDenied())
 	return g
 }
