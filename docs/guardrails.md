@@ -76,7 +76,7 @@ Each guard's own settings are described below and on its page.
 ## Ready-made protection
 
 `promptgate setup` writes one of four levels into the config, which you
-can then tune guard by guard:
+can then tune guard by guard - or in the [config generator](https://config.promptgate.dev):
 
 | level | secrets | personal data | prompt injection | also |
 |---|---|---|---|---|

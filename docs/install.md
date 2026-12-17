@@ -151,7 +151,8 @@ guardrails.
 Everything else is in `promptgate.yaml` ([configuration](configuration.md));
 `promptgate config path` says where it is. Editing it by hand, your
 editor completes and checks it with the config's
-[JSON Schema](configuration.md#editor-support).
+[JSON Schema](configuration.md#editor-support); or build it in the
+[config generator](https://config.promptgate.dev) and take the file over.
 
 ## Run it as a service
 
