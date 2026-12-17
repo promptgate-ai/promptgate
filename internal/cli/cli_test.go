@@ -75,7 +75,8 @@ func TestSetupWritesLoadableConfig(t *testing.T) {
 	if code := h.run("setup", "--listen", "127.0.0.1:9100"); code != 0 {
 		t.Fatalf("setup failed: %s", h.err)
 	}
-	if !strings.Contains(h.out.String(), "default provider: groq") || !strings.Contains(h.out.String(), "http://127.0.0.1:9100/v1") {
+	if !strings.Contains(h.out.String(), "default provider: groq") || !strings.Contains(h.out.String(), "http://127.0.0.1:9100/v1") ||
+		!strings.Contains(h.out.String(), "promptgate config set") || !strings.Contains(h.out.String(), configGeneratorURL) {
 		t.Errorf("unexpected output: %s", h.out)
 	}
 	info, err := os.Stat(h.configPath())

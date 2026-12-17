@@ -19,6 +19,10 @@ import (
 	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
+// configGeneratorURL builds a config in the browser, from the same
+// schema `promptgate config schema` prints.
+const configGeneratorURL = "https://config.promptgate.dev"
+
 func newConfigCommand(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",

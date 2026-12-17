@@ -74,6 +74,7 @@ func (a *App) printNextSteps(cfg *config.Config, c setupChoices, url string, con
 	if !slices.Contains(connected, "Codex") {
 		fmt.Fprintf(a.Out, "  export OPENAI_BASE_URL=%s/v1            # OpenAI SDKs, Codex\n", url)
 	}
+	fmt.Fprintf(a.Out, "  more settings: promptgate config set <path> <value>, or build a config at %s\n", configGeneratorURL)
 	if !cfg.UI.On() {
 		return nil
 	}

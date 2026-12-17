@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `promptgate setup` ends its next steps with where the other settings
+  are: `promptgate config set`, or the
+  [config generator](https://config.promptgate.dev) in the browser.
 - Publishing a release retries every upload to install.promptgate.dev
   and can be resumed: a re-run of the release job builds the same files
   and uploads only what is missing ([releasing](docs/releasing.md)).
