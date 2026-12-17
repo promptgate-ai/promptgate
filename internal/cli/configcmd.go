@@ -15,6 +15,8 @@ import (
 
 	"github.com/promptgate-ai/promptgate/internal/config"
 	"github.com/promptgate-ai/promptgate/internal/configedit"
+	"github.com/promptgate-ai/promptgate/internal/configschema"
+	"github.com/promptgate-ai/promptgate/internal/version"
 )
 
 func newConfigCommand(app *App) *cobra.Command {
@@ -42,6 +44,20 @@ func newConfigCommand(app *App) *cobra.Command {
 		&cobra.Command{
 			Use: "unset <path>", Short: "Remove a setting, so its default applies", Args: cobra.ExactArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error { return app.configSet(args[0], nil) },
+		},
+		&cobra.Command{
+			Use: "schema", Short: "Print the JSON Schema of the config file, for editors", Args: cobra.NoArgs,
+			Long: "The config file's JSON Schema (draft 2020-12), built from this binary: every key,\n" +
+				"its type and what it does, each guardrail with its own settings. Editors with\n" +
+				"yaml-language-server check and complete the file with it - put this line on top:\n" +
+				"  # yaml-language-server: $schema=" + configschema.ID,
+			RunE: func(*cobra.Command, []string) error {
+				out, err := configschema.Generate(version.Version)
+				if err == nil {
+					_, err = app.Out.Write(out)
+				}
+				return err
+			},
 		},
 		&cobra.Command{
 			Use: "path", Short: "Print where the config file is", Args: cobra.NoArgs,

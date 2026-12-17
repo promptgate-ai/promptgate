@@ -36,7 +36,7 @@ const defaultMaxAttachment = 20 << 20
 
 func init() {
 	Register(Spec{Name: AttachmentsGuard, Order: 0, Actions: []Action{Log, Block},
-		New: func(settings map[string]any) (any, error) { return newAttachPolicy(settings) }})
+		New: func(settings map[string]any) (any, error) { return newAttachPolicy(settings) }, Settings: attachPolicy{}})
 }
 
 func newAttachPolicy(settings map[string]any) (*attachPolicy, error) {

@@ -147,6 +147,26 @@ Values may reference environment variables, so secrets stay out of the file:
 `${NAME}`, `${NAME:-fallback}`; `$$` is a literal `$`. References are
 expanded inside values only — a variable can never change the file structure.
 
+## Editor support
+
+The config file has a JSON Schema: every key with its type and what it
+does, each guardrail with its own settings and the actions it takes. It
+is built from the binary itself, so it says exactly what
+`promptgate validate` accepts - an unknown key is an error in both.
+Editors with [yaml-language-server](https://github.com/redhat-developer/yaml-language-server)
+(VS Code's YAML extension, JetBrains IDEs) complete and check the file
+when it starts with:
+
+```yaml
+# yaml-language-server: $schema=https://schema.promptgate.dev/config.json
+```
+
+That address always has the latest release's schema; each release keeps
+its own at `https://schema.promptgate.dev/<tag>/config.json` - for a
+pinned version, e.g. `…/v0.13.0/config.json`. The file is also in every
+release's signed `checksums.txt` (as `promptgate.schema.json`), and
+`promptgate config schema` prints the one of the binary you run, offline.
+
 ## Request log and pricing
 
 Every request — including the ones PromptGate rejects — is written to the

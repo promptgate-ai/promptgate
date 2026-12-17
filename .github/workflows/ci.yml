@@ -46,6 +46,9 @@ jobs:
       - name: Management API reference up to date
         run: go run ./tools/genapiref -check
 
+      - name: Config schema descriptions up to date
+        run: go run ./tools/configschema -check
+
       - name: shellcheck
         run: shellcheck -s sh scripts/*.sh
 

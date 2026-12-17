@@ -10,7 +10,7 @@
 # Secrets: PROMPTGATE_SIGNING_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 #          R2_SECRET_ACCESS_KEY, HOMEBREW_TAP_KEY (SSH deploy key
 #          with write access to promptgate-ai/homebrew-tap)
-# Variable: R2_BUCKET
+# Variables: R2_BUCKET, R2_SCHEMA_BUCKET (default promptgate-schema)
 
 name: Release
 
@@ -73,6 +73,14 @@ jobs:
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+      - name: Publish the config schema (schema.promptgate.dev)
+        run: sh scripts/publish-schema.sh sbom/promptgate.schema.json "$GITHUB_REF_NAME"
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_SCHEMA_BUCKET: ${{ vars.R2_SCHEMA_BUCKET || 'promptgate-schema' }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
 

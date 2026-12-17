@@ -152,6 +152,10 @@ type Spec struct {
 	// results, and attachments in its roles — not what a person typed.
 	// Its Preparer gets the attachments' text too.
 	Read bool
+	// Settings is a zero value of the struct New decodes its settings
+	// into; the config schema (internal/configschema) describes the
+	// guard's options from its yaml fields. nil: no options of its own.
+	Settings any
 }
 
 var (
@@ -171,6 +175,18 @@ func lookup(name string) (Spec, bool) {
 	defer mu.RUnlock()
 	s, ok := specs[name]
 	return s, ok
+}
+
+// Specs lists the registered guards, sorted by name.
+func Specs() []Spec {
+	mu.RLock()
+	defer mu.RUnlock()
+	out := make([]Spec, 0, len(specs))
+	for _, s := range specs {
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // Names lists the registered guards.

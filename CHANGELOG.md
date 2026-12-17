@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the web UI's server page shows the change as a diff with an Accept
   button; accepts are in the audit trail. pgfuzz stage `mcp-pin` checks it
   ([tool pinning](docs/mcp-servers.md#tool-pinning)).
+- A JSON Schema of the config file: `promptgate config schema` prints
+  it, every release publishes it at `schema.promptgate.dev/config.json`
+  (and `schema.promptgate.dev/<tag>/config.json`; signed with the
+  binaries in `checksums.txt`). Editors with yaml-language-server complete and check
+  promptgate.yaml with it. It is built from the types the loader decodes
+  into and the registered guardrails - unknown keys, guardrail settings
+  and actions are refused as `promptgate validate` refuses them - and
+  its descriptions are the code's doc comments
+  ([editor support](docs/configuration.md#editor-support)).
 
 ### Changed
 

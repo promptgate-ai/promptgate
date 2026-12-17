@@ -235,7 +235,11 @@ func (g Guard) forRole(role string) Guard {
 }
 
 // actions are a spec's actions, plus redact where it can mask.
-func actions(spec Spec) []Action {
+func actions(spec Spec) []Action { return spec.ValidActions() }
+
+// ValidActions are the actions the guard accepts: its own, and redact
+// wherever it can mask.
+func (spec Spec) ValidActions() []Action {
 	if slices.Contains(spec.Actions, Mask) {
 		return append(slices.Clone(spec.Actions), Redact)
 	}

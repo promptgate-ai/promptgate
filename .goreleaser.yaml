@@ -14,6 +14,9 @@ before:
     # The software bill of materials (CycloneDX); checksums.txt lists it,
     # so the release signature covers it too.
     - go run ./tools/gensbom -version {{ .Version }} -date {{ .CommitDate }} -out sbom/promptgate.cdx.json
+    # The config file's JSON Schema, for editors and the config generator
+    # on promptgate.dev; signed with the rest.
+    - go run ./tools/configschema -version {{ .Version }} -out sbom/promptgate.schema.json
 
 builds:
   - id: promptgate
@@ -45,6 +48,7 @@ checksum:
   algorithm: sha256
   extra_files:
     - glob: ./sbom/promptgate.cdx.json
+    - glob: ./sbom/promptgate.schema.json
 
 # Ed25519 signature over checksums.txt; the public key is compiled into
 # every binary (internal/update/release.pub) and checked by `update`.
@@ -107,6 +111,7 @@ release:
   replace_existing_artifacts: true
   extra_files:
     - glob: ./sbom/promptgate.cdx.json
+    - glob: ./sbom/promptgate.schema.json
 
 changelog:
   sort: asc

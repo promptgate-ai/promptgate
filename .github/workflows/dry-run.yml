@@ -55,6 +55,13 @@ jobs:
           R2_ACCOUNT_ID: dry-run
           R2_BUCKET: dry-run
 
+      - name: Config schema upload (dry run)
+        run: sh scripts/publish-schema.sh sbom/promptgate.schema.json v0.0.0-dry-run
+        env:
+          DRY_RUN: "1"
+          R2_ACCOUNT_ID: dry-run
+          R2_SCHEMA_BUCKET: dry-run
+
       - uses: actions/upload-artifact@v7
         with:
           name: publish
