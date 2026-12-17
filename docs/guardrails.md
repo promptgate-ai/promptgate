@@ -4,7 +4,7 @@ Guardrails inspect every request before a provider sees it. They read
 the content of the request in any API format — chat messages, system
 prompts, tool calls and tool results, Responses API input, embeddings
 input, attached files — and can refuse the request, mask what they
-find, or just record it.
+find, or just record it. Every guard's settings and actions are in the config's [JSON Schema](configuration.md#editor-support), so an editor completes and checks them.
 
 ## What guardrails can do
 

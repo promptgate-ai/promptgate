@@ -1,5 +1,9 @@
 # JSON Schema
 
+This page is about the schemas of [endpoints](endpoints.md#schemas);
+the schema of the config file itself is under
+[editor support](configuration.md#editor-support).
+
 [Endpoint](endpoints.md#schemas) schemas are checked by PromptGate
 itself (draft 2020-12, no extra dependency). The validator implements
 the keywords structured LLM output and request validation use, and is

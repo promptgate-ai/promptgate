@@ -148,6 +148,11 @@ Started without a config and without a terminal (a container, a
 service), PromptGate runs on built-in defaults with the recommended
 guardrails.
 
+Everything else is in `promptgate.yaml` ([configuration](configuration.md));
+`promptgate config path` says where it is. Editing it by hand, your
+editor completes and checks it with the config's
+[JSON Schema](configuration.md#editor-support).
+
 ## Run it as a service
 
 ```bash

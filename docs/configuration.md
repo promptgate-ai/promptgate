@@ -2,6 +2,8 @@
 
 PromptGate reads one YAML file, `promptgate.yaml`. Without a file it runs on
 built-in defaults; `promptgate setup` writes a commented starting point.
+Editors complete and check the file with its [JSON Schema](#editor-support)
+(`https://schema.promptgate.dev/config.json`).
 
 ## Precedence
 

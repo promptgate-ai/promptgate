@@ -226,7 +226,7 @@ change keep their layout and comments.
 
 **Config file** edits `promptgate.yaml` as text, with line numbers and
 colours for keys, values, comments and `${NAME}` references. What you
-type is what is written — comments, blank lines and layout stay yours.
+type is what is written — comments, blank lines and layout stay yours. In your own editor, the config's [JSON Schema](configuration.md#editor-support) does the checking.
 
 - **Check and show changes** validates the text and lists the changed
   lines against the file on disk.
