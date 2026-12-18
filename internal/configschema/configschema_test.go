@@ -96,6 +96,7 @@ func TestDocsExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		md = bytes.ReplaceAll(md, []byte("\r\n"), []byte("\n")) // checked out with CRLF on Windows
 		for i, m := range yamlBlock.FindAllSubmatch(md, -1) {
 			raw := m[1]
 			if bytes.Contains(raw, []byte("…")) || loads(raw) != nil {
