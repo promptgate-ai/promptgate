@@ -24,6 +24,24 @@ test("describe", () => {
   }
 });
 
+test("the Mac app under desktop/", () => {
+  assert.deepEqual(describe("/desktop/0.1.0/PromptGate-0.1.0.dmg"),
+    { product: "desktop", version: "0.1.0", file: "PromptGate-0.1.0.dmg", kind: "app", platform: "darwin/universal" });
+  assert.deepEqual([describe("/desktop/latest/PromptGate.dmg").version, describe("/desktop/latest/PromptGate.dmg").kind], ["latest", "app"]);
+  assert.deepEqual([describe("/desktop/appcast.xml").product, describe("/desktop/appcast.xml").kind], ["desktop", "manifest"]);
+  assert.equal(describe("/desktop/0.1.0/SHA256SUMS").kind, "checksums");
+  assert.equal(channel("PromptGate/21 Sparkle/2.10.1"), "update");
+});
+
+test("desktop/latest/ is counted under the app's release", async () => {
+  resetLatest();
+  const e = env({ "desktop/latest/PromptGate.dmg": "DMG", "desktop/version.json": JSON.stringify({ version: "0.1.0", build: "21" }),
+    "version.json": JSON.stringify({ version: "v0.12.3" }) });
+  await fetchVia(e, "/desktop/latest/PromptGate.dmg", { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" } });
+  assert.deepEqual(e.rows[0].slice(1, 7), ["desktop", "0.1.0", "PromptGate.dmg", "app", "darwin/universal", "browser"]);
+  resetLatest();
+});
+
 test("channel", () => {
   for (const [ua, want] of [["promptgate-updater", "update"], ["Homebrew/4.6.0 (Macintosh; arm64 Mac OS X 15.6)", "homebrew"],
     ["curl/8.7.1", "script"], ["Wget/1.21.4", "script"], ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) WindowsPowerShell/5.1", "script"],

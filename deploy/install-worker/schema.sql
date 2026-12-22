@@ -6,10 +6,10 @@
 -- the country.
 CREATE TABLE IF NOT EXISTS downloads (
   day      TEXT    NOT NULL,           -- UTC, 2026-12-03
-  product  TEXT    NOT NULL,           -- promptgate | pgfuzz
+  product  TEXT    NOT NULL,           -- promptgate | pgfuzz | desktop (the Mac app)
   version  TEXT    NOT NULL,           -- v0.12.2, latest, '' for root files
   file     TEXT    NOT NULL,
-  kind     TEXT    NOT NULL,           -- binary | package | script | manifest | checksums | sbom | other
+  kind     TEXT    NOT NULL,           -- binary | package | app | script | manifest | checksums | sbom | other
   platform TEXT    NOT NULL,           -- linux/amd64 …, unix, windows, ''
   channel  TEXT    NOT NULL,           -- script | homebrew | update | browser | automation | other
   country  TEXT    NOT NULL,           -- two letters, from Cloudflare

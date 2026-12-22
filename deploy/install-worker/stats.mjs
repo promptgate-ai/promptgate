@@ -18,7 +18,7 @@ if (!/^\d+$/.test(days)) {
 }
 const cwd = dirname(fileURLToPath(import.meta.url));
 const since = `day >= date('now', '-${days} days')`;
-const installs = `kind IN ('binary','package') AND ${since}`;
+const installs = `kind IN ('binary','package','app') AND ${since}`;
 
 function query(sql) {
   const out = execFileSync("wrangler", ["d1", "execute", "promptgate-downloads", "--remote", "--json", "--command", sql],
@@ -39,7 +39,7 @@ function table(title, rows) {
   for (const r of rows) console.log(line(cols.map((c) => r[c])));
 }
 
-console.log(`install.promptgate.dev, last ${days} days (binaries and packages; a download, not a person)`);
+console.log(`install.promptgate.dev, last ${days} days (binaries, packages and the Mac app; a download, not a person)`);
 table("By product and version", query(`SELECT product, version, SUM(count) AS downloads FROM downloads WHERE ${installs} GROUP BY product, version ORDER BY product, version DESC`));
 table("By how they were fetched", query(`SELECT product, channel, SUM(count) AS downloads FROM downloads WHERE ${installs} GROUP BY product, channel ORDER BY downloads DESC`));
 table("By platform", query(`SELECT product, platform, SUM(count) AS downloads FROM downloads WHERE ${installs} GROUP BY product, platform ORDER BY downloads DESC`));

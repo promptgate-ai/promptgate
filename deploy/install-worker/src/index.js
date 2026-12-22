@@ -84,7 +84,8 @@ export function parseRange(v) {
 // record adds one download to today's count.
 async function record(env, request, path) {
   const d = describe(path);
-  if (d.product === "promptgate" && d.version === "latest") d.version = await latestVersion(env.BUCKET);
+  if (d.version === "latest" && d.product === "promptgate") d.version = await latestVersion(env.BUCKET);
+  if (d.version === "latest" && d.product === "desktop") d.version = await latestVersion(env.BUCKET, Date.now(), "desktop/version.json");
   const day = new Date().toISOString().slice(0, 10);
   const country = (request.cf && request.cf.country) || "";
   await env.DB.prepare(

@@ -7,13 +7,16 @@
 
 // describe reads a path: /v0.12.2/promptgate-linux-amd64,
 // /latest/checksums.txt, /pgfuzz/v0.2.0/pgfuzz_v0.2.0_darwin_arm64.tar.gz,
-// /install.sh, /version.json.
+// /desktop/0.1.0/PromptGate-0.1.0.dmg (the Mac app), /install.sh,
+// /version.json.
 export function describe(path) {
   let product = "promptgate";
   let rest = path.replace(/^\/+/, "");
-  if (rest.startsWith("pgfuzz/")) {
-    product = "pgfuzz";
-    rest = rest.slice("pgfuzz/".length);
+  for (const p of ["pgfuzz", "desktop"]) {
+    if (rest.startsWith(p + "/")) {
+      product = p;
+      rest = rest.slice(p.length + 1);
+    }
   }
   const parts = rest.split("/");
   let version = "";
@@ -27,12 +30,13 @@ export function describe(path) {
 // kind says what a file is: a binary or archive people install, or the
 // files around it.
 export function kind(file) {
-  if (file === "version.json") return "manifest";
+  if (file === "version.json" || file === "appcast.xml") return "manifest"; // appcast: the Mac app's Sparkle feed
   if (file === "install.sh" || file === "install.ps1") return "script";
-  if (file.startsWith("checksums.txt")) return "checksums";
+  if (file.startsWith("checksums.txt") || file === "SHA256SUMS") return "checksums";
   if (file.endsWith(".cdx.json")) return "sbom";
   if (/\.(deb|rpm|apk)$/.test(file)) return "package";
   if (/^(promptgate|pgfuzz)[-_]/.test(file)) return "binary";
+  if (/\.dmg$/.test(file)) return "app";
   return "other";
 }
 
@@ -47,6 +51,7 @@ export function platform(file) {
   if (p) return "linux/" + ({ x86_64: "amd64", aarch64: "arm64" }[p[1]] || p[1]);
   if (file === "install.ps1") return "windows";
   if (file === "install.sh") return "unix";
+  if (/\.dmg$/.test(file)) return "darwin/universal"; // the Mac app runs on both
   return "";
 }
 
@@ -54,6 +59,7 @@ export function platform(file) {
 export function channel(ua) {
   const u = (ua || "").toLowerCase();
   if (u.startsWith("promptgate-updater")) return "update";
+  if (u.includes("sparkle/")) return "update"; // the Mac app updating itself
   if (u.includes("homebrew")) return "homebrew";
   if (u.startsWith("curl/") || u.startsWith("wget/")) return "script";
   if (u.includes("powershell") || u.includes("windowspowershell")) return "script";
